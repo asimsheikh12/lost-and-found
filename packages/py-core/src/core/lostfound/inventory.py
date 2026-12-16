@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from core.db.models import OPEN_CLAIM_STATUSES, Claim, FoundItem, PublicAccount, ServiceCounter
-from core.lostfound.claims import show_code
+from core.lostfound.claims import mask_email, show_code
 from core.lostfound.transfers import is_overdue
 
 LIVE_STATUSES = ("held", "unclaimed", "in_transit")
@@ -17,12 +17,6 @@ INVENTORY_LIMIT = 200
 
 _here = aliased(ServiceCounter)
 _going = aliased(ServiceCounter)
-
-
-def mask_email(email: str) -> str:
-    """asha.verma@example.com -> a***@example.com: enough to tell claimants apart."""
-    name, _, domain = email.partition("@")
-    return f"{name[:1]}***@{domain}"
 
 
 async def inventory(

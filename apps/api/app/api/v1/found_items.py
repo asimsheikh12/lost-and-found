@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.transfers import mine
 from app.auth import CurrentStaff, CurrentSupervisor, on_my_counters
-from app.deps import get_queue, get_redis, get_session
+from app.deps import Session, get_queue, get_redis
 from app.schemas.found_items import (
     CategoryOut,
     ConfirmDraft,
@@ -58,7 +58,6 @@ from core.lostfound.search import collect_at
 
 router = APIRouter(tags=["staff"])
 
-Session = Annotated[AsyncSession, Depends(get_session, scope="function")]
 REFUSED = {409: {"description": "The item isn't in a state that allows this"}}
 NOT_FOUND = {404: {"description": "No such item at your counter"}}
 

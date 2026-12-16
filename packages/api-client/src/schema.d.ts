@@ -593,6 +593,107 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/found-items/{reference_code}/assisted-claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Assisted
+         * @description Claim for a walk-in: no smartphone or email, paused online claims, a dead phone, used-up
+         *     attempts with physical proof, or a supervisor's second look (flow 6.4).
+         */
+        post: operations["claims-start_assisted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/claims/{claim_id}/assisted-answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assisted Answers
+         * @description The walk-in's answers as staff typed them. Never for an online claim.
+         */
+        post: operations["claims-assisted_answers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/claims/{claim_id}/staff-collector": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff Collector
+         * @description Names who will collect for a walk-in, or clears it.
+         */
+        post: operations["claims-staff_collector"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/claims/{claim_id}/walk-in-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Walk In Code
+         * @description Emails a code to the walk-in, who reads it out to record their account on the claim.
+         */
+        post: operations["claims-walk_in_code"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/claims/{claim_id}/verify-walk-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify Walk In
+         * @description Records the walk-in's account once the code checks out. Signs nobody in.
+         */
+        post: operations["claims-verify_walk_in"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/claims/{claim_id}": {
         parameters: {
             query?: never;
@@ -631,6 +732,26 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/claims/{claim_id}/collector": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set Collector
+         * @description Names who will collect, or clears it, while the claim is open.
+         */
+        patch: operations["claims-set_collector"];
         trace?: never;
     };
     "/claims/{claim_id}/withdraw": {
@@ -773,6 +894,11 @@ export interface components {
             /** Proof Items Checked */
             proof_items_checked: string[];
         };
+        /** AssistedStart */
+        AssistedStart: {
+            /** Nominated Collector Name */
+            nominated_collector_name?: string | null;
+        };
         /** Body_staff-log_item */
         "Body_staff-log_item": {
             /** Photos */
@@ -836,6 +962,13 @@ export interface components {
         ClaimStart: {
             /** Reference Code */
             reference_code: string;
+            /** Nominated Collector Name */
+            nominated_collector_name?: string | null;
+        };
+        /** Collector */
+        Collector: {
+            /** Nominated Collector Name */
+            nominated_collector_name?: string | null;
         };
         /** ConfirmDraft */
         ConfirmDraft: {
@@ -1048,6 +1181,8 @@ export interface components {
             item: components["schemas"]["ItemSummary"];
             /** What To Bring */
             what_to_bring: string[];
+            /** Nominated Collector Name */
+            nominated_collector_name: string | null;
             /** Questions */
             questions: components["schemas"]["ClaimQuestion"][];
             /** Proof Requested */
@@ -1094,6 +1229,16 @@ export interface components {
             key: string;
             /** Label */
             label: string;
+        };
+        /** QuestionToAsk */
+        QuestionToAsk: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Text */
+            text: string;
         };
         /** QueuedClaim */
         QueuedClaim: {
@@ -1180,6 +1325,16 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Assisted */
+            assisted: boolean;
+            /** Walk In Account */
+            walk_in_account: string | null;
+            /** Questions To Ask */
+            questions_to_ask: components["schemas"]["QuestionToAsk"][];
+            /** Counter Name */
+            counter_name: string;
+            /** Counter Phone */
+            counter_phone: string;
             /** Claim Code */
             claim_code: string;
             /** Status */
@@ -1332,6 +1487,24 @@ export interface components {
             reason: string;
             /** Duplicate Of */
             duplicate_of?: string | null;
+        };
+        /** WalkInCode */
+        WalkInCode: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+        };
+        /** WalkInVerify */
+        WalkInVerify: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /** Code */
+            code: string;
         };
     };
     responses: never;
@@ -2418,6 +2591,261 @@ export interface operations {
             };
         };
     };
+    "claims-start_assisted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference_code: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistedStart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimCreated"];
+                };
+            };
+            /** @description Refused, with a typed code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "claims-assisted_answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claim_id: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswersIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such claim of yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused, with a typed code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "claims-staff_collector": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claim_id: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Collector"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such claim of yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused, with a typed code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "claims-walk_in_code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claim_id: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WalkInCode"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such claim of yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too many codes */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Email down */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "claims-verify_walk_in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claim_id: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WalkInVerify"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such claim of yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused, with a typed code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     "claims-get_claim": {
         parameters: {
             query?: never;
@@ -2472,6 +2900,57 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AnswersIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such claim of yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused, with a typed code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "claims-set_collector": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claim_id: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Collector"];
             };
         };
         responses: {

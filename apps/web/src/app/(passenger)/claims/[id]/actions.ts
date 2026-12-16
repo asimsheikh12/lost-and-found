@@ -3,9 +3,9 @@
 import { refresh } from "next/cache";
 import { serverApi } from "@/lib/api";
 import { formText } from "@/lib/form";
+import type { AnswersState } from "@/components/answers-form";
 import { refusal } from "@/lib/passenger-session";
-
-export type AnswersState = { error: string; values: Record<string, string>; notSure: string[] } | null;
+import { answersBody } from "@/lib/answers";
 
 // Used with useActionState: a refused send returns the message and what the claimant typed.
 export async function answersAction(
@@ -14,16 +14,11 @@ export async function answersAction(
   _previous: AnswersState,
   formData: FormData,
 ): Promise<AnswersState> {
-  const values = Object.fromEntries(questionIds.map((id) => [id, formText(formData.get(`answer-${id}`))]));
-  const notSure = questionIds.filter((id) => formData.get(`not-sure-${id}`) === "on");
-  if (questionIds.some((id) => !values[id] && !notSure.includes(id))) {
-    return { error: "Answer every question, or tick Not sure.", values, notSure };
-  }
+  const { body, values, notSure } = answersBody(questionIds, formData);
+  if (!body) return { error: "Answer every question, or tick Not sure.", values, notSure };
   const { response, error } = await (await serverApi()).POST("/claims/{claim_id}/answers", {
     params: { path: { claim_id: claimId } },
-    body: {
-      answers: questionIds.map((id) => ({ question_id: id, answer: notSure.includes(id) ? null : (values[id] ?? "") })),
-    },
+    body,
   });
   if (!response.ok) return { error: refusal(error).message, values, notSure };
   refresh();
@@ -32,5 +27,13 @@ export async function answersAction(
 
 export async function withdrawAction(claimId: string) {
   await (await serverApi()).POST("/claims/{claim_id}/withdraw", { params: { path: { claim_id: claimId } } });
+  refresh();
+}
+
+export async function collectorAction(claimId: string, formData: FormData) {
+  await (await serverApi()).PATCH("/claims/{claim_id}/collector", {
+    params: { path: { claim_id: claimId } },
+    body: { nominated_collector_name: formText(formData.get("nominated_collector_name")) || null },
+  });
   refresh();
 }

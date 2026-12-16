@@ -3,8 +3,8 @@ import { notFound } from "next/navigation";
 import type { Schemas } from "@repo/api-client";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { serverApi } from "@/lib/api";
-import { withdrawAction } from "./actions";
-import { AnswersForm } from "./answers-form";
+import { answersAction, collectorAction, withdrawAction } from "./actions";
+import { AnswersForm } from "@/components/answers-form";
 
 type Claim = Schemas["PassengerClaim"];
 
@@ -92,7 +92,12 @@ export default async function ClaimPage({ params }: { params: Promise<{ id: stri
         <section className="mt-8">
           <h1 className="text-2xl font-semibold">Answer these questions</h1>
           <p className="mb-4 mt-1">Everyone who claims this item answers the same questions.</p>
-          <AnswersForm claimId={claim.id} questions={claim.questions} />
+          <AnswersForm
+            questions={claim.questions}
+            send={answersAction.bind(null, claim.id)}
+            hint="Not sure of an answer? You can still claim. Staff will rely more on your proof."
+            submitLabel="Send my answers"
+          />
           <form action={withdrawAction.bind(null, claim.id)} className="mt-4">
             <button className="underline">This isn&apos;t mine. Withdraw the claim.</button>
           </form>
@@ -113,6 +118,29 @@ export default async function ClaimPage({ params }: { params: Promise<{ id: stri
           <h1 className="text-2xl font-semibold">Go to the counter</h1>
           <p className="mt-1">Show staff your claim code. They&apos;ll check your proof and decide.</p>
           <GoToCounter item={claim.item} claim={claim} />
+        </section>
+      )}
+
+      {!closed && (
+        <section className="mt-8">
+          <h2 className="text-lg font-semibold">Who will collect</h2>
+          <p className="mt-1">
+            {claim.nominated_collector_name
+              ? `${claim.nominated_collector_name} will collect. Their photo ID must show this name, and they bring the same proof.`
+              : "You will. If someone else has to collect, add their name as it appears on their photo ID. For a phone, laptop or wallet, the owner usually has to come."}
+          </p>
+          <form action={collectorAction.bind(null, claim.id)} className="mt-2 flex gap-2">
+            <input
+              name="nominated_collector_name"
+              maxLength={100}
+              defaultValue={claim.nominated_collector_name ?? ""}
+              placeholder="Name on their photo ID"
+              aria-label="Name of the person collecting"
+              className="min-w-0 flex-1 rounded-lg border border-neutral-500 px-3 py-2"
+            />
+            <button className="rounded-lg border border-neutral-500 px-4 py-2 font-medium">Save</button>
+          </form>
+          <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">Leave it empty and save if you&apos;ll collect it yourself.</p>
         </section>
       )}
 

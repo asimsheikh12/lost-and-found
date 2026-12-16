@@ -19,7 +19,7 @@ from tests import factories
 PASSENGER_FIELDS = {
     "id", "claim_code", "status", "item", "what_to_bring", "questions",
     "proof_requested", "rejection_reason", "help_contact", "closed_reason",
-    "same_item_reference_code", "staff_locating", "delayed",
+    "same_item_reference_code", "staff_locating", "delayed", "nominated_collector_name",
 }  # fmt: skip
 
 

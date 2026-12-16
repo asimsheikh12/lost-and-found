@@ -4,8 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
 from redis.asyncio import Redis
-from sqlalchemy import func, select
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import (
@@ -14,12 +13,12 @@ from app.auth import (
     CurrentStaff,
     check_login_code,
     check_staff_password,
+    email_code,
     end_session,
-    issue_login_code,
-    refund_login_code,
     start_session,
+    verified_account,
 )
-from app.deps import get_redis, get_session
+from app.deps import Session, get_redis
 from app.schemas.auth import (
     PassengerCodeRequest,
     PassengerMe,
@@ -29,12 +28,10 @@ from app.schemas.auth import (
 )
 from core.config import get_settings
 from core.db.models import PublicAccount, ServiceCounter, StaffAccount, TransitOperator
-from core.notify.email import send_email
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 log = logging.getLogger(__name__)
 
-Session = Annotated[AsyncSession, Depends(get_session, scope="function")]
 RedisDep = Annotated[Redis, Depends(get_redis)]
 
 
@@ -89,21 +86,7 @@ def _set_session_cookie(response: Response, session_id: str, lifetime: timedelta
 )
 async def passenger_code(body: PassengerCodeRequest, redis: RedisDep) -> None:
     """Emails a sign-in code. Works for any email: the account is made when the code is used."""
-    code = await issue_login_code(redis, body.email)
-    if code is None:
-        raise HTTPException(429, "We've sent several codes to this email. Try again in an hour.")
-    minutes = get_settings().recovery_login_code_ttl_minutes
-    try:
-        await send_email(
-            body.email,
-            f"Your sign-in code is {code}",
-            f"Your lost and found sign-in code is {code}. It works for {minutes} minutes.\n\n"
-            "If you didn't ask for it, you can ignore this email.",
-        )
-    except Exception as e:  # mail server down, slow or not set up
-        log.error("sign-in email failed: %s", type(e).__name__)  # no address: it's personal
-        await refund_login_code(redis, body.email)
-        raise HTTPException(503, "We couldn't send the email. Try again in a minute.") from e
+    await email_code(redis, body.email, "sign-in code")
 
 
 @router.post("/public/verify", response_model=PassengerMe)
@@ -113,16 +96,7 @@ async def passenger_verify(
     """Checks the code, makes or verifies the account, and sets the session cookie."""
     if not await check_login_code(redis, body.email, body.code):
         raise HTTPException(401, "That code is wrong or has expired. Ask for a new one.")
-    # One statement, so two verifies at the same moment can't both insert the email.
-    account_id = await session.scalar(
-        insert(PublicAccount)
-        .values(email=body.email, is_email_verified=True)
-        .on_conflict_do_update(
-            index_elements=[func.lower(PublicAccount.email)], set_={"is_email_verified": True}
-        )
-        .returning(PublicAccount.id)
-    )
-    account = await session.get_one(PublicAccount, account_id)
+    account = await session.get_one(PublicAccount, await verified_account(session, body.email))
     lifetime = timedelta(days=get_settings().recovery_public_session_days)
     _set_session_cookie(response, await start_session(redis, account, lifetime), lifetime)
     return PassengerMe(email=account.email)

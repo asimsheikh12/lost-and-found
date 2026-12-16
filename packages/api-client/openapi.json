@@ -1659,6 +1659,385 @@
         }
       }
     },
+    "/found-items/{reference_code}/assisted-claims": {
+      "post": {
+        "tags": [
+          "claims"
+        ],
+        "summary": "Start Assisted",
+        "description": "Claim for a walk-in: no smartphone or email, paused online claims, a dead phone, used-up\nattempts with physical proof, or a supervisor's second look (flow 6.4).",
+        "operationId": "claims-start_assisted",
+        "parameters": [
+          {
+            "name": "reference_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Reference Code"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistedStart"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimCreated"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Refused, with a typed code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/claims/{claim_id}/assisted-answers": {
+      "post": {
+        "tags": [
+          "claims"
+        ],
+        "summary": "Assisted Answers",
+        "description": "The walk-in's answers as staff typed them. Never for an online claim.",
+        "operationId": "claims-assisted_answers",
+        "parameters": [
+          {
+            "name": "claim_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Claim Id"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswersIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "Refused, with a typed code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such claim of yours"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/claims/{claim_id}/staff-collector": {
+      "post": {
+        "tags": [
+          "claims"
+        ],
+        "summary": "Staff Collector",
+        "description": "Names who will collect for a walk-in, or clears it.",
+        "operationId": "claims-staff_collector",
+        "parameters": [
+          {
+            "name": "claim_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Claim Id"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Collector"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "Refused, with a typed code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such claim of yours"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/claims/{claim_id}/walk-in-code": {
+      "post": {
+        "tags": [
+          "claims"
+        ],
+        "summary": "Walk In Code",
+        "description": "Emails a code to the walk-in, who reads it out to record their account on the claim.",
+        "operationId": "claims-walk_in_code",
+        "parameters": [
+          {
+            "name": "claim_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Claim Id"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WalkInCode"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such claim of yours"
+          },
+          "429": {
+            "description": "Too many codes"
+          },
+          "503": {
+            "description": "Email down"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/claims/{claim_id}/verify-walk-in": {
+      "post": {
+        "tags": [
+          "claims"
+        ],
+        "summary": "Verify Walk In",
+        "description": "Records the walk-in's account once the code checks out. Signs nobody in.",
+        "operationId": "claims-verify_walk_in",
+        "parameters": [
+          {
+            "name": "claim_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Claim Id"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WalkInVerify"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "Refused, with a typed code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such claim of yours"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/claims/{claim_id}": {
       "get": {
         "tags": [
@@ -1764,6 +2143,82 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/AnswersIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "Refused, with a typed code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such claim of yours"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/claims/{claim_id}/collector": {
+      "patch": {
+        "tags": [
+          "claims"
+        ],
+        "summary": "Set Collector",
+        "description": "Names who will collect, or clears it, while the claim is open.",
+        "operationId": "claims-set_collector",
+        "parameters": [
+          {
+            "name": "claim_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Claim Id"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Collector"
               }
             }
           }
@@ -2213,6 +2668,24 @@
         ],
         "title": "Approve"
       },
+      "AssistedStart": {
+        "properties": {
+          "nominated_collector_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nominated Collector Name"
+          }
+        },
+        "type": "object",
+        "title": "AssistedStart"
+      },
       "Body_staff-log_item": {
         "properties": {
           "photos": {
@@ -2387,6 +2860,18 @@
             "maxLength": 40,
             "minLength": 1,
             "title": "Reference Code"
+          },
+          "nominated_collector_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nominated Collector Name"
           }
         },
         "type": "object",
@@ -2394,6 +2879,24 @@
           "reference_code"
         ],
         "title": "ClaimStart"
+      },
+      "Collector": {
+        "properties": {
+          "nominated_collector_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nominated Collector Name"
+          }
+        },
+        "type": "object",
+        "title": "Collector"
       },
       "ConfirmDraft": {
         "properties": {
@@ -2981,6 +3484,17 @@
             "type": "array",
             "title": "What To Bring"
           },
+          "nominated_collector_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nominated Collector Name"
+          },
           "questions": {
             "items": {
               "$ref": "#/components/schemas/ClaimQuestion"
@@ -3055,6 +3569,7 @@
           "status",
           "item",
           "what_to_bring",
+          "nominated_collector_name",
           "questions",
           "proof_requested",
           "rejection_reason",
@@ -3131,6 +3646,25 @@
           "label"
         ],
         "title": "ProofItem"
+      },
+      "QuestionToAsk": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "text"
+        ],
+        "title": "QuestionToAsk"
       },
       "QueuedClaim": {
         "properties": {
@@ -3364,6 +3898,36 @@
             "format": "uuid",
             "title": "Id"
           },
+          "assisted": {
+            "type": "boolean",
+            "title": "Assisted"
+          },
+          "walk_in_account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Walk In Account"
+          },
+          "questions_to_ask": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionToAsk"
+            },
+            "type": "array",
+            "title": "Questions To Ask"
+          },
+          "counter_name": {
+            "type": "string",
+            "title": "Counter Name"
+          },
+          "counter_phone": {
+            "type": "string",
+            "title": "Counter Phone"
+          },
           "claim_code": {
             "type": "string",
             "title": "Claim Code"
@@ -3497,6 +4061,11 @@
         "type": "object",
         "required": [
           "id",
+          "assisted",
+          "walk_in_account",
+          "questions_to_ask",
+          "counter_name",
+          "counter_phone",
           "claim_code",
           "status",
           "system_recommendation",
@@ -3943,6 +4512,40 @@
           "reason"
         ],
         "title": "VoidDraft"
+      },
+      "WalkInCode": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "WalkInCode"
+      },
+      "WalkInVerify": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{6}$",
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "code"
+        ],
+        "title": "WalkInVerify"
       }
     }
   },

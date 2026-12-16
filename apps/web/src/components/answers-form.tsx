@@ -1,14 +1,16 @@
 "use client";
 
 import { useActionState } from "react";
-import type { Schemas } from "@repo/api-client";
-import { answersAction } from "./actions";
 
-type Props = { claimId: string; questions: Schemas["ClaimQuestion"][] };
+export type AnswersState = { error: string; values: Record<string, string>; notSure: string[] } | null;
+type SendAnswers = (questionIds: string[], previous: AnswersState, formData: FormData) => Promise<AnswersState>;
+type Props = { questions: { id: string; text: string }[]; send: SendAnswers; hint: string; submitLabel: string };
 
-export function AnswersForm({ claimId, questions }: Props) {
+/** One answer box and a "Not sure" box per question. The passenger's own claim and a walk-in's
+ * claim typed by staff both use it, each with its own server action. */
+export function AnswersForm({ questions, send, hint, submitLabel }: Props) {
   const ids = questions.map((q) => q.id);
-  const [state, action, pending] = useActionState(answersAction.bind(null, claimId, ids), null);
+  const [state, action, pending] = useActionState(send.bind(null, ids), null);
 
   return (
     // key: React resets a form after an action, so remount it with what was typed.
@@ -37,14 +39,12 @@ export function AnswersForm({ claimId, questions }: Props) {
           </label>
         </fieldset>
       ))}
-      <p className="text-sm text-neutral-600 dark:text-neutral-400">
-        Not sure of an answer? You can still claim. Staff will rely more on your proof.
-      </p>
+      <p className="text-sm text-neutral-600 dark:text-neutral-400">{hint}</p>
       <button
         disabled={pending}
         className="w-full rounded-lg bg-neutral-900 py-3 text-lg font-semibold text-white disabled:opacity-60 dark:bg-white dark:text-neutral-900"
       >
-        {pending ? "Sending…" : "Send my answers"}
+        {pending ? "Sending…" : submitLabel}
       </button>
     </form>
   );

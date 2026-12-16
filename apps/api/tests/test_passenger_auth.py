@@ -6,7 +6,6 @@ from pydantic import SecretStr
 from sqlalchemy import select
 
 from app import auth
-from app.api.v1 import auth as auth_routes
 from core.db.models import PublicAccount
 
 
@@ -18,7 +17,7 @@ def inbox(monkeypatch):
     async def fake_send(to, subject, body):
         codes.append(re.search(r"\d{6}", subject).group())
 
-    monkeypatch.setattr(auth_routes, "send_email", fake_send)
+    monkeypatch.setattr(auth, "send_email", fake_send)
     return codes
 
 
@@ -106,7 +105,7 @@ async def test_a_failed_email_doesnt_use_up_a_code(client, monkeypatch, redis):
     async def broken_send(to, subject, body):
         raise OSError("mail server down")
 
-    monkeypatch.setattr(auth_routes, "send_email", broken_send)
+    monkeypatch.setattr(auth, "send_email", broken_send)
     for _ in range(3):
         assert (await ask_code(client)).status_code == 503
 

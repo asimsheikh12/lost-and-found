@@ -44,3 +44,13 @@ export async function voidDuplicateAction(ref: string, formData: FormData) {
   });
   done(ref, response, error);
 }
+
+export async function startWalkInAction(ref: string, formData: FormData) {
+  await requireStaff();
+  const { data, response, error } = await (await serverApi()).POST("/found-items/{reference_code}/assisted-claims", {
+    ...path(ref),
+    body: { nominated_collector_name: formText(formData.get("nominated_collector_name")) || null },
+  });
+  done(ref, response, error);
+  if (data) redirect(`/staff/claims/${data.id}`);
+}

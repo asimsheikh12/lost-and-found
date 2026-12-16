@@ -7,6 +7,8 @@ import { serverApi } from "@/lib/api";
 import { formText } from "@/lib/form";
 import { refusal } from "@/lib/passenger-session";
 import { requireStaff } from "@/lib/staff-session";
+import type { AnswersState } from "@/components/answers-form";
+import { answersBody } from "@/lib/answers";
 
 type Approve = Schemas["Approve"];
 type Reject = Schemas["Reject"];
@@ -74,4 +76,58 @@ export async function rejectAction(claimId: string, formData: FormData) {
     body,
   });
   done(claimId, response, error);
+}
+
+// A walk-in's answers, typed by staff. Used with useActionState, like the passenger's form.
+export async function assistedAnswersAction(
+  claimId: string,
+  questionIds: string[],
+  _previous: AnswersState,
+  formData: FormData,
+): Promise<AnswersState> {
+  await requireStaff();
+  const { body, values, notSure } = answersBody(questionIds, formData);
+  if (!body) return { error: "Type every answer, or tick Not sure.", values, notSure };
+  const { response, error } = await (await serverApi()).POST("/claims/{claim_id}/assisted-answers", {
+    params: { path: { claim_id: claimId } },
+    body,
+  });
+  if (!response.ok) return { error: refusal(error).message, values, notSure };
+  refresh();
+  return null;
+}
+
+export async function staffCollectorAction(claimId: string, formData: FormData) {
+  await requireStaff();
+  const { response, error } = await (await serverApi()).POST("/claims/{claim_id}/staff-collector", {
+    params: { path: { claim_id: claimId } },
+    body: { nominated_collector_name: formText(formData.get("nominated_collector_name")) || null },
+  });
+  done(claimId, response, error);
+}
+
+export async function walkInCodeAction(claimId: string, formData: FormData) {
+  await requireStaff();
+  const email = formText(formData.get("email"));
+  const { response, error } = await (await serverApi()).POST("/claims/{claim_id}/walk-in-code", {
+    params: { path: { claim_id: claimId } },
+    body: { email },
+  });
+  done(claimId, response, error);
+  redirect(`/staff/claims/${claimId}?code_sent=${encodeURIComponent(email)}`);
+}
+
+export async function verifyWalkInAction(claimId: string, formData: FormData) {
+  await requireStaff();
+  const email = formText(formData.get("email"));
+  const { response, error } = await (await serverApi()).POST("/claims/{claim_id}/verify-walk-in", {
+    params: { path: { claim_id: claimId } },
+    body: { email, code: formText(formData.get("code")).replace(/\s/g, "") },
+  });
+  // Keep the code box on a mistake: the same code has tries left, and new codes are limited.
+  if (!response.ok) {
+    const message = encodeURIComponent(refusal(error).message);
+    redirect(`/staff/claims/${claimId}?code_sent=${encodeURIComponent(email)}&error=${message}`);
+  }
+  refresh();
 }

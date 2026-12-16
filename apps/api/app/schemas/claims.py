@@ -4,15 +4,48 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 
+from app.schemas.auth import Email
 from app.schemas.items import ItemSummary
 from core.db.models import COLLECTOR_ID_TYPES, REJECTION_REASON_CODES
 from core.lostfound.categories import PROOF_LABELS
 
 AnswerText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+# Blank means nobody else collects.
+CollectorName = Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)]
+
+
+def _blank_is_none(name: str | None) -> str | None:
+    return name or None
+
+
+OptionalCollector = Annotated[CollectorName | None, AfterValidator(_blank_is_none)]
 
 
 class ClaimStart(BaseModel):
     reference_code: str = Field(min_length=1, max_length=40)
+    nominated_collector_name: OptionalCollector = None  # someone else will collect
+
+
+class Collector(BaseModel):
+    nominated_collector_name: OptionalCollector = None
+
+
+class AssistedStart(BaseModel):
+    nominated_collector_name: OptionalCollector = None
+
+
+class WalkInCode(BaseModel):
+    email: Email
+
+
+class WalkInVerify(BaseModel):
+    email: Email
+    code: str = Field(pattern=r"^\d{6}$")
+
+
+class QuestionToAsk(BaseModel):
+    id: uuid.UUID
+    text: str
 
 
 class ClaimCreated(BaseModel):
@@ -53,6 +86,7 @@ class PassengerClaim(BaseModel):
     status: str
     item: ItemSummary
     what_to_bring: list[str]
+    nominated_collector_name: str | None
     questions: list[ClaimQuestion]
     proof_requested: list[str]  # "Come back with more proof", in plain words
     rejection_reason: str | None
@@ -116,6 +150,11 @@ class ProofItem(BaseModel):
 
 class StaffClaim(BaseModel):
     id: uuid.UUID
+    assisted: bool  # a claim staff run for a walk-in
+    walk_in_account: str | None  # masked email, once the walk-in entered a code
+    questions_to_ask: list[QuestionToAsk]  # an assisted claim waiting for answers: read them out
+    counter_name: str  # where to collect: the destination while in transit
+    counter_phone: str
     claim_code: str
     status: str
     system_recommendation: str | None

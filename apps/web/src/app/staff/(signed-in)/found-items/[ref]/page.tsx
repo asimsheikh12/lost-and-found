@@ -5,7 +5,7 @@ import { serverApi } from "@/lib/api";
 import { formatDay } from "@/lib/format";
 import { requireStaff } from "@/lib/staff-session";
 import { DISPOSAL_METHODS, STATUS_LABELS } from "../labels";
-import { disposeAction, markFoundAction, markMissingAction, voidDuplicateAction } from "./actions";
+import { disposeAction, markFoundAction, markMissingAction, startWalkInAction, voidDuplicateAction } from "./actions";
 
 const button = "rounded-lg border border-neutral-500 px-4 py-2 font-medium";
 const field = "mt-1 w-full rounded-lg border border-neutral-500 px-3 py-2";
@@ -87,7 +87,7 @@ export default async function StaffItemPage({
         <ul className="mt-2 divide-y divide-neutral-300 dark:divide-neutral-700">
           {item.claims.map((c) => (
             <li key={c.id}>
-              <Link href={`/staff/claims/${c.id}`} className="flex justify-between gap-4 py-3">
+              <Link href={`/staff/claims/${c.id}?from=item`} className="flex justify-between gap-4 py-3">
                 <span>
                   <span className="font-mono">{c.claim_code}</span> · {c.claimant}
                 </span>
@@ -97,6 +97,22 @@ export default async function StaffItemPage({
           ))}
         </ul>
       </section>
+
+      {(onShelf || item.status === "in_transit") && !item.missing_since && (
+        <section className="mt-6">
+          <details>
+            <summary className="cursor-pointer font-medium">Claim for a walk-in</summary>
+            <p className="mt-2 text-sm">
+              Only when they have no smartphone or email, online claims are paused, their phone isn&apos;t working and they hadn&apos;t answered, they&apos;ve used their online
+              attempts but bring physical proof, or a supervisor is reviewing a disputed rejection.
+            </p>
+            <form action={startWalkInAction.bind(null, item.reference_code)} className="mt-2 flex gap-2">
+              <input name="nominated_collector_name" maxLength={100} placeholder="Someone else collecting? Their name (optional)" aria-label="Name of the person collecting" className={`${field} mt-0 flex-1`} />
+              <button className={button}>Start</button>
+            </form>
+          </details>
+        </section>
+      )}
 
       {supervisor && (onShelf || item.overdue) && (
         <section className="mt-8 rounded-lg border border-neutral-300 p-4 dark:border-neutral-700">

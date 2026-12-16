@@ -6,6 +6,7 @@ Redis gives nobody a usable cookie, and deleting the key ends the session at onc
 
 import hashlib
 import hmac
+import logging
 import secrets
 import uuid
 from datetime import timedelta
@@ -15,15 +16,19 @@ from typing import Annotated
 from fastapi import Cookie, Depends, HTTPException
 from pwdlib import PasswordHash
 from redis.asyncio import Redis
-from sqlalchemy import ColumnElement, select
+from sqlalchemy import ColumnElement, func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.deps import get_redis, get_session
+from app.deps import Session, get_redis
 from core.config import get_settings
 from core.db.models import PublicAccount, ServiceCounter, StaffAccount
+from core.notify.email import send_email
 
 SESSION_COOKIE = "session"
 _hasher = PasswordHash.recommended()
+
+log = logging.getLogger(__name__)
 
 
 def _key(session_id: str) -> str:
@@ -66,7 +71,7 @@ async def _session_account(redis: Redis, session_id: str | None) -> tuple[str, u
 
 async def current_staff(
     redis: Annotated[Redis, Depends(get_redis)],
-    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
+    session: Session,
     session_id: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
 ) -> StaffAccount:
     """The signed-in staff member, or 401. Re-checks is_active on every request."""
@@ -79,7 +84,7 @@ async def current_staff(
 
 async def current_passenger(
     redis: Annotated[Redis, Depends(get_redis)],
-    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
+    session: Session,
     session_id: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
 ) -> PublicAccount:
     """The signed-in passenger, or 401."""
@@ -162,4 +167,37 @@ def on_my_counters(counter_column, staff: StaffAccount) -> ColumnElement[bool]:
         select(ServiceCounter.id).where(
             ServiceCounter.transit_operator_id == staff.transit_operator_id
         )
+    )
+
+
+async def email_code(redis: Redis, email: str, what: str) -> None:
+    """Emails a one-time code ("sign-in code", or a code a walk-in reads out at the counter).
+    429 past the hourly limit, 503 if the email can't go out, and then the code doesn't count."""
+    code = await issue_login_code(redis, email)
+    if code is None:
+        raise HTTPException(429, "We've sent several codes to this email. Try again in an hour.")
+    minutes = get_settings().recovery_login_code_ttl_minutes
+    try:
+        await send_email(
+            email,
+            f"Your {what} is {code}",
+            f"Your lost and found {what} is {code}. It works for {minutes} minutes.\n\n"
+            "If you didn't ask for it, you can ignore this email.",
+        )
+    except Exception as e:  # mail server down, slow or not set up
+        log.error("code email failed: %s", type(e).__name__)  # no address: it's personal
+        await refund_login_code(redis, email)
+        raise HTTPException(503, "We couldn't send the email. Try again in a minute.") from e
+
+
+async def verified_account(session: AsyncSession, email: str) -> uuid.UUID:
+    """The account for an email that just passed a code check, made or marked verified. One
+    statement, so two checks at the same moment can't both insert the email."""
+    return await session.scalar(
+        insert(PublicAccount)
+        .values(email=email, is_email_verified=True)
+        .on_conflict_do_update(
+            index_elements=[func.lower(PublicAccount.email)], set_={"is_email_verified": True}
+        )
+        .returning(PublicAccount.id)
     )

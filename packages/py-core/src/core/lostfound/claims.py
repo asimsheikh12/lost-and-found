@@ -50,6 +50,12 @@ class ClaimRefused(Exception):
         self.code, self.message, self.claim_id = code, message, claim_id
 
 
+def mask_email(email: str) -> str:
+    """asha.verma@example.com -> a***@example.com: enough to tell claimants apart."""
+    name, _, domain = email.partition("@")
+    return f"{name[:1]}***@{domain}"
+
+
 def show_code(code: str) -> str:
     """CK7Q3MP -> C-K7Q-3MP."""
     return f"{code[0]}-{code[1:4]}-{code[4:]}"
@@ -74,7 +80,12 @@ def _questions(item_id: uuid.UUID, version: int):
     )
 
 
-async def start_claim(session: AsyncSession, reference_code: str, claimant: PublicAccount) -> Claim:
+async def start_claim(
+    session: AsyncSession,
+    reference_code: str,
+    claimant: PublicAccount,
+    collector: str | None = None,
+) -> Claim:
     """Checks run in the order of flow 6.4, under the item's row lock (the same lock a new
     question set takes), so the version can't change while the claim picks it up."""
     item = await custody.lock_item(session, reference_code, searchable())
@@ -102,13 +113,50 @@ async def start_claim(session: AsyncSession, reference_code: str, claimant: Publ
             "claims_paused", "Online claims on this item are paused. Please ask at the counter."
         )
     # shortcut: no attempt limits yet; limits.py adds them (section 16) later in milestone 3.
+    return await _new_claim(
+        session, item, claimant_id=claimant.id, nominated_collector_name=collector
+    )
+
+
+async def start_assisted_claim(
+    session: AsyncSession,
+    reference_code: str,
+    staff: StaffAccount,
+    visible: ColumnElement[bool],
+    collector: str | None = None,
+) -> Claim:
+    """A claim staff run for a walk-in (flow 6.4). A pause doesn't stop it, since the person is
+    at the counter and physical proof decides, but a missing item or a set still being prepared
+    does. Never linked to a passenger account's view: claimant_id stays null."""
+    item = await custody.lock_item(
+        session,
+        reference_code,
+        visible
+        & FoundItem.status.in_(("held", "unclaimed", "in_transit"))
+        & FoundItem.missing_from_shelf_at.is_(None),
+    )
+    if item is None:
+        raise ClaimRefused("item_unavailable", "This item can't be claimed right now.")
+    if item.current_question_set_version is None:
+        raise ClaimRefused(
+            "questions_not_ready",
+            "Questions for this item are being prepared. Try again in a minute.",
+        )
+    return await _new_claim(
+        session, item, assisted_by_staff_id=staff.id, nominated_collector_name=collector
+    )
+
+
+async def _new_claim(session: AsyncSession, item: FoundItem, **who: Any) -> Claim:
+    version = item.current_question_set_version
+    assert version is not None  # both callers refuse an item whose set isn't ready
     has_questions = (await session.scalars(_questions(item.id, version).limit(1))).first()
     claim = Claim(
         found_item_id=item.id,
-        claimant_id=claimant.id,
         claim_code=await _new_claim_code(session),
         question_set_version=version,
         status="awaiting_answers",
+        **who,
     )
     if has_questions is None:  # nothing to answer: staff decide on the physical proof
         claim.status = "awaiting_staff_decision"
@@ -147,9 +195,14 @@ async def submit_answers(
 ) -> None:
     """Stores one answer per question (None for "Not sure") and moves the claim to judging.
     Raises LookupError for someone else's claim."""
-    claim = await _my_claim(session, claim_id, claimant)
+    await _store_answers(session, await _my_claim(session, claim_id, claimant), answers)
+
+
+async def _store_answers(
+    session: AsyncSession, claim: Claim, answers: dict[uuid.UUID, str | None]
+) -> None:
     if claim.status != "awaiting_answers":
-        raise ClaimRefused("already_answered", "Your answers were already sent.")
+        raise ClaimRefused("already_answered", "The answers were already sent.")
     kinds = dict(
         (
             await session.execute(
@@ -176,6 +229,23 @@ async def submit_answers(
     claim.status = "judging_answers"
     claim.answers_submitted_at = func.now()
     await session.flush()
+
+
+async def set_collector(
+    session: AsyncSession, claim_id: uuid.UUID, claimant: PublicAccount, name: str | None
+) -> None:
+    """The claimant names who will collect, or clears it, while the claim is open. Staff match
+    that person's photo ID to the name and still check the full proof. Raises LookupError for
+    someone else's claim."""
+    claim = await _my_claim(session, claim_id, claimant)
+    _name_collector(claim, name)
+    await session.flush()
+
+
+def _name_collector(claim: Claim, name: str | None) -> None:
+    if claim.status not in OPEN_CLAIM_STATUSES:
+        raise ClaimRefused("claim_closed", "This claim is closed.")
+    claim.nominated_collector_name = name
 
 
 async def withdraw_claim(
@@ -226,6 +296,7 @@ async def claim_for_claimant(
         "status": claim.status,
         "item": summary(item, holder, destination, now),
         "what_to_bring": ["Your photo ID", *(label for _, label in category.proof_checklist)],
+        "nominated_collector_name": claim.nominated_collector_name,
         "proof_requested": [PROOF_LABELS[key] for key in claim.proof_requested or []],
         "rejection_reason": REJECTION_REASONS.get(claim.rejection_reason_code or ""),
         "closed_reason": _closed_reason(item)
@@ -402,8 +473,27 @@ async def staff_claim(
             for q, a, d in rows
         ]
     category = CATEGORIES[item.category_slug or "other"]
+    walk_in = None
+    if claim.walk_in_public_account_id:
+        walk_in = await session.scalar(
+            select(PublicAccount.email).where(PublicAccount.id == claim.walk_in_public_account_id)
+        )
+    counter = await session.get_one(
+        ServiceCounter, item.destination_service_counter_id or item.current_service_counter_id
+    )
+    to_answer = []
+    if claim.assisted_by_staff_id and claim.status == "awaiting_answers":
+        to_answer = [
+            {"id": q.id, "text": q.question_text}
+            for q in await session.scalars(_questions(item.id, claim.question_set_version))
+        ]
     view = {
         "id": claim.id,
+        "assisted": claim.assisted_by_staff_id is not None,
+        "walk_in_account": mask_email(walk_in) if walk_in else None,
+        "questions_to_ask": to_answer,
+        "counter_name": counter.display_name,  # where to collect, for the walk-in's slip
+        "counter_phone": counter.phone,
         "claim_code": show_code(claim.claim_code),
         "status": claim.status,
         "system_recommendation": claim.system_recommendation,
@@ -441,6 +531,45 @@ async def _open_claim(
     if claim is None:
         raise LookupError(claim_id)
     return claim
+
+
+async def assisted_claim(
+    session: AsyncSession, claim_id: uuid.UUID, visible: ColumnElement[bool]
+) -> Claim:
+    """An assisted claim staff can see, locked. Staff never type into an online claim: anyone
+    who knew the owner's email could move the owner's claim on (section 5.10)."""
+    claim = await _open_claim(session, claim_id, visible)
+    if claim.assisted_by_staff_id is None:
+        raise ClaimRefused("not_assisted", "Only a claim for a walk-in can be changed here.")
+    return claim
+
+
+async def submit_assisted_answers(
+    session: AsyncSession,
+    claim_id: uuid.UUID,
+    visible: ColumnElement[bool],
+    answers: dict[uuid.UUID, str | None],
+) -> None:
+    """The walk-in's answers, as staff typed them. Then the same judging as online."""
+    await _store_answers(session, await assisted_claim(session, claim_id, visible), answers)
+
+
+async def set_staff_collector(
+    session: AsyncSession, claim_id: uuid.UUID, visible: ColumnElement[bool], name: str | None
+) -> None:
+    """Staff name who will collect for a walk-in."""
+    _name_collector(await assisted_claim(session, claim_id, visible), name)
+    await session.flush()
+
+
+async def record_walk_in(
+    session: AsyncSession, claim_id: uuid.UUID, visible: ColumnElement[bool], account_id: uuid.UUID
+) -> None:
+    """The walk-in entered the code sent to their email: the account is recorded for the
+    supervisor's lists and the flag rule. It never shows the claim to that account."""
+    claim = await assisted_claim(session, claim_id, visible)
+    claim.walk_in_public_account_id = account_id
+    await session.flush()
 
 
 async def decide_without_recommendation(
