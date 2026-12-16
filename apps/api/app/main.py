@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
 
-from app.api.v1 import health
+from app.api.v1 import auth, health
 from app.deps import lifespan_resources
 from app.middleware.logging import RequestLoggingMiddleware
 from core.config import get_settings
@@ -12,6 +12,7 @@ DESCRIPTION = "Backend for the lost and found service at metro and railway stati
 
 TAGS = [
     {"name": "health", "description": "Liveness check for load balancers and uptime monitors."},
+    {"name": "auth", "description": "Staff sign-in and sessions."},
 ]
 
 
@@ -44,6 +45,7 @@ def create_app() -> FastAPI:
     app.add_middleware(RequestLoggingMiddleware)
 
     app.include_router(health.router)
+    app.include_router(auth.router)
     return app
 
 

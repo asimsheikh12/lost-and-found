@@ -13,6 +13,9 @@ RUN pnpm --filter web build
 FROM node:22-alpine AS run
 WORKDIR /app
 ENV NODE_ENV=production
+# Server Components call the API at run time too, not only the rewrite baked in at build.
+ARG API_INTERNAL_URL=http://localhost:8000
+ENV API_INTERNAL_URL=$API_INTERNAL_URL
 COPY --from=build /repo/apps/web/.next/standalone ./
 COPY --from=build /repo/apps/web/.next/static ./apps/web/.next/static
 COPY --from=build /repo/apps/web/public ./apps/web/public

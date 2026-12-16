@@ -1,7 +1,11 @@
 import createClient from "openapi-fetch";
-import type { paths } from "./schema";
+import type { components, paths } from "./schema";
+
+export type Schemas = components["schemas"];
+
+type Options = Omit<NonNullable<Parameters<typeof createClient>[0]>, "baseUrl">;
 
 /** Typed REST client generated from the FastAPI OpenAPI schema. */
-export function createApiClient(baseUrl: string) {
-  return createClient<paths>({ baseUrl });
+export function createApiClient(baseUrl: string, options: Options = {}) {
+  return createClient<paths>({ baseUrl, ...options });
 }

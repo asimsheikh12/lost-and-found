@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     recovery_photo_store: str = "file:data/photos"
     recovery_photo_max_px: int = 1600  # long side after resizing
 
+    recovery_staff_session_hours: int = 12
+
     # Langfuse tracing turns on when both keys are set.
     langfuse_public_key: str | None = None
     langfuse_secret_key: SecretStr | None = None

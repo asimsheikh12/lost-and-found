@@ -10,6 +10,7 @@ import psycopg
 import pytest
 from asgi_lifespan import LifespanManager
 from httpx import ASGITransport, AsyncClient
+from redis.asyncio import Redis
 from sqlalchemy import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
@@ -80,8 +81,17 @@ def queue():
 
 
 @pytest.fixture
-async def client(monkeypatch, db_session, queue):
-    """The app on the test's event loop, with the test's DB session and the fake queue.
+async def redis():
+    """Redis database 15, emptied for each test, so tests never touch development sessions."""
+    client = Redis.from_url(get_settings().redis_url, db=15)
+    await client.flushdb()
+    yield client
+    await client.aclose()
+
+
+@pytest.fixture
+async def client(monkeypatch, db_session, queue, redis):
+    """The app on the test's event loop, with the test's DB session, the fake queue and test Redis.
 
     Uses a fake model, so tests need no API keys.
     """
@@ -89,6 +99,7 @@ async def client(monkeypatch, db_session, queue):
     @asynccontextmanager
     async def fake_resources(app):
         app.state.queue = queue
+        app.state.redis = redis
         yield
 
     async def test_session():
@@ -105,6 +116,6 @@ async def client(monkeypatch, db_session, queue):
     app.dependency_overrides[get_session] = test_session
     async with (
         LifespanManager(app),
-        AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c,
+        AsyncClient(transport=ASGITransport(app=app), base_url="https://test") as c,
     ):
         yield c

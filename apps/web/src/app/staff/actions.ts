@@ -2,16 +2,23 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { signIn, signOut } from "@/lib/fake-data";
+import { serverApi } from "@/lib/api";
 import { formText } from "@/lib/form";
 import { SESSION_COOKIE, SESSION_HOURS } from "@/lib/staff-session";
 
 export async function signInAction(formData: FormData) {
   const username = formText(formData.get("username"));
   const password = formData.get("password");
-  // Passwords are compared exactly, never trimmed.
-  const sessionId = typeof password === "string" ? signIn(username, password) : null;
-  if (!sessionId) redirect("/staff/sign-in?error=1");
+  // Passwords are sent exactly as typed, never trimmed.
+  if (typeof password !== "string") redirect("/staff/sign-in?error=1");
+
+  const { data, response } = await (await serverApi()).POST("/auth/staff/login", { body: { username, password } });
+  // The API's Set-Cookie reaches this server, not the browser, so pass the session id on.
+  const sessionId = response.headers
+    .getSetCookie()
+    .map((c) => c.match(new RegExp(`^${SESSION_COOKIE}=([^;]+)`))?.[1])
+    .find(Boolean);
+  if (!data || !sessionId) redirect("/staff/sign-in?error=1");
 
   (await cookies()).set(SESSION_COOKIE, sessionId, {
     httpOnly: true,
@@ -24,9 +31,7 @@ export async function signInAction(formData: FormData) {
 }
 
 export async function signOutAction() {
-  const store = await cookies();
-  const sessionId = store.get(SESSION_COOKIE)?.value;
-  if (sessionId) signOut(sessionId);
-  store.delete(SESSION_COOKIE);
+  await (await serverApi()).POST("/auth/logout");
+  (await cookies()).delete(SESSION_COOKIE);
   redirect("/staff/sign-in");
 }

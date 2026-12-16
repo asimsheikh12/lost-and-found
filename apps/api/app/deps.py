@@ -6,6 +6,7 @@ from contextlib import AsyncExitStack, asynccontextmanager
 from arq import create_pool
 from arq.connections import ArqRedis, RedisSettings
 from fastapi import FastAPI, Request
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import get_settings
@@ -21,11 +22,17 @@ async def lifespan_resources(app: FastAPI):
         stack.callback(shutdown_tracing)
         app.state.queue = await create_pool(RedisSettings.from_dsn(settings.redis_url))
         stack.push_async_callback(app.state.queue.aclose)
+        app.state.redis = Redis.from_url(settings.redis_url)  # sessions
+        stack.push_async_callback(app.state.redis.aclose)
         yield
 
 
 def get_queue(request: Request) -> ArqRedis:
     return request.app.state.queue
+
+
+def get_redis(request: Request) -> Redis:
+    return request.app.state.redis
 
 
 async def get_session() -> AsyncIterator[AsyncSession]:

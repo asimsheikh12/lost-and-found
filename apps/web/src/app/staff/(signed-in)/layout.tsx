@@ -13,7 +13,7 @@ export default async function StaffLayout({ children }: { children: React.ReactN
         </Link>
         <div className="flex items-center gap-3 text-sm">
           <span className="text-neutral-600 dark:text-neutral-400">
-            {staff.name} · {staff.counter_name}
+            {staff.username} · {staff.counter_name ?? staff.operator_name}
           </span>
           <form action={signOutAction}>
             <button type="submit" className="rounded-lg border border-neutral-500 px-3 py-1">

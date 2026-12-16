@@ -16,6 +16,10 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 2s --health-timeout 5s --health-retries 15
+      # Sessions; tests use database 15 (tests/conftest.py).
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
     env:
       # Dummy keys: tests use a fake model, but settings load at import time.
       GROQ_API_KEY: test

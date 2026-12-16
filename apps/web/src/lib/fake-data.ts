@@ -200,21 +200,3 @@ export function getItem(referenceCode: string): ItemDetail | undefined {
   const counter = item && COUNTER_INFO[item.in_transit_to ?? item.counter_name];
   return item && counter && { ...item, ...counter };
 }
-
-export type Staff = { username: string; name: string; counter_name: string };
-
-// shortcut: one plain-text demo account and sessions in server memory, replace with POST /auth/staff/login (argon2, Redis sessions) in milestone 2
-const STAFF_ACCOUNTS = [{ username: "rajiv.staff", password: "demo-counter-1", name: "Priya", counter_name: "Rajiv Chowk" }];
-const sessions = new Map<string, Staff>();
-
-export function signIn(username: string, password: string): string | null {
-  const account = STAFF_ACCOUNTS.find((a) => a.username === username && a.password === password);
-  if (!account) return null;
-  const sessionId = crypto.randomUUID();
-  sessions.set(sessionId, { username: account.username, name: account.name, counter_name: account.counter_name });
-  return sessionId;
-}
-
-export const getSession = (sessionId: string) => sessions.get(sessionId) ?? null;
-
-export const signOut = (sessionId: string) => sessions.delete(sessionId);
