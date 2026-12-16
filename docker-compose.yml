@@ -35,6 +35,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/app
       REDIS_URL: redis://redis:6379
+    volumes: [photos:/repo/data/photos]
     ports: ["8000:8000"]
     depends_on:
       migrate: { condition: service_completed_successfully }
@@ -46,6 +47,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/app
       REDIS_URL: redis://redis:6379
+    volumes: [photos:/repo/data/photos]  # the same store as the API
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_started }
@@ -60,3 +62,4 @@ services:
 
 volumes:
   pgdata:
+  photos:

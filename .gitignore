@@ -20,5 +20,6 @@ __pycache__/
 .mypy_cache/
 
 # misc
+/data/
 .DS_Store
 .tavily/

@@ -29,6 +29,10 @@ class Settings(BaseSettings):
     # Required, so a missing key stops the app at startup instead of at the first encryption.
     recovery_encryption_keys: SecretStr = Field(min_length=1)
 
+    # Staff-only item photos (core.lostfound.photos). A relative file: path is from the repo root.
+    recovery_photo_store: str = "file:data/photos"
+    recovery_photo_max_px: int = 1600  # long side after resizing
+
     # Langfuse tracing turns on when both keys are set.
     langfuse_public_key: str | None = None
     langfuse_secret_key: SecretStr | None = None
