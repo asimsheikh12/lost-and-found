@@ -13,7 +13,7 @@ from arq.connections import RedisSettings
 
 from core.config import get_settings
 from core.db import dispose_engine, session_scope
-from core.lostfound import indexing, intake
+from core.lostfound import indexing, intake, questions
 
 log = logging.getLogger("worker")
 
@@ -31,12 +31,17 @@ async def index_found_item(ctx: dict, item_id: str) -> None:
         await indexing.index_found_item(session, uuid.UUID(item_id))
 
 
+async def prepare_verification_questions(ctx: dict, item_id: str, version: int) -> None:
+    async for session in session_scope():
+        await questions.prepare_verification_questions(session, uuid.UUID(item_id), version)
+
+
 async def sweep(ctx: dict) -> None:
     """Re-queues work that waited too long. Reads in one transaction, queues after it ends."""
     async for session in session_scope():
         jobs = await indexing.stale_jobs(session, datetime.now(UTC))
-    for name, item_id in jobs:
-        await ctx["redis"].enqueue_job(name, str(item_id))
+    for name, args in jobs:
+        await ctx["redis"].enqueue_job(name, *args)
     if jobs:
         log.info("sweeper re-queued %d jobs", len(jobs))
 
@@ -46,7 +51,7 @@ async def shutdown(ctx: dict) -> None:
 
 
 class WorkerSettings:
-    functions = [describe_found_item, index_found_item]
+    functions = [describe_found_item, index_found_item, prepare_verification_questions]
     # run_at_startup also indexes seeded items the first time the worker starts
     cron_jobs = [cron(sweep, minute=set(range(0, 60, 5)), run_at_startup=True)]
     on_shutdown = shutdown

@@ -16,6 +16,7 @@ from core.db.models import (
     FoundItemCustodyEvent,
     FoundItemHiddenDetail,
     FoundItemPhoto,
+    FoundItemVerificationQuestion,
     ServiceCounter,
     StaffAccount,
     TransitOperator,
@@ -135,13 +136,56 @@ async def confirm_draft(
     item.reviewed_by_staff_id = staff.id
     item.reviewed_at = func.now()
     item.staff_note_encrypted = None
-    item.latest_question_set_version += 1  # prepared by a worker job from milestone 3
+    _new_question_set(item)
     await _remove_hidden_details(session, item.id)
     session.add_all(
         FoundItemHiddenDetail(found_item_id=item.id, detail_kind=kind, value_encrypted=encrypt(v))
         for kind, v in hidden_details
     )
     await session.flush()
+
+
+def _new_question_set(item: FoundItem) -> None:
+    """Hands out the next version. New claims wait until its job makes it current (section 5.7)."""
+    item.latest_question_set_version += 1
+    item.current_question_set_version = None
+
+
+async def publish_question_set(
+    session: AsyncSession,
+    item_id: uuid.UUID,
+    version: int,
+    questions: list[tuple[uuid.UUID, str, str]],
+) -> bool:
+    """Stores (hidden_detail_id, text, source) rows as question set `version` and makes it
+    current. False if a newer version was handed out since. Locks the item, so a second run of
+    the same job finds the rows already stored and doesn't write them again."""
+    item = await session.scalar(select(FoundItem).where(FoundItem.id == item_id).with_for_update())
+    if item is None or item.latest_question_set_version != version:
+        return False
+    stored = await session.scalar(
+        select(FoundItemVerificationQuestion.id)
+        .where(
+            FoundItemVerificationQuestion.found_item_id == item_id,
+            FoundItemVerificationQuestion.question_set_version == version,
+        )
+        .limit(1)
+    )
+    if stored is None:
+        session.add_all(
+            FoundItemVerificationQuestion(
+                found_item_id=item_id,
+                question_set_version=version,
+                hidden_detail_id=detail_id,
+                question_text=text,
+                source=source,
+                position=position,
+            )
+            for position, (detail_id, text, source) in enumerate(questions, 1)
+        )
+    item.current_question_set_version = version
+    await session.flush()
+    return True
 
 
 async def void_draft(

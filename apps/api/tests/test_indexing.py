@@ -107,8 +107,8 @@ async def test_sweeper_requeues_work_that_waited_too_long(db_session):
 
     assert sorted(await indexing.stale_jobs(db_session, now)) == sorted(
         [
-            ("describe_found_item", stuck_draft.id),
-            ("index_found_item", unindexed.id),
-            ("index_found_item", old_model.id),
+            ("describe_found_item", (str(stuck_draft.id),)),
+            ("index_found_item", (str(unindexed.id),)),
+            ("index_found_item", (str(old_model.id),)),
         ]
     )

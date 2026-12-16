@@ -13,6 +13,7 @@ class Settings(BaseSettings):
 
     chat_model: str = "groq:openai/gpt-oss-120b"
     chat_temperature: float = 0.2
+    chat_timeout_s: float = 30  # a hung call fails fast; callers fall back or retry
     # "fastembed:<model>" runs locally with no API key; other values go to init_embeddings.
     embedding_model: str = "fastembed:BAAI/bge-small-en-v1.5"
 

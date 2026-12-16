@@ -64,6 +64,8 @@ def held_item(service_counter: ServiceCounter, reviewer: StaffAccount, **kwargs)
         "found_location": "Platform 2 bench",
         "reviewed_by_staff_id": reviewer.id,
         "reviewed_at": func.now(),
+        "latest_question_set_version": 1,  # claimable: its question set is ready
+        "current_question_set_version": 1,
     } | kwargs
     return draft_item(service_counter, **fields)
 

@@ -37,8 +37,8 @@ async def index_found_item(session: AsyncSession, item_id: uuid.UUID) -> bool:
     return written is not None
 
 
-async def stale_jobs(session: AsyncSession, now: datetime) -> list[tuple[str, uuid.UUID]]:
-    """(job name, item id) for work that waited too long: its job was lost, or queueing failed
+async def stale_jobs(session: AsyncSession, now: datetime) -> list[tuple[str, tuple]]:
+    """(job name, job arguments) for work that waited too long: its job was lost, or queueing failed
     after the commit. Running a job twice is safe, since every job writes conditionally."""
     settings = get_settings()
     cutoff = now - timedelta(minutes=settings.recovery_sweeper_stale_minutes)
@@ -53,6 +53,16 @@ async def stale_jobs(session: AsyncSession, now: datetime) -> list[tuple[str, uu
             FoundItem.embedding_model.is_distinct_from(settings.embedding_model),
         ),
     )
-    return [("describe_found_item", i) for i in await session.scalars(describe)] + [
-        ("index_found_item", i) for i in await session.scalars(index)
-    ]
+    questions = select(FoundItem.id, FoundItem.latest_question_set_version).where(
+        waiting,
+        FoundItem.status.in_(PUBLIC_STATUSES),
+        FoundItem.current_question_set_version.is_(None),
+    )
+    return (
+        [("describe_found_item", (str(i),)) for i in await session.scalars(describe)]
+        + [("index_found_item", (str(i),)) for i in await session.scalars(index)]
+        + [
+            ("prepare_verification_questions", (str(i), version))
+            for i, version in await session.execute(questions)
+        ]
+    )

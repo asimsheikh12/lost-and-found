@@ -28,11 +28,14 @@ from core.db.models import (
     FoundItem,
     FoundItemCustodyEvent,
     FoundItemHiddenDetail,
+    FoundItemVerificationQuestion,
     ServiceCounter,
     StaffAccount,
     TransitOperator,
 )
+from core.lostfound.categories import CATEGORIES
 from core.lostfound.custody import next_reference_code
+from core.lostfound.questions import most_specific
 
 INVENTORY = Path(__file__).resolve().parents[3] / "evals/lostfound/datasets/inventory.jsonl"
 IST = ZoneInfo("Asia/Kolkata")
@@ -193,14 +196,33 @@ async def _load_inventory(session: AsyncSession, staff_by_counter: dict[str, Sta
             status="unclaimed" if unclaimed_at < now else "held",
             reviewed_by_staff_id=staff.id,
             reviewed_at=handed_in + timedelta(minutes=20),
+            latest_question_set_version=1,
+            current_question_set_version=1,
             **{k: v for k, v in row.items() if k != "hidden_details"},
         )
         session.add(item)
-        session.add_all(
+        details = [
             FoundItemHiddenDetail(
-                found_item_id=item.id, detail_kind=kind, value_encrypted=encrypt(value)
+                id=uuid.uuid4(),
+                found_item_id=item.id,
+                detail_kind=kind,
+                value_encrypted=encrypt(value),
             )
             for kind, value in row["hidden_details"]
+        ]
+        session.add_all(details)
+        # Template questions, as if the model were down: seeding makes no model calls.
+        templates = CATEGORIES[item.category_slug].question_templates
+        session.add_all(
+            FoundItemVerificationQuestion(
+                found_item_id=item.id,
+                question_set_version=1,
+                hidden_detail_id=detail.id,
+                question_text=templates[detail.detail_kind],
+                source="template",
+                position=position,
+            )
+            for position, detail in enumerate(most_specific(details), 1)
         )
         session.add(
             FoundItemCustodyEvent(

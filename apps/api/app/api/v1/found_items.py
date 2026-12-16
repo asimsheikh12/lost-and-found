@@ -307,8 +307,11 @@ async def confirm(
         await custody.confirm_draft(session, item, staff, fields, hidden)
     except custody.TransitionRefused as e:
         raise HTTPException(409, str(e)) from e
-    await session.commit()  # before queueing, or the job could find it still a draft
+    await session.commit()  # before queueing, or the jobs could find it still a draft
     await queue.enqueue_job("index_found_item", str(item.id))
+    await queue.enqueue_job(
+        "prepare_verification_questions", str(item.id), item.latest_question_set_version
+    )
 
 
 @router.post("/found-items/{reference_code}/void", status_code=204)

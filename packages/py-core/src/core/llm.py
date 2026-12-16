@@ -28,7 +28,7 @@ class FastEmbedEmbeddings(Embeddings):
 @lru_cache
 def get_chat_model() -> BaseChatModel:
     s = get_settings()
-    return init_chat_model(s.chat_model, temperature=s.chat_temperature)
+    return init_chat_model(s.chat_model, temperature=s.chat_temperature, timeout=s.chat_timeout_s)
 
 
 @lru_cache
