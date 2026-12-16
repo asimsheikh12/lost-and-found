@@ -283,10 +283,171 @@
           }
         }
       }
+    },
+    "/found-items": {
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "summary": "Log Item",
+        "description": "Saves 1 to 3 photos and a note as a new item, then queues the vision step. A repeat with\nthe same Idempotency-Key returns the item already created (flow 6.1).",
+        "operationId": "staff-log_item",
+        "parameters": [
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 64,
+              "title": "Idempotency-Key"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_staff-log_item"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundItemCreated"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The same upload is still being saved"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/staff/home": {
+      "get": {
+        "tags": [
+          "staff"
+        ],
+        "summary": "Staff Home",
+        "description": "Counts for the staff home screen, for the staff member's counter (or operator).",
+        "operationId": "staff-staff_home",
+        "parameters": [
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffHome"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "Body_staff-log_item": {
+        "properties": {
+          "photos": {
+            "items": {
+              "type": "string",
+              "format": "binary",
+              "contentMediaType": "application/octet-stream"
+            },
+            "type": "array",
+            "title": "Photos"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Note",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "photos"
+        ],
+        "title": "Body_staff-log_item"
+      },
+      "FoundItemCreated": {
+        "properties": {
+          "reference_code": {
+            "type": "string",
+            "title": "Reference Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reference_code"
+        ],
+        "title": "FoundItemCreated"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -409,6 +570,31 @@
         ],
         "title": "ServiceCounterOut"
       },
+      "StaffHome": {
+        "properties": {
+          "drafts_to_review": {
+            "type": "integer",
+            "title": "Drafts To Review"
+          },
+          "oldest_draft_waiting_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Draft Waiting Minutes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "drafts_to_review",
+          "oldest_draft_waiting_minutes"
+        ],
+        "title": "StaffHome"
+      },
       "StaffLogin": {
         "properties": {
           "username": {
@@ -520,6 +706,10 @@
     {
       "name": "items",
       "description": "Public search, item pages and the counter list."
+    },
+    {
+      "name": "staff",
+      "description": "Logging found items and the staff home screen."
     }
   ]
 }

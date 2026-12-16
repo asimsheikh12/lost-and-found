@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
 
-from app.api.v1 import auth, health, items
+from app.api.v1 import auth, found_items, health, items
 from app.deps import lifespan_resources
 from app.middleware.logging import RequestLoggingMiddleware
 from core.config import get_settings
@@ -14,6 +14,7 @@ TAGS = [
     {"name": "health", "description": "Liveness check for load balancers and uptime monitors."},
     {"name": "auth", "description": "Staff sign-in and sessions."},
     {"name": "items", "description": "Public search, item pages and the counter list."},
+    {"name": "staff", "description": "Logging found items and the staff home screen."},
 ]
 
 
@@ -48,6 +49,7 @@ def create_app() -> FastAPI:
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(items.router)
+    app.include_router(found_items.router)
     return app
 
 

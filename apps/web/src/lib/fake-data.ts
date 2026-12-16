@@ -1,4 +1,4 @@
-// shortcut: hard-coded staff drafts and home counts, replace with GET /staff/home and the /found-items routes via @repo/api-client in milestone 2
+// shortcut: hard-coded staff drafts, replace with the /found-items draft routes via @repo/api-client in milestone 2
 
 export const CATEGORIES = ["bag", "wallet", "phone", "umbrella", "keys", "bottle", "other"];
 
@@ -105,16 +105,4 @@ export function confirmDraft(referenceCode: string, fields: DraftFields) {
   console.info("fake confirm", referenceCode, fields);
   if (!drafts.some((d) => d.reference_code === referenceCode)) return;
   drafts = drafts.filter((d) => d.reference_code !== referenceCode);
-}
-
-export function getStaffHome() {
-  const oldest = listDrafts()[0];
-  return {
-    claims_awaiting_decision: 2,
-    drafts_to_review: drafts.length,
-    oldest_draft_waiting_minutes: oldest?.waiting_minutes ?? 0,
-    suggested_matches: 1,
-    transfers_due: 0,
-    transfers_arriving: 1,
-  };
 }

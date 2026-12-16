@@ -31,8 +31,8 @@ from core.db.models import (
     ServiceCounter,
     StaffAccount,
     TransitOperator,
-    found_item_reference_seq,
 )
+from core.lostfound.custody import next_reference_code
 
 INVENTORY = Path(__file__).resolve().parents[3] / "evals/lostfound/datasets/inventory.jsonl"
 IST = ZoneInfo("Asia/Kolkata")
@@ -184,10 +184,9 @@ async def _load_inventory(session: AsyncSession, staff_by_counter: dict[str, Sta
     for handed_in, row in sorted(rows, key=lambda pair: pair[0]):
         staff = staff_by_counter[row.pop("counter")]
         unclaimed_at = handed_in + timedelta(days=unclaimed_after[staff.transit_operator_id])
-        number = await session.scalar(found_item_reference_seq.next_value())
         item = FoundItem(
             id=uuid.uuid4(),  # known before the insert, so the child rows need no flush per item
-            reference_code=f"LF-{handed_in.year}-{number:05d}",
+            reference_code=await next_reference_code(session, handed_in),
             created_at=handed_in,
             handed_in_at=handed_in,
             current_service_counter_id=staff.service_counter_id,

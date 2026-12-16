@@ -6,6 +6,8 @@ from cryptography.fernet import Fernet
 # Settings require an encryption key. Tests get a throwaway one unless the shell set it.
 os.environ.setdefault("RECOVERY_ENCRYPTION_KEYS", Fernet.generate_key().decode())
 
+from datetime import timedelta
+
 import psycopg
 import pytest
 from asgi_lifespan import LifespanManager
@@ -17,6 +19,7 @@ from sqlalchemy.pool import NullPool
 
 from app import main
 from app import migrate as migrate_module
+from app.auth import start_session
 from app.deps import get_session
 from core.config import get_settings
 
@@ -119,3 +122,25 @@ async def client(monkeypatch, db_session, queue, redis):
         AsyncClient(transport=ASGITransport(app=app), base_url="https://test") as c,
     ):
         yield c
+
+
+@pytest.fixture
+def photo_store(monkeypatch, tmp_path):
+    """Photos go to a temporary folder for the test."""
+    monkeypatch.setenv("RECOVERY_PHOTO_STORE", f"file:{tmp_path}")
+    get_settings.cache_clear()
+    yield tmp_path
+    get_settings.cache_clear()
+
+
+@pytest.fixture
+async def counter_staff(client, db_session, redis):
+    """A counter staff member at RCK-1, already signed in on `client`."""
+    from tests import factories
+
+    op = await factories.add(db_session, factories.operator())
+    counter = await factories.add(db_session, factories.counter(op, "RCK-1"))
+    staff = await factories.add(db_session, factories.staff(op, "counter_staff", counter.id))
+    await db_session.commit()  # so a request that fails and rolls back keeps these rows
+    client.cookies["session"] = await start_session(redis, staff, timedelta(hours=1))
+    return staff

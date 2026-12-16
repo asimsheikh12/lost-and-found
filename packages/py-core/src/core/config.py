@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     # Staff-only item photos (core.lostfound.photos). A relative file: path is from the repo root.
     recovery_photo_store: str = "file:data/photos"
     recovery_photo_max_px: int = 1600  # long side after resizing
+    recovery_photo_max_count: int = 3
+    recovery_photo_max_mb: int = 10  # per photo, before resizing
+    recovery_idempotency_ttl_hours: int = 24  # how long a repeated upload returns the same item
 
     recovery_staff_session_hours: int = 12
 

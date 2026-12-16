@@ -144,10 +144,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/found-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Log Item
+         * @description Saves 1 to 3 photos and a note as a new item, then queues the vision step. A repeat with
+         *     the same Idempotency-Key returns the item already created (flow 6.1).
+         */
+        post: operations["staff-log_item"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Staff Home
+         * @description Counts for the staff home screen, for the staff member's counter (or operator).
+         */
+        get: operations["staff-staff_home"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Body_staff-log_item */
+        "Body_staff-log_item": {
+            /** Photos */
+            photos: string[];
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
+        /** FoundItemCreated */
+        FoundItemCreated: {
+            /** Reference Code */
+            reference_code: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -200,6 +256,13 @@ export interface components {
             operator_name: string;
             /** Open Status */
             open_status: string;
+        };
+        /** StaffHome */
+        StaffHome: {
+            /** Drafts To Review */
+            drafts_to_review: number;
+            /** Oldest Draft Waiting Minutes */
+            oldest_draft_waiting_minutes: number | null;
         };
         /** StaffLogin */
         StaffLogin: {
@@ -439,6 +502,81 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ServiceCounterOut"][];
+                };
+            };
+        };
+    };
+    "staff-log_item": {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path?: never;
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_staff-log_item"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundItemCreated"];
+                };
+            };
+            /** @description The same upload is still being saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "staff-staff_home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffHome"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

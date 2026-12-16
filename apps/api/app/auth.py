@@ -14,11 +14,11 @@ from typing import Annotated
 from fastapi import Cookie, Depends, HTTPException
 from pwdlib import PasswordHash
 from redis.asyncio import Redis
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import get_redis, get_session
-from core.db.models import StaffAccount
+from core.db.models import ServiceCounter, StaffAccount
 
 SESSION_COOKIE = "session"
 _hasher = PasswordHash.recommended()
@@ -67,3 +67,14 @@ async def current_staff(
 
 
 CurrentStaff = Annotated[StaffAccount, Depends(current_staff)]
+
+
+def on_my_counters(counter_column, staff: StaffAccount) -> ColumnElement[bool]:
+    """Scopes a query to the staff member's counter, or every counter of a supervisor's operator."""
+    if staff.service_counter_id is not None:
+        return counter_column == staff.service_counter_id
+    return counter_column.in_(
+        select(ServiceCounter.id).where(
+            ServiceCounter.transit_operator_id == staff.transit_operator_id
+        )
+    )

@@ -1,31 +1,33 @@
 import Link from "next/link";
 import { requireStaff } from "@/lib/staff-session";
-import { getStaffHome } from "@/lib/fake-data";
+import { serverApi } from "@/lib/api";
 import { formatWait } from "@/lib/format";
+import { AutoRefresh } from "./auto-refresh";
 
 export default async function StaffHome() {
-  await requireStaff();
-  const home = getStaffHome();
+  const staff = await requireStaff();
+  const { data: home, response } = await (await serverApi()).GET("/staff/home");
+  if (!home) throw new Error(`Staff home failed with ${response.status}`);
 
-  // Most urgent first: a claimant may be standing at the counter.
+  // Most urgent first. Claims, suggested matches and transfers join this list with their pages.
   const counts = [
-    { label: "Claims waiting for a decision", value: home.claims_awaiting_decision },
     {
       label: "Drafts to review",
       value: home.drafts_to_review,
-      note: home.drafts_to_review > 0 ? `oldest waiting ${formatWait(home.oldest_draft_waiting_minutes)}` : null,
+      note: home.drafts_to_review > 0 ? `oldest waiting ${formatWait(home.oldest_draft_waiting_minutes ?? 0)}` : null,
       href: "/staff/drafts",
     },
-    { label: "Suggested matches", value: home.suggested_matches },
-    { label: "Transfers to send", value: home.transfers_due },
-    { label: "Transfers arriving", value: home.transfers_arriving },
   ];
 
   return (
     <div className="py-6">
-      <Link href="/staff/log" className="block w-full rounded-lg bg-neutral-900 py-5 text-center text-xl font-semibold text-white dark:bg-white dark:text-neutral-900">
-        Log item
-      </Link>
+      <AutoRefresh seconds={30} />
+      {/* Supervisors cover every counter and log nothing themselves. */}
+      {staff.role === "counter_staff" && (
+        <Link href="/staff/log" className="block w-full rounded-lg bg-neutral-900 py-5 text-center text-xl font-semibold text-white dark:bg-white dark:text-neutral-900">
+          Log item
+        </Link>
+      )}
 
       <h1 className="mt-8 text-lg font-semibold">Needs attention</h1>
       <ul className="mt-3 divide-y divide-neutral-300 rounded-lg border border-neutral-300 dark:divide-neutral-700 dark:border-neutral-700">

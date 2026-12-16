@@ -3,16 +3,7 @@ from io import BytesIO
 import pytest
 from PIL import Image
 
-from core.config import get_settings
 from core.lostfound import photos
-
-
-@pytest.fixture
-def store(monkeypatch, tmp_path):
-    monkeypatch.setenv("RECOVERY_PHOTO_STORE", f"file:{tmp_path}")
-    get_settings.cache_clear()
-    yield tmp_path
-    get_settings.cache_clear()
 
 
 def test_default_store_is_under_the_repo_root():
@@ -41,16 +32,16 @@ def test_prepare_refuses_a_huge_image():
         photos.prepare_photo(upload.getvalue())
 
 
-async def test_save_read_delete(store):
+async def test_save_read_delete(photo_store):
     key = await photos.save_photo(b"jpeg bytes")
     assert await photos.read_photo(key) == b"jpeg bytes"
-    assert (store / key).exists()
+    assert (photo_store / key).exists()
 
     await photos.delete_photo(key)
     await photos.delete_photo(key)  # a retry after the file is gone is fine
-    assert not (store / key).exists()
+    assert not (photo_store / key).exists()
 
 
-async def test_a_key_cannot_leave_the_store(store):
+async def test_a_key_cannot_leave_the_store(photo_store):
     with pytest.raises(ValueError):
         await photos.read_photo("../../.env")

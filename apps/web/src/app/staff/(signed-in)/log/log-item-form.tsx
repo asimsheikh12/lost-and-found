@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { createFoundItem } from "@/lib/fake-upload";
+import { browserApi } from "@/lib/browser-api";
 
 const MAX_PHOTOS = 3;
 
@@ -44,15 +44,23 @@ export function LogItemForm() {
   async function save() {
     setStatus("saving");
     try {
-      const item = await createFoundItem(
-        photos.map((p) => p.file),
-        note,
-        idempotencyKey,
-      );
-      setReferenceCode(item.reference_code);
+      const files = photos.map((p) => p.file);
+      const { data } = await browserApi.POST("/found-items", {
+        params: { header: { "idempotency-key": idempotencyKey } },
+        // The schema types files as strings, so the real files are added in bodySerializer.
+        body: { photos: [], note },
+        bodySerializer: (body) => {
+          const form = new FormData();
+          files.forEach((file) => form.append("photos", file));
+          form.append("note", body.note);
+          return form;
+        },
+      });
+      if (!data) throw new Error("save failed");
+      setReferenceCode(data.reference_code);
       setStatus("saved");
     } catch {
-      setStatus("failed");
+      setStatus("failed"); // the photos stay on screen and Try again reuses the same key
     }
   }
 
