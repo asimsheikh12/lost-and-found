@@ -24,7 +24,7 @@ from sqlalchemy import (
     text,
     true,
 )
-from sqlalchemy.dialects.postgresql import JSONB, REAL, TSVECTOR
+from sqlalchemy.dialects.postgresql import INET, JSONB, REAL, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
 
 from core.db.base import Base
@@ -33,6 +33,9 @@ from core.lostfound.categories import CATEGORIES, DETAIL_KINDS
 # Must match the output size of EMBEDDING_MODEL (BAAI/bge-small-en-v1.5 gives 384).
 # Changing the embedding model means a migration that changes every vector column and re-embeds.
 EMBEDDING_DIM = 384
+
+# Python None must be SQL NULL, not the JSON value null, or "IS NULL" checks silently pass.
+_JSONB = JSONB(none_as_null=True)
 
 STAFF_ROLES = ("counter_staff", "supervisor")
 FOUND_ITEM_STATUSES = (
@@ -61,6 +64,33 @@ MATCH_CANDIDATE_STATUSES = (
     "closed_report_ended",
     "closed_item_unavailable",
 )
+OPEN_CLAIM_STATUSES = ("awaiting_answers", "judging_answers", "awaiting_staff_decision")
+CLAIM_STATUSES = (
+    *OPEN_CLAIM_STATUSES,
+    "approved",
+    "rejected",
+    "withdrawn",
+    "expired_unanswered",
+    "expired_no_show",
+    "closed_item_unavailable",
+)
+REJECTION_REASON_CODES = ("proof_did_not_match", "no_photo_id", "could_not_confirm_owner")
+SYSTEM_RECOMMENDATIONS = ("likely_owner", "needs_more_proof", "unlikely_owner", "manual_check")
+COLLECTOR_ID_TYPES = ("aadhaar", "pan", "passport", "driving_licence", "voter_id", "other")
+ANSWER_VERDICTS = ("correct", "partly_correct", "incorrect")
+NOTIFICATION_CHANNELS = ("in_app", "email")
+MESSAGE_TEMPLATES = (
+    "match_found",
+    "match_closed",
+    "claim_update",
+    "claim_reminder",
+    "item_moved",
+    "item_ready",
+    "report_expiring",
+    "report_expired",
+)
+DELIVERY_STATUSES = ("pending", "sent", "failed")
+ACCESS_ACTIONS = ("viewed_photo", "viewed_hidden_details", "viewed_hidden_details_for_review")
 CUSTODY_EVENT_TYPES = (
     "handed_in",
     "transfer_sent",
@@ -124,7 +154,7 @@ class ServiceCounter(_Row, Base):
     station_name: Mapped[str]
     line_name: Mapped[str | None]
     # Weekly hours in IST: {"mon": [["06:00", "22:00"]], ...}
-    opening_hours: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    opening_hours: Mapped[dict[str, Any]] = mapped_column(_JSONB)
     location_note: Mapped[str]  # where the counter is inside the station
     map_url: Mapped[str | None]
     phone: Mapped[str]
@@ -260,7 +290,7 @@ class FoundItem(_Row, Base):
     claims_resumed_at: Mapped[datetime | None]
     missing_from_shelf_at: Mapped[datetime | None]
     staff_note_encrypted: Mapped[bytes | None] = mapped_column(LargeBinary)
-    vision_confidence: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    vision_confidence: Mapped[dict[str, Any] | None] = mapped_column(_JSONB)
     has_redaction_warning: Mapped[bool] = mapped_column(server_default=false())
     vision_failed_attempts: Mapped[int] = mapped_column(server_default=text("0"))
     public_text: Mapped[str] = mapped_column(Computed(_PUBLIC_TEXT, persisted=True))
@@ -396,7 +426,7 @@ class LostReport(_Row, Base):
     category_slug: Mapped[str | None]
     colour: Mapped[str | None]
     brand: Mapped[str | None]
-    specific_details: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    specific_details: Mapped[dict[str, Any] | None] = mapped_column(_JSONB)
     lost_on: Mapped[date | None]
     lost_location: Mapped[str | None]
     extraction_failed_attempts: Mapped[int] = mapped_column(server_default=text("0"))
@@ -450,6 +480,179 @@ class MatchCandidate(_Row, Base):
     model_reason_encrypted: Mapped[bytes | None] = mapped_column(LargeBinary)
     status: Mapped[str]
     # Who confirmed or dismissed a "maybe", for when an alert is disputed.
-    reviewed_by_staff_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("staff_accounts.id")
+    reviewed_by_staff_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("staff_accounts.id"))
+
+
+class Claim(_Row, Base):
+    """A claim on a found item, online or staff-assisted. Approval is the handover, so its
+    details live here: the time is closed_at and the staff member is decided_by_staff_id."""
+
+    __tablename__ = "claims"
+    __table_args__ = (
+        CheckConstraint(one_of("status", CLAIM_STATUSES), name="status"),
+        CheckConstraint(
+            one_of("rejection_reason_code", REJECTION_REASON_CODES), name="rejection_reason_code"
+        ),
+        CheckConstraint(
+            one_of("system_recommendation", SYSTEM_RECOMMENDATIONS), name="system_recommendation"
+        ),
+        CheckConstraint(one_of("collector_id_type", COLLECTOR_ID_TYPES), name="collector_id_type"),
+        # Online claims have a claimant; staff-assisted claims have only the staff member,
+        # so they never show on anyone's /me or send messages.
+        CheckConstraint(
+            "(claimant_id IS NULL) <> (assisted_by_staff_id IS NULL)",
+            name="claimant_or_assisting_staff",
+        ),
+        CheckConstraint(
+            "walk_in_public_account_id IS NULL OR assisted_by_staff_id IS NOT NULL",
+            name="walk_in_only_when_assisted",
+        ),
+        CheckConstraint(
+            "(status = 'rejected') = (rejection_reason_code IS NOT NULL)",
+            name="rejection_reason_when_rejected",
+        ),
+        CheckConstraint(
+            "(status IN ('approved', 'rejected')) = (decided_by_staff_id IS NOT NULL)",
+            name="decided_by_staff_when_decided",
+        ),
+        CheckConstraint(
+            "(status = 'approved') = (proof_items_checked IS NOT NULL)",
+            name="proof_checked_when_approved",
+        ),
+        # The purge can blank the collector details later, so only "null unless approved".
+        CheckConstraint(
+            "status = 'approved' OR (collector_name IS NULL AND collector_id_type IS NULL "
+            "AND collector_id_last4 IS NULL)",
+            name="collector_only_when_approved",
+        ),
+        # Never the full ID number.
+        CheckConstraint("char_length(collector_id_last4) = 4", name="collector_id_last4_length"),
+        CheckConstraint(
+            f"({one_of('status', OPEN_CLAIM_STATUSES)}) = (closed_at IS NULL)",
+            name="closed_at_when_final",
+        ),
+        # Target of the composite foreign key on claim_answers.
+        UniqueConstraint("id", "found_item_id"),
+        Index(
+            "uq_claims_claimant_id_found_item_id_open",
+            "claimant_id",
+            "found_item_id",
+            unique=True,
+            postgresql_where=text(
+                f"{one_of('status', OPEN_CLAIM_STATUSES)} AND assisted_by_staff_id IS NULL"
+            ),
+        ),
+        Index(
+            "uq_claims_found_item_id_approved",
+            "found_item_id",
+            unique=True,
+            postgresql_where=text("status = 'approved'"),
+        ),
     )
+
+    found_item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("found_items.id"))
+    claimant_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("public_accounts.id"))
+    assisted_by_staff_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("staff_accounts.id"))
+    # Recorded only after the walk-in entered a code sent to that email. Never shows the claim.
+    walk_in_public_account_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("public_accounts.id")
+    )
+    lost_report_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("lost_reports.id"))
+    claim_code: Mapped[str] = mapped_column(unique=True)  # "C-K7Q-3MP", stored as CK7Q3MP
+    nominated_collector_name: Mapped[str | None]
+    proof_requested: Mapped[list[str] | None] = mapped_column(_JSONB)  # checklist keys only
+    rejection_reason_code: Mapped[str | None]
+    question_set_version: Mapped[int]
+    status: Mapped[str]
+    judging_failed_attempts: Mapped[int] = mapped_column(server_default=text("0"))
+    answer_score: Mapped[float | None] = mapped_column(REAL)
+    system_recommendation: Mapped[str | None]
+    decided_by_staff_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("staff_accounts.id"))
+    collector_name: Mapped[str | None]
+    collector_id_type: Mapped[str | None]
+    collector_id_last4: Mapped[str | None]
+    proof_items_checked: Mapped[list[str] | None] = mapped_column(_JSONB)
+    decision_reason: Mapped[str | None]  # not encrypted: the form warns against hidden details
+    answers_submitted_at: Mapped[datetime | None]
+    ready_for_collection_at: Mapped[datetime | None]  # expired_no_show counts from here
+    closed_at: Mapped[datetime | None]  # attempt limits and flags count by this
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+
+
+class ClaimAnswer(_Row, Base):
+    """One answer per question per claim. Staff type the answers on an assisted claim."""
+
+    __tablename__ = "claim_answers"
+    __table_args__ = (
+        CheckConstraint(one_of("answer_verdict", ANSWER_VERDICTS), name="answer_verdict"),
+        CheckConstraint("NOT is_not_sure OR answer_encrypted IS NULL", name="not_sure_is_empty"),
+        UniqueConstraint("claim_id", "verification_question_id"),
+        # Together these keep the answer, its claim and its question on the same item.
+        ForeignKeyConstraint(
+            ["claim_id", "found_item_id"],
+            ["claims.id", "claims.found_item_id"],
+            name="fk_claim_answers_claim",
+        ),
+        ForeignKeyConstraint(
+            ["verification_question_id", "found_item_id"],
+            [
+                "found_item_verification_questions.id",
+                "found_item_verification_questions.found_item_id",
+            ],
+            name="fk_claim_answers_verification_question",
+        ),
+    )
+
+    claim_id: Mapped[uuid.UUID]
+    found_item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("found_items.id"))
+    verification_question_id: Mapped[uuid.UUID]
+    answer_encrypted: Mapped[bytes | None] = mapped_column(LargeBinary)  # None for "Not sure"
+    is_not_sure: Mapped[bool] = mapped_column(server_default=false())
+    answer_verdict: Mapped[str | None]
+    verdict_reason_encrypted: Mapped[bytes | None] = mapped_column(LargeBinary)
+
+
+class Notification(_Row, Base):
+    """One row per message per channel. Created with INSERT ... ON CONFLICT (dedupe_key,
+    channel) DO NOTHING and sent only if the insert added a row, so no alert goes out twice."""
+
+    __tablename__ = "notifications"
+    __table_args__ = (
+        CheckConstraint(one_of("channel", NOTIFICATION_CHANNELS), name="channel"),
+        CheckConstraint(one_of("message_template", MESSAGE_TEMPLATES), name="message_template"),
+        CheckConstraint(one_of("delivery_status", DELIVERY_STATUSES), name="delivery_status"),
+        CheckConstraint(
+            "num_nonnulls(match_candidate_id, claim_id, lost_report_id) = 1",
+            name="about_exactly_one_record",
+        ),
+        CheckConstraint("read_at IS NULL OR channel = 'in_app'", name="read_only_in_app"),
+        UniqueConstraint("dedupe_key", "channel"),
+    )
+
+    public_account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("public_accounts.id"))
+    channel: Mapped[str]
+    message_template: Mapped[str]
+    template_data: Mapped[dict[str, Any]] = mapped_column(_JSONB)  # safe fields only
+    match_candidate_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("match_candidates.id"))
+    claim_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("claims.id"))
+    lost_report_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("lost_reports.id"))
+    dedupe_key: Mapped[str]
+    delivery_status: Mapped[str]
+    failed_attempts: Mapped[int] = mapped_column(server_default=text("0"))
+    last_error: Mapped[str | None]  # the error class only, never the server's message
+    sent_at: Mapped[datetime | None]
+    read_at: Mapped[datetime | None]
+
+
+class AccessEvent(_Row, Base):
+    """Staff looking at photos or hidden details. Append-only: a trigger refuses every change
+    except blanking ip_address after recovery_access_ip_retention_days."""
+
+    __tablename__ = "access_events"
+    __table_args__ = (CheckConstraint(one_of("action", ACCESS_ACTIONS), name="action"),)
+
+    staff_account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("staff_accounts.id"))
+    action: Mapped[str]
+    found_item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("found_items.id"))
+    claim_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("claims.id"))
+    ip_address: Mapped[str | None] = mapped_column(INET)
