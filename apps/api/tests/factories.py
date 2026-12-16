@@ -4,7 +4,13 @@ import uuid
 
 from sqlalchemy import func
 
-from core.db.models import FoundItem, ServiceCounter, StaffAccount, TransitOperator
+from core.db.models import (
+    FoundItem,
+    LostReport,
+    ServiceCounter,
+    StaffAccount,
+    TransitOperator,
+)
 
 
 async def add(session, row):
@@ -60,3 +66,14 @@ def held_item(service_counter: ServiceCounter, reviewer: StaffAccount, **kwargs)
         "reviewed_at": func.now(),
     } | kwargs
     return draft_item(service_counter, **fields)
+
+
+def open_report(operator: TransitOperator, **kwargs) -> LostReport:
+    fields = {
+        "report_code": f"RTEST{uuid.uuid4().hex[:8].upper()}",
+        "transit_operator_id": operator.id,
+        "original_text": "kala bag kho gaya, Rajiv Chowk pe",
+        "status": "open",
+        "expires_at": func.now(),
+    } | kwargs
+    return LostReport(**fields)

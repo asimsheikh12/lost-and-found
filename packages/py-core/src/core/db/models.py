@@ -6,7 +6,7 @@ its type says `| None`. Foreign keys use Postgres's default NO ACTION rule: noth
 
 import uuid
 from collections.abc import Iterable
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from pgvector.sqlalchemy import Vector
@@ -24,7 +24,7 @@ from sqlalchemy import (
     text,
     true,
 )
-from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
+from sqlalchemy.dialects.postgresql import JSONB, REAL, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
 
 from core.db.base import Base
@@ -48,6 +48,19 @@ FOUND_ITEM_STATUSES = (
 DRAFT_STATUSES = ("awaiting_description", "awaiting_review")
 DISPOSAL_METHODS = ("auction", "donation", "police", "other")
 QUESTION_SOURCES = ("generated", "template")
+LOST_REPORT_STATUSES = ("processing", "open", "resolved", "withdrawn", "expired")
+FINAL_REPORT_STATUSES = ("resolved", "withdrawn", "expired")
+MODEL_VERDICTS = ("same", "maybe", "different")
+MATCH_CANDIDATE_STATUSES = (
+    "released_to_reporter",
+    "dismissed_by_reporter",
+    "awaiting_staff_check",
+    "dismissed_by_staff",
+    "ruled_out_by_model",
+    "confirmed_by_claim",
+    "closed_report_ended",
+    "closed_item_unavailable",
+)
 CUSTODY_EVENT_TYPES = (
     "handed_in",
     "transfer_sent",
@@ -351,4 +364,92 @@ class FoundItemCustodyEvent(_Row, Base):
     )
     recorded_by_staff_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("staff_accounts.id", name="fk_found_item_custody_events_recorded_by_staff_id")
+    )
+
+
+class LostReport(_Row, Base):
+    """A lost report and the text matching uses. Only core/lostfound/reports.py changes its
+    status. A submitted report is never edited: the passenger withdraws it and files a new one."""
+
+    __tablename__ = "lost_reports"
+    __table_args__ = (
+        CheckConstraint(one_of("status", LOST_REPORT_STATUSES), name="status"),
+        CheckConstraint(one_of("category_slug", CATEGORIES), name="category_slug"),
+        # A walk-in's report filed by staff has no reporter until staff add an email.
+        CheckConstraint(
+            "reporter_id IS NOT NULL OR filed_by_staff_id IS NOT NULL", name="has_reporter_or_staff"
+        ),
+        CheckConstraint(
+            f"({one_of('status', FINAL_REPORT_STATUSES)}) = (closed_at IS NOT NULL)",
+            name="closed_at_when_final",
+        ),
+        CheckConstraint("status <> 'open' OR expires_at IS NOT NULL", name="open_has_expiry"),
+        Index("ix_lost_reports_search_text_tsv", "search_text_tsv", postgresql_using="gin"),
+    )
+
+    reporter_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("public_accounts.id"))
+    filed_by_staff_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("staff_accounts.id"))
+    report_code: Mapped[str] = mapped_column(unique=True)  # "R-4MX-9TP", stored as R4MX9TP
+    transit_operator_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("transit_operators.id"))
+    original_text: Mapped[str | None]  # the reporter's own words; None only after the purge
+    english_text: Mapped[str | None]
+    category_slug: Mapped[str | None]
+    colour: Mapped[str | None]
+    brand: Mapped[str | None]
+    specific_details: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    lost_on: Mapped[date | None]
+    lost_location: Mapped[str | None]
+    extraction_failed_attempts: Mapped[int] = mapped_column(server_default=text("0"))
+    status: Mapped[str]
+    expires_at: Mapped[datetime | None]
+    renewed_at: Mapped[datetime | None]  # a report can be renewed once
+    search_text: Mapped[str | None]
+    embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBEDDING_DIM))
+    search_text_tsv: Mapped[str] = mapped_column(
+        TSVECTOR, Computed("to_tsvector('simple', coalesce(search_text, ''))", persisted=True)
+    )
+    embedding_model: Mapped[str | None]
+    matched_at: Mapped[datetime | None]
+    match_failed_attempts: Mapped[int] = mapped_column(server_default=text("0"))
+    closed_at: Mapped[datetime | None]  # the purge counts from here
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+
+
+class AssistantConversation(_Row, Base):
+    """One report assistant chat. Its id is the LangGraph thread id; the messages and the
+    report draft live in the checkpointer tables."""
+
+    __tablename__ = "assistant_conversations"
+    __table_args__ = (
+        CheckConstraint(
+            "public_account_id IS NOT NULL OR anonymous_device_id IS NOT NULL",
+            name="has_account_or_device",
+        ),
+    )
+
+    public_account_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("public_accounts.id"))
+    anonymous_device_id: Mapped[str | None]  # the device id cookie
+    last_message_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class MatchCandidate(_Row, Base):
+    """A found item and a lost report that might be the same thing. One row per pair, including
+    pairs the model ruled out, so no pair is checked twice."""
+
+    __tablename__ = "match_candidates"
+    __table_args__ = (
+        CheckConstraint(one_of("status", MATCH_CANDIDATE_STATUSES), name="status"),
+        CheckConstraint(one_of("model_verdict", MODEL_VERDICTS), name="model_verdict"),
+        UniqueConstraint("found_item_id", "lost_report_id"),
+    )
+
+    found_item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("found_items.id"))
+    lost_report_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("lost_reports.id"))
+    fused_score: Mapped[float | None] = mapped_column(REAL)  # None when a claim created the row
+    model_verdict: Mapped[str | None]
+    model_reason_encrypted: Mapped[bytes | None] = mapped_column(LargeBinary)
+    status: Mapped[str]
+    # Who confirmed or dismissed a "maybe", for when an alert is disputed.
+    reviewed_by_staff_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("staff_accounts.id")
     )
