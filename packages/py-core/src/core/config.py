@@ -41,6 +41,12 @@ class Settings(BaseSettings):
     recovery_vision_model: str = "groq:qwen/qwen3.8-27b"
     recovery_vision_timeout_s: float = 30
 
+    recovery_search_candidates: int = 20  # taken from each of the vector and keyword lists
+    recovery_rrf_k: int = 60  # reciprocal rank fusion constant
+    # shortcut: picked from a handful of real-model scores; tune it with the search evaluation.
+    recovery_search_min_similarity: float = 0.6  # vector hits below this aren't shown
+    recovery_sweeper_stale_minutes: int = 10  # how long a record waits before it's re-queued
+
     # Langfuse tracing turns on when both keys are set.
     langfuse_public_key: str | None = None
     langfuse_secret_key: SecretStr | None = None

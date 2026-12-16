@@ -2,6 +2,7 @@ import os
 from contextlib import asynccontextmanager
 
 from cryptography.fernet import Fernet
+from langchain_core.embeddings import DeterministicFakeEmbedding
 
 # Settings require an encryption key. Tests get a throwaway one unless the shell set it.
 os.environ.setdefault("RECOVERY_ENCRYPTION_KEYS", Fernet.generate_key().decode())
@@ -22,6 +23,8 @@ from app import migrate as migrate_module
 from app.auth import start_session
 from app.deps import get_session
 from core.config import get_settings
+from core.db.models import EMBEDDING_DIM
+from core.lostfound import search
 
 
 @pytest.fixture(scope="session")
@@ -66,6 +69,10 @@ async def db_session(db_engine):
         finally:
             await session.close()
             await outer.rollback()
+
+
+# Same text, same vector, with no model download. Tests that need a vector for a query use it.
+FAKE_EMBEDDINGS = DeterministicFakeEmbedding(size=EMBEDDING_DIM)
 
 
 class FakeQueue:
@@ -115,6 +122,7 @@ async def client(monkeypatch, db_session, queue, redis):
             raise
 
     monkeypatch.setattr(main, "lifespan_resources", fake_resources)
+    monkeypatch.setattr(search, "get_embeddings", lambda: FAKE_EMBEDDINGS)
     app = main.create_app()
     app.dependency_overrides[get_session] = test_session
     async with (

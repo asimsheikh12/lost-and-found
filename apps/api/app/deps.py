@@ -1,5 +1,6 @@
 """App-lifetime resources (job queue, DB, tracing) and their FastAPI dependencies."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 
@@ -11,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import get_settings
 from core.db import dispose_engine, session_scope
+from core.llm import get_embeddings
 from core.tracing import shutdown_tracing
 
 
@@ -24,6 +26,8 @@ async def lifespan_resources(app: FastAPI):
         stack.push_async_callback(app.state.queue.aclose)
         app.state.redis = Redis.from_url(settings.redis_url)  # sessions
         stack.push_async_callback(app.state.redis.aclose)
+        # Load the search model now, not inside the first passenger's request (it can download).
+        await asyncio.to_thread(get_embeddings)
         yield
 
 

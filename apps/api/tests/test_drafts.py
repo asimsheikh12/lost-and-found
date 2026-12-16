@@ -72,7 +72,7 @@ async def test_the_same_photo_twice_is_flagged_as_a_duplicate(client, db_session
     assert drafts[1]["duplicate_of"].startswith(f"{draft} at ")
 
 
-async def test_confirm_puts_the_item_on_the_shelf(client, db_session, draft, counter_staff):
+async def test_confirm_puts_the_item_on_the_shelf(client, db_session, draft, counter_staff, queue):
     response = await client.post(f"/found-items/{draft}/confirm", json=CONFIRM)
 
     assert response.status_code == 204
@@ -83,6 +83,7 @@ async def test_confirm_puts_the_item_on_the_shelf(client, db_session, draft, cou
         counter_staff.id,
     )
     assert row.staff_note_encrypted is None and row.latest_question_set_version == 1
+    assert queue.jobs[-1] == ("index_found_item", (str(row.id),), {})
     current = (
         await db_session.scalars(
             select(FoundItemHiddenDetail).where(

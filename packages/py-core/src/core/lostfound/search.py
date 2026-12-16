@@ -4,6 +4,9 @@ Everything here returns safe summaries built from an allow-list of public column
 passenger never receives hidden details, photos, staff notes or internal ids.
 """
 
+import asyncio
+import uuid
+from collections.abc import Hashable
 from datetime import datetime
 from typing import Any
 
@@ -11,7 +14,9 @@ from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from core.config import get_settings
 from core.db.models import FoundItem, ServiceCounter
+from core.llm import get_embeddings
 from core.lostfound.hours import open_status
 
 # shortcut: an in_transit item stays searchable even when its transfer is overdue; add the
@@ -49,22 +54,46 @@ def _summary(
     }
 
 
+def rrf[T: Hashable](rankings: list[list[T]], k: int) -> list[T]:
+    """Reciprocal rank fusion: each key scores the sum of 1 / (k + rank) over the lists it's in."""
+    scores: dict[T, float] = {}
+    for ranking in rankings:
+        for rank, key in enumerate(ranking, start=1):
+            scores[key] = scores.get(key, 0.0) + 1 / (k + rank)
+    return sorted(scores, key=scores.__getitem__, reverse=True)
+
+
 async def search_items(
     session: AsyncSession, q: str, now: datetime, limit: int = 10
 ) -> list[dict[str, Any]]:
-    """Keyword search over public text, best first. Every word must appear (websearch syntax).
-
-    shortcut: keyword only; the vector half and RRF merge arrive with indexing (milestone 2).
-    """
+    """Hybrid search over public text, best first: the vector list finds "dark blue bag" for
+    "navy backpack", the keyword list finds exact brands and words (websearch syntax)."""
+    settings = get_settings()
+    public = FoundItem.status.in_(PUBLIC_STATUSES)
     query = func.websearch_to_tsquery("simple", q)
-    rank = func.ts_rank(FoundItem.public_text_tsv, query)
-    rows = await session.execute(
-        _summaries()
-        .where(FoundItem.public_text_tsv.op("@@")(query))
-        .order_by(rank.desc(), FoundItem.handed_in_at.desc())
-        .limit(limit)
+    keyword = (
+        select(FoundItem.id)
+        .where(public, FoundItem.public_text_tsv.op("@@")(query))
+        .order_by(
+            func.ts_rank(FoundItem.public_text_tsv, query).desc(), FoundItem.handed_in_at.desc()
+        )
+        .limit(settings.recovery_search_candidates)
     )
-    return [_summary(*row, now) for row in rows]
+    vector = await asyncio.to_thread(get_embeddings().embed_query, q)  # CPU work, off the loop
+    distance = FoundItem.public_embedding.cosine_distance(vector)
+    semantic = (
+        select(FoundItem.id)
+        # without a floor the nearest 20 always come back, related or not
+        .where(public, distance <= 1 - settings.recovery_search_min_similarity)
+        .order_by(distance)
+        .limit(settings.recovery_search_candidates)
+    )
+    lists = [list(await session.scalars(keyword)), list(await session.scalars(semantic))]
+    best: list[uuid.UUID] = rrf(lists, settings.recovery_rrf_k)[:limit]
+    rows = {
+        row[0].id: row for row in await session.execute(_summaries().where(FoundItem.id.in_(best)))
+    }
+    return [_summary(*rows[i], now) for i in best if i in rows]
 
 
 async def get_public_item(

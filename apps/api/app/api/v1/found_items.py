@@ -279,7 +279,13 @@ async def get_photo(
 
 
 @router.post("/found-items/{reference_code}/confirm", status_code=204)
-async def confirm(staff: CurrentStaff, session: Session, reference_code: str, body: ConfirmDraft):
+async def confirm(
+    staff: CurrentStaff,
+    session: Session,
+    queue: Annotated[ArqRedis, Depends(get_queue)],
+    reference_code: str,
+    body: ConfirmDraft,
+):
     """Confirms a draft: it goes on the shelf and becomes searchable."""
     if body.category_slug not in CATEGORIES:
         raise HTTPException(422, "Choose a category from the list.")
@@ -301,6 +307,8 @@ async def confirm(staff: CurrentStaff, session: Session, reference_code: str, bo
         await custody.confirm_draft(session, item, staff, fields, hidden)
     except custody.TransitionRefused as e:
         raise HTTPException(409, str(e)) from e
+    await session.commit()  # before queueing, or the job could find it still a draft
+    await queue.enqueue_job("index_found_item", str(item.id))
 
 
 @router.post("/found-items/{reference_code}/void", status_code=204)
