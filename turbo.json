@@ -1,0 +1,44 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "ui": "tui",
+  "tasks": {
+    "build": {
+      "dependsOn": [
+        "^build",
+        "^codegen"
+      ],
+      "env": [
+        "NEXT_PUBLIC_*"
+      ],
+      "outputs": [
+        ".next/**",
+        "!.next/cache/**",
+        "dist/**"
+      ]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    "lint": {},
+    "typecheck": {
+      "dependsOn": [
+        "^codegen"
+      ]
+    },
+    "test": {},
+    "openapi": {
+      "outputs": [
+        "../../packages/api-client/openapi.json"
+      ]
+    },
+    "codegen": {
+      "dependsOn": [
+        "api#openapi"
+      ],
+      "outputs": [
+        "src/schema.d.ts"
+      ]
+    }
+  }
+}

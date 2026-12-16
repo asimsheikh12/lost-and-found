@@ -1,0 +1,58 @@
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.routing import APIRoute
+
+from app.api.v1 import health
+from app.deps import lifespan_resources
+from app.middleware.logging import RequestLoggingMiddleware
+from core.config import get_settings
+
+DESCRIPTION = "Backend for the lost and found service at metro and railway station counters."
+
+TAGS = [
+    {"name": "health", "description": "Liveness check for load balancers and uptime monitors."},
+]
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    async with lifespan_resources(app):
+        yield
+
+
+def _operation_id(route: APIRoute) -> str:
+    """Readable operation IDs (`health-health`) instead of FastAPI's path-based default."""
+    return f"{route.tags[0]}-{route.name}" if route.tags else route.name
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    docs = settings.enable_docs
+    app = FastAPI(
+        title="Lost and Found API",
+        version="0.1.0",
+        description=DESCRIPTION,
+        openapi_tags=TAGS,
+        docs_url="/docs" if docs else None,
+        redoc_url="/redoc" if docs else None,
+        openapi_url="/openapi.json" if docs else None,
+        generate_unique_id_function=_operation_id,
+        lifespan=lifespan,
+    )
+
+    app.add_middleware(RequestLoggingMiddleware)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    app.include_router(health.router)
+    return app
+
+
+app = create_app()

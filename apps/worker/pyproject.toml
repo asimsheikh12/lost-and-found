@@ -1,0 +1,11 @@
+[project]
+name = "worker"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "arq>=0.28.0",
+    "py-core",
+]
+
+[tool.uv.sources]
+py-core = { workspace = true }

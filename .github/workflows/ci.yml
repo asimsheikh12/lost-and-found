@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push: { branches: [main] }
+  pull_request:
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    env:
+      # Dummy keys: tests use a fake model, but settings load at import time.
+      GROQ_API_KEY: test
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2 }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - uses: astral-sh/setup-uv@v6
+        with: { enable-cache: true }
+      - run: pnpm install --frozen-lockfile
+      - run: uv sync --all-packages --frozen
+      - run: pnpm gen:client
+      - run: git diff --exit-code packages/api-client
+        name: API client is up to date
+      - run: pnpm turbo run lint typecheck test build

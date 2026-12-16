@@ -1,0 +1,9 @@
+{
+  "name": "worker",
+  "private": true,
+  "scripts": {
+    "dev": "uv run arq worker.main.WorkerSettings --watch worker",
+    "start": "uv run arq worker.main.WorkerSettings",
+    "lint": "uv run ruff check . && uv run ruff format --check ."
+  }
+}

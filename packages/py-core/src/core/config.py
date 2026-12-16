@@ -1,0 +1,44 @@
+from functools import lru_cache
+
+from dotenv import load_dotenv
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """All runtime config comes from the environment (twelve-factor III)."""
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    chat_model: str = "groq:openai/gpt-oss-120b"
+    chat_temperature: float = 0.2
+    # "fastembed:<model>" runs locally with no API key; other values go to init_embeddings.
+    embedding_model: str = "fastembed:BAAI/bge-small-en-v1.5"
+
+    # psycopg 3 driver; used async by SQLAlchemy and the vector store
+    database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/app"
+    database_echo: bool = False  # log every SQL statement
+    redis_url: str = "redis://localhost:6379"
+    cors_origins: list[str] = ["http://localhost:3000"]
+    enable_docs: bool = True  # serve /docs, /redoc and /openapi.json; turn off in production
+
+    checkpointer: str = "memory"  # "memory" | "postgres"
+
+    # Langfuse tracing turns on when both keys are set.
+    langfuse_public_key: str | None = None
+    langfuse_secret_key: SecretStr | None = None
+    langfuse_base_url: str = "https://cloud.langfuse.com"
+    langfuse_environment: str | None = None  # e.g. "development", "production"
+
+    @property
+    def psycopg_url(self) -> str:
+        """Plain libpq URL for psycopg / LangGraph's Postgres checkpointer."""
+        return self.database_url.replace("postgresql+psycopg://", "postgresql://")
+
+
+@lru_cache
+def get_settings() -> Settings:
+    # Provider SDKs (Groq, Anthropic, ...) read their API keys from the process environment,
+    # not from Settings, so export .env there too. Variables already set win, as in Settings.
+    load_dotenv(".env", override=False)
+    return Settings()
