@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { COUNTERS, searchItems } from "@/lib/fake-data";
+import { serverApi } from "@/lib/api";
 import { formatDay } from "@/lib/format";
 
 const CHIP_WORDS = ["bag", "wallet", "phone", "umbrella", "keys", "bottle", "black", "blue", "red", "brown"];
@@ -12,8 +12,15 @@ export default async function Home({
   searchParams: Promise<{ q?: string | string[]; add?: string | string[] }>;
 }) {
   const params = await searchParams;
-  const q = [text(params.q), text(params.add)].filter(Boolean).join(" ");
-  const results = q ? searchItems(q) : [];
+  const q = [text(params.q), text(params.add)].filter(Boolean).join(" ").slice(0, 200);
+  const api = await serverApi();
+  const [search, counters] = await Promise.all([
+    q ? api.GET("/search", { params: { query: { q } } }) : null,
+    api.GET("/service-counters"),
+  ]);
+  if (search && !search.data) throw new Error(`Search failed with ${search.response.status}`);
+  const results = search?.data ?? [];
+  const stations = (counters.data ?? []).map((c) => c.station_name);
 
   return (
     <>
@@ -51,9 +58,11 @@ export default async function Home({
             </button>
           ))}
         </div>
-        <p className="mt-3 text-sm text-neutral-600 dark:text-neutral-400">
-          Covers the lost and found counters at {COUNTERS.join(", ")}.
-        </p>
+        {stations.length > 0 && (
+          <p className="mt-3 text-sm text-neutral-600 dark:text-neutral-400">
+            Covers the lost and found counters at {stations.join(", ")}.
+          </p>
+        )}
       </form>
 
       {q && results.length === 0 && (
@@ -69,15 +78,15 @@ export default async function Home({
                   {item.summary}
                 </Link>
                 <p className="mt-1 text-sm">
-                  {item.in_transit_to ? `On its way to ${item.in_transit_to}` : `${item.counter_name} · ${item.open_status}`}
+                  {item.in_transit ? `On its way to ${item.counter_name}` : `${item.counter_name} · ${item.open_status}`}
                 </p>
                 <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
-                  Handed in {formatDay(item.handed_in_on)} · Ref {item.reference_code}
+                  Handed in {formatDay(item.handed_in_at)} · Ref {item.reference_code}
                 </p>
               </li>
             ))}
           </ul>
-          {results.some((item) => !item.in_transit_to) && (
+          {results.some((item) => !item.in_transit) && (
             <p className="mt-3 text-sm text-neutral-600 dark:text-neutral-400">Hours may differ on public holidays.</p>
           )}
         </>

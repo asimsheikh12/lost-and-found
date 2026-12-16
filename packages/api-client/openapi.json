@@ -162,6 +162,127 @@
           }
         }
       }
+    },
+    "/search": {
+      "get": {
+        "tags": [
+          "items"
+        ],
+        "summary": "Search",
+        "description": "Publicly searchable items matching a description, best first, at most 10.",
+        "operationId": "items-search",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ItemSummary"
+                  },
+                  "title": "Response Items-Search"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/items/{reference_code}": {
+      "get": {
+        "tags": [
+          "items"
+        ],
+        "summary": "Get Item",
+        "description": "One publicly searchable item and where to collect it.",
+        "operationId": "items-get_item",
+        "parameters": [
+          {
+            "name": "reference_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Reference Code"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemSummary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No longer available, or never existed"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/service-counters": {
+      "get": {
+        "tags": [
+          "items"
+        ],
+        "summary": "Service Counters",
+        "description": "Every counter the service covers, with \"open now\".",
+        "operationId": "items-service_counters",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ServiceCounterOut"
+                  },
+                  "type": "array",
+                  "title": "Response Items-Service Counters"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -192,6 +313,101 @@
           "status"
         ],
         "title": "HealthResponse"
+      },
+      "ItemSummary": {
+        "properties": {
+          "reference_code": {
+            "type": "string",
+            "title": "Reference Code"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "category_slug": {
+            "type": "string",
+            "title": "Category Slug"
+          },
+          "handed_in_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Handed In At"
+          },
+          "counter_name": {
+            "type": "string",
+            "title": "Counter Name"
+          },
+          "in_transit": {
+            "type": "boolean",
+            "title": "In Transit"
+          },
+          "open_status": {
+            "type": "string",
+            "title": "Open Status"
+          },
+          "location_note": {
+            "type": "string",
+            "title": "Location Note"
+          },
+          "map_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Map Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reference_code",
+          "summary",
+          "category_slug",
+          "handed_in_at",
+          "counter_name",
+          "in_transit",
+          "open_status",
+          "location_note",
+          "map_url"
+        ],
+        "title": "ItemSummary",
+        "description": "A found item as passengers see it. Only public fields: never hidden details or photos."
+      },
+      "ServiceCounterOut": {
+        "properties": {
+          "short_code": {
+            "type": "string",
+            "title": "Short Code"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "station_name": {
+            "type": "string",
+            "title": "Station Name"
+          },
+          "operator_name": {
+            "type": "string",
+            "title": "Operator Name"
+          },
+          "open_status": {
+            "type": "string",
+            "title": "Open Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "short_code",
+          "display_name",
+          "station_name",
+          "operator_name",
+          "open_status"
+        ],
+        "title": "ServiceCounterOut"
       },
       "StaffLogin": {
         "properties": {
@@ -300,6 +516,10 @@
     {
       "name": "auth",
       "description": "Staff sign-in and sessions."
+    },
+    {
+      "name": "items",
+      "description": "Public search, item pages and the counter list."
     }
   ]
 }
