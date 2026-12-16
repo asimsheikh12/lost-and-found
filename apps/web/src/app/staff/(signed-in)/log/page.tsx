@@ -1,6 +1,8 @@
+import { requireStaff } from "@/lib/staff-session";
 import { LogItemForm } from "./log-item-form";
 
-export default function LogItemPage() {
+export default async function LogItemPage() {
+  await requireStaff();
   return (
     <div className="py-6">
       <h1 className="text-2xl font-semibold">Log an item</h1>

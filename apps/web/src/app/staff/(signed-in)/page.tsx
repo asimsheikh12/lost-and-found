@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { connection } from "next/server";
+import { requireStaff } from "@/lib/staff-session";
 import { getStaffHome } from "@/lib/fake-data";
 import { formatWait } from "@/lib/format";
 
 export default async function StaffHome() {
-  await connection(); // the counts change as staff work, so render per request
+  await requireStaff();
   const home = getStaffHome();
 
   // Most urgent first: a claimant may be standing at the counter.

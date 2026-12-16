@@ -2,13 +2,12 @@
 
 import { refresh } from "next/cache";
 import { CATEGORIES, confirmDraft, describeAgain, voidDraft } from "@/lib/fake-data";
+import { formText } from "@/lib/form";
+import { requireStaff } from "@/lib/staff-session";
 
-// A direct POST can send a file where we expect text; treat that as empty.
-const text = (value: FormDataEntryValue | null) => (typeof value === "string" ? value.trim() : "");
-
-// shortcut: no staff session check (fake data only), verify the staff session here before any real data
 export async function confirmDraftAction(referenceCode: string, formData: FormData) {
-  const field = (name: string) => text(formData.get(name));
+  await requireStaff();
+  const field = (name: string) => formText(formData.get(name));
   const optional = (name: string) => field(name) || null;
 
   const category = field("category_slug");
@@ -35,7 +34,8 @@ export async function confirmDraftAction(referenceCode: string, formData: FormDa
 }
 
 export async function voidDraftAction(referenceCode: string, formData: FormData) {
-  const reason = text(formData.get("reason"));
+  await requireStaff();
+  const reason = formText(formData.get("reason"));
   if (!reason || reason.length > 500) {
     throw new Error("Voiding needs a reason of up to 500 characters.");
   }
@@ -44,6 +44,7 @@ export async function voidDraftAction(referenceCode: string, formData: FormData)
 }
 
 export async function describeAgainAction(referenceCode: string) {
+  await requireStaff();
   describeAgain(referenceCode);
   refresh();
 }

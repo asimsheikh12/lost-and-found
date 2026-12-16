@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { createFoundItem } from "@/lib/fake-data";
+import { createFoundItem } from "@/lib/fake-upload";
 
 const MAX_PHOTOS = 3;
 

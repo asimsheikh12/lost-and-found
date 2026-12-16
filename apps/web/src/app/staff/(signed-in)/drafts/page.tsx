@@ -1,4 +1,4 @@
-import { connection } from "next/server";
+import { requireStaff } from "@/lib/staff-session";
 import { CATEGORIES, listDrafts, type DraftView } from "@/lib/fake-data";
 import { formatWait } from "@/lib/format";
 import { confirmDraftAction, describeAgainAction, voidDraftAction } from "./actions";
@@ -7,7 +7,7 @@ const input = "mt-1 w-full rounded-lg border border-neutral-500 px-3 py-2";
 const unsureInput = "mt-1 w-full rounded-lg border-2 border-amber-600 bg-amber-50 px-3 py-2 dark:bg-amber-950";
 
 export default async function DraftsPage() {
-  await connection(); // drafts change as staff confirm them
+  await requireStaff();
   const drafts = listDrafts();
 
   return (
