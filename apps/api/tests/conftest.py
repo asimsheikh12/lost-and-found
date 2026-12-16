@@ -1,4 +1,10 @@
+import os
 from contextlib import asynccontextmanager
+
+from cryptography.fernet import Fernet
+
+# Settings require an encryption key. Tests get a throwaway one unless the shell set it.
+os.environ.setdefault("RECOVERY_ENCRYPTION_KEYS", Fernet.generate_key().decode())
 
 import psycopg
 import pytest

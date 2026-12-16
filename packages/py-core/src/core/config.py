@@ -1,14 +1,15 @@
 from functools import lru_cache
 
 from dotenv import load_dotenv
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     """All runtime config comes from the environment (twelve-factor III)."""
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # hide_input_in_errors: a bad setting must not print the other values, keys included, to logs.
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     chat_model: str = "groq:openai/gpt-oss-120b"
     chat_temperature: float = 0.2
@@ -23,6 +24,10 @@ class Settings(BaseSettings):
     enable_docs: bool = True  # serve /docs, /redoc and /openapi.json; turn off in production
 
     checkpointer: str = "memory"  # "memory" | "postgres"
+
+    # Comma-separated Fernet keys: the first encrypts, all are tried when decrypting (core.crypto).
+    # Required, so a missing key stops the app at startup instead of at the first encryption.
+    recovery_encryption_keys: SecretStr = Field(min_length=1)
 
     # Langfuse tracing turns on when both keys are set.
     langfuse_public_key: str | None = None

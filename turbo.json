@@ -1,6 +1,7 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "ui": "tui",
+  "globalPassThroughEnv": ["RECOVERY_ENCRYPTION_KEYS"],
   "tasks": {
     "build": {
       "dependsOn": [

@@ -19,6 +19,8 @@ jobs:
     env:
       # Dummy keys: tests use a fake model, but settings load at import time.
       GROQ_API_KEY: test
+      # A valid but all-zero Fernet key: settings require one, and tests encrypt nothing real.
+      RECOVERY_ENCRYPTION_KEYS: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 2 }
