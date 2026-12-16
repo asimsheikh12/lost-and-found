@@ -4,7 +4,9 @@ versions, and the only code that writes custody events (CAPSTONE_ARCHITECTURE.md
 
 import uuid
 from datetime import datetime
+from typing import Any
 
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.crypto import encrypt
@@ -61,3 +63,20 @@ async def log_found_item(
     )
     await session.flush()
     return item
+
+
+async def finish_description(
+    session: AsyncSession, item_id: uuid.UUID, fields: dict[str, Any], failed: bool = False
+) -> bool:
+    """awaiting_description -> awaiting_review, with the vision step's fields (empty after the
+    last failed attempt). False if another run already moved the item: a job can run twice."""
+    values = {**fields, "status": "awaiting_review"}
+    if failed:
+        values["vision_failed_attempts"] = FoundItem.vision_failed_attempts + 1
+    moved = await session.scalar(
+        update(FoundItem)
+        .where(FoundItem.id == item_id, FoundItem.status == "awaiting_description")
+        .values(values)
+        .returning(FoundItem.id)
+    )
+    return moved is not None

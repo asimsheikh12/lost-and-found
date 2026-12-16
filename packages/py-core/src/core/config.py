@@ -37,6 +37,10 @@ class Settings(BaseSettings):
 
     recovery_staff_session_hours: int = 12
 
+    # Photo intake: a model that takes up to 3 images with JSON mode (section 7).
+    recovery_vision_model: str = "groq:qwen/qwen3.8-27b"
+    recovery_vision_timeout_s: float = 30
+
     # Langfuse tracing turns on when both keys are set.
     langfuse_public_key: str | None = None
     langfuse_secret_key: SecretStr | None = None

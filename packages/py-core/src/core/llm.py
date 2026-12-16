@@ -32,6 +32,15 @@ def get_chat_model() -> BaseChatModel:
 
 
 @lru_cache
+def get_vision_model() -> BaseChatModel:
+    """Photo intake. Temperature 0: the same photo should get the same description."""
+    s = get_settings()
+    return init_chat_model(
+        s.recovery_vision_model, temperature=0, timeout=s.recovery_vision_timeout_s
+    )
+
+
+@lru_cache
 def get_embeddings() -> Embeddings:
     spec = get_settings().embedding_model
     provider, _, model = spec.partition(":")
