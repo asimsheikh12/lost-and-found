@@ -407,6 +407,297 @@
           }
         }
       }
+    },
+    "/found-items/drafts": {
+      "get": {
+        "tags": [
+          "staff"
+        ],
+        "summary": "List Drafts",
+        "description": "Drafts on my counters, oldest first, with photos and hidden details. Showing hidden\ndetails is logged as a review view (section 5.12).",
+        "operationId": "staff-list_drafts",
+        "parameters": [
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/found-items/{reference_code}/photos/{photo_id}": {
+      "get": {
+        "tags": [
+          "staff"
+        ],
+        "summary": "Get Photo",
+        "description": "One photo of an item on my counters. Every view is logged.",
+        "operationId": "staff-get_photo",
+        "parameters": [
+          {
+            "name": "reference_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Reference Code"
+            }
+          },
+          {
+            "name": "photo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Photo Id"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/jpeg": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/found-items/{reference_code}/confirm": {
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "summary": "Confirm",
+        "description": "Confirms a draft: it goes on the shelf and becomes searchable.",
+        "operationId": "staff-confirm",
+        "parameters": [
+          {
+            "name": "reference_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Reference Code"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmDraft"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/found-items/{reference_code}/void": {
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "summary": "Void",
+        "description": "Discards an unconfirmed draft (a duplicate or a mistake). Can't be undone.",
+        "operationId": "staff-void",
+        "parameters": [
+          {
+            "name": "reference_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Reference Code"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoidDraft"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/found-items/{reference_code}/describe-again": {
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "summary": "Describe Again",
+        "description": "Runs the vision step again on an unconfirmed draft.",
+        "operationId": "staff-describe_again",
+        "parameters": [
+          {
+            "name": "reference_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Reference Code"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -434,6 +725,270 @@
           "photos"
         ],
         "title": "Body_staff-log_item"
+      },
+      "CategoryOut": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "display_name"
+        ],
+        "title": "CategoryOut"
+      },
+      "ConfirmDraft": {
+        "properties": {
+          "category_slug": {
+            "type": "string",
+            "title": "Category Slug"
+          },
+          "colour": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colour"
+          },
+          "brand": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand"
+          },
+          "public_summary": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Public Summary"
+          },
+          "found_location": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Found Location"
+          },
+          "shelf_location": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shelf Location"
+          },
+          "hidden_details": {
+            "items": {
+              "$ref": "#/components/schemas/HiddenDetailIn"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Hidden Details"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category_slug",
+          "public_summary",
+          "found_location",
+          "hidden_details"
+        ],
+        "title": "ConfirmDraft"
+      },
+      "DraftList": {
+        "properties": {
+          "drafts": {
+            "items": {
+              "$ref": "#/components/schemas/DraftOut"
+            },
+            "type": "array",
+            "title": "Drafts"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryOut"
+            },
+            "type": "array",
+            "title": "Categories"
+          }
+        },
+        "type": "object",
+        "required": [
+          "drafts",
+          "categories"
+        ],
+        "title": "DraftList"
+      },
+      "DraftOut": {
+        "properties": {
+          "reference_code": {
+            "type": "string",
+            "title": "Reference Code"
+          },
+          "is_describing": {
+            "type": "boolean",
+            "title": "Is Describing"
+          },
+          "waiting_minutes": {
+            "type": "integer",
+            "title": "Waiting Minutes"
+          },
+          "category_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Slug"
+          },
+          "colour": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colour"
+          },
+          "brand": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand"
+          },
+          "public_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Summary"
+          },
+          "found_location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Found Location"
+          },
+          "shelf_location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shelf Location"
+          },
+          "vision_confidence": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vision Confidence"
+          },
+          "has_redaction_warning": {
+            "type": "boolean",
+            "title": "Has Redaction Warning"
+          },
+          "vision_failed": {
+            "type": "boolean",
+            "title": "Vision Failed"
+          },
+          "photo_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Photo Ids"
+          },
+          "hidden_details": {
+            "items": {
+              "$ref": "#/components/schemas/HiddenDetailIn"
+            },
+            "type": "array",
+            "title": "Hidden Details"
+          },
+          "duplicate_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duplicate Of"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reference_code",
+          "is_describing",
+          "waiting_minutes",
+          "category_slug",
+          "colour",
+          "brand",
+          "public_summary",
+          "found_location",
+          "shelf_location",
+          "vision_confidence",
+          "has_redaction_warning",
+          "vision_failed",
+          "photo_ids",
+          "hidden_details",
+          "duplicate_of"
+        ],
+        "title": "DraftOut",
+        "description": "A draft as staff review it. Hidden details are here, so every listing is logged."
       },
       "FoundItemCreated": {
         "properties": {
@@ -474,6 +1029,35 @@
           "status"
         ],
         "title": "HealthResponse"
+      },
+      "HiddenDetailIn": {
+        "properties": {
+          "detail_kind": {
+            "type": "string",
+            "enum": [
+              "contents",
+              "marks",
+              "written_name",
+              "serial_number",
+              "id_number_last4",
+              "lock_screen",
+              "other"
+            ],
+            "title": "Detail Kind"
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail_kind",
+          "value"
+        ],
+        "title": "HiddenDetailIn"
       },
       "ItemSummary": {
         "properties": {
@@ -691,6 +1275,21 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VoidDraft": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "VoidDraft"
       }
     }
   },

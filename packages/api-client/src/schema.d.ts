@@ -185,6 +185,107 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/found-items/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Drafts
+         * @description Drafts on my counters, oldest first, with photos and hidden details. Showing hidden
+         *     details is logged as a review view (section 5.12).
+         */
+        get: operations["staff-list_drafts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/found-items/{reference_code}/photos/{photo_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Photo
+         * @description One photo of an item on my counters. Every view is logged.
+         */
+        get: operations["staff-get_photo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/found-items/{reference_code}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm
+         * @description Confirms a draft: it goes on the shelf and becomes searchable.
+         */
+        post: operations["staff-confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/found-items/{reference_code}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Void
+         * @description Discards an unconfirmed draft (a duplicate or a mistake). Can't be undone.
+         */
+        post: operations["staff-void"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/found-items/{reference_code}/describe-again": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Describe Again
+         * @description Runs the vision step again on an unconfirmed draft.
+         */
+        post: operations["staff-describe_again"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -198,6 +299,75 @@ export interface components {
              * @default
              */
             note: string;
+        };
+        /** CategoryOut */
+        CategoryOut: {
+            /** Slug */
+            slug: string;
+            /** Display Name */
+            display_name: string;
+        };
+        /** ConfirmDraft */
+        ConfirmDraft: {
+            /** Category Slug */
+            category_slug: string;
+            /** Colour */
+            colour?: string | null;
+            /** Brand */
+            brand?: string | null;
+            /** Public Summary */
+            public_summary: string;
+            /** Found Location */
+            found_location: string;
+            /** Shelf Location */
+            shelf_location?: string | null;
+            /** Hidden Details */
+            hidden_details: components["schemas"]["HiddenDetailIn"][];
+        };
+        /** DraftList */
+        DraftList: {
+            /** Drafts */
+            drafts: components["schemas"]["DraftOut"][];
+            /** Categories */
+            categories: components["schemas"]["CategoryOut"][];
+        };
+        /**
+         * DraftOut
+         * @description A draft as staff review it. Hidden details are here, so every listing is logged.
+         */
+        DraftOut: {
+            /** Reference Code */
+            reference_code: string;
+            /** Is Describing */
+            is_describing: boolean;
+            /** Waiting Minutes */
+            waiting_minutes: number;
+            /** Category Slug */
+            category_slug: string | null;
+            /** Colour */
+            colour: string | null;
+            /** Brand */
+            brand: string | null;
+            /** Public Summary */
+            public_summary: string | null;
+            /** Found Location */
+            found_location: string | null;
+            /** Shelf Location */
+            shelf_location: string | null;
+            /** Vision Confidence */
+            vision_confidence: {
+                [key: string]: number;
+            } | null;
+            /** Has Redaction Warning */
+            has_redaction_warning: boolean;
+            /** Vision Failed */
+            vision_failed: boolean;
+            /** Photo Ids */
+            photo_ids: string[];
+            /** Hidden Details */
+            hidden_details: components["schemas"]["HiddenDetailIn"][];
+            /** Duplicate Of */
+            duplicate_of: string | null;
         };
         /** FoundItemCreated */
         FoundItemCreated: {
@@ -216,6 +386,16 @@ export interface components {
              * @constant
              */
             status: "ok";
+        };
+        /** HiddenDetailIn */
+        HiddenDetailIn: {
+            /**
+             * Detail Kind
+             * @enum {string}
+             */
+            detail_kind: "contents" | "marks" | "written_name" | "serial_number" | "id_number_last4" | "lock_screen" | "other";
+            /** Value */
+            value: string;
         };
         /**
          * ItemSummary
@@ -294,6 +474,11 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** VoidDraft */
+        VoidDraft: {
+            /** Reason */
+            reason: string;
         };
     };
     responses: never;
@@ -569,6 +754,172 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StaffHome"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "staff-list_drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "staff-get_photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference_code: string;
+                photo_id: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "staff-confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference_code: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmDraft"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "staff-void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference_code: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoidDraft"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "staff-describe_again": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference_code: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -6,18 +6,26 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import update
+from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.crypto import encrypt
 from core.db.models import (
+    DRAFT_STATUSES,
     FoundItem,
     FoundItemCustodyEvent,
+    FoundItemHiddenDetail,
     FoundItemPhoto,
+    ServiceCounter,
     StaffAccount,
+    TransitOperator,
     found_item_reference_seq,
 )
 from core.lostfound.hours import IST
+
+
+class TransitionRefused(Exception):
+    """The item isn't in a status this change is allowed from. The message is for staff."""
 
 
 async def next_reference_code(session: AsyncSession, at: datetime) -> str:
@@ -80,3 +88,96 @@ async def finish_description(
         .returning(FoundItem.id)
     )
     return moved is not None
+
+
+async def lock_item(
+    session: AsyncSession, reference_code: str, visible: ColumnElement[bool]
+) -> FoundItem | None:
+    """The item, locked until the transaction ends (SELECT ... FOR UPDATE), or None if it
+    doesn't exist or `visible` excludes it. Every status change starts here."""
+    return await session.scalar(
+        select(FoundItem)
+        .where(FoundItem.reference_code == reference_code, visible)
+        .with_for_update()
+    )
+
+
+def _require(item: FoundItem, allowed: tuple[str, ...], message: str) -> None:
+    if item.status not in allowed:
+        raise TransitionRefused(message)
+
+
+async def _remove_hidden_details(session: AsyncSession, item_id: uuid.UUID) -> None:
+    """Hidden details are never edited in place: old rows get removed_at (section 5.7)."""
+    await session.execute(
+        update(FoundItemHiddenDetail)
+        .where(
+            FoundItemHiddenDetail.found_item_id == item_id,
+            FoundItemHiddenDetail.removed_at.is_(None),
+        )
+        .values(removed_at=func.now())
+    )
+
+
+async def confirm_draft(
+    session: AsyncSession,
+    item: FoundItem,
+    staff: StaffAccount,
+    fields: dict[str, Any],
+    hidden_details: list[tuple[str, str]],
+) -> None:
+    """awaiting_review -> held: the item becomes searchable. Clears the intake note, whose
+    details now live in hidden details, and starts a new question set version."""
+    _require(item, ("awaiting_review",), "Only a draft waiting for review can be confirmed.")
+    for name, value in fields.items():
+        setattr(item, name, value)
+    item.status = "held"
+    item.reviewed_by_staff_id = staff.id
+    item.reviewed_at = func.now()
+    item.staff_note_encrypted = None
+    item.latest_question_set_version += 1  # prepared by a worker job from milestone 3
+    await _remove_hidden_details(session, item.id)
+    session.add_all(
+        FoundItemHiddenDetail(found_item_id=item.id, detail_kind=kind, value_encrypted=encrypt(v))
+        for kind, v in hidden_details
+    )
+    await session.flush()
+
+
+async def void_draft(
+    session: AsyncSession, item: FoundItem, staff: StaffAccount, reason: str
+) -> None:
+    """A draft -> voided, for duplicates and mistakes. Photos are kept for the operator's
+    retention period, then purged."""
+    _require(item, DRAFT_STATUSES, "Only an unconfirmed draft can be voided here.")
+    item.status = "voided"
+    item.status_reason = reason
+    item.staff_note_encrypted = None
+    session.add(
+        FoundItemCustodyEvent(
+            found_item_id=item.id, event_type="voided", recorded_by_staff_id=staff.id
+        )
+    )
+    retention_days = (
+        select(TransitOperator.photo_retention_days)
+        .join(ServiceCounter, ServiceCounter.transit_operator_id == TransitOperator.id)
+        .where(ServiceCounter.id == item.current_service_counter_id)
+        .scalar_subquery()
+    )
+    await session.execute(
+        update(FoundItemPhoto)
+        .where(FoundItemPhoto.found_item_id == item.id)
+        .values(delete_at=func.now() + func.make_interval(0, 0, 0, retention_days))
+    )
+    await session.flush()
+
+
+async def describe_again(session: AsyncSession, item: FoundItem) -> None:
+    """awaiting_review -> awaiting_description, for a fresh try at the vision step. The caller
+    commits, then queues describe_found_item."""
+    _require(item, ("awaiting_review",), "Only a draft waiting for review can be described again.")
+    item.status = "awaiting_description"
+    item.vision_failed_attempts = 0
+    item.has_redaction_warning = False
+    await _remove_hidden_details(session, item.id)
+    await session.flush()

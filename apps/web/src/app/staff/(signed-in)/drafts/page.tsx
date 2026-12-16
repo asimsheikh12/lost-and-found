@@ -1,14 +1,22 @@
+import Image from "next/image";
+import type { Schemas } from "@repo/api-client";
+import { serverApi } from "@/lib/api";
 import { requireStaff } from "@/lib/staff-session";
-import { CATEGORIES, listDrafts, type DraftView } from "@/lib/fake-data";
 import { formatWait } from "@/lib/format";
-import { confirmDraftAction, describeAgainAction, voidDraftAction } from "./actions";
+import { describeAgainAction, voidDraftAction } from "./actions";
+import { ConfirmForm } from "./confirm-form";
 
 const input = "mt-1 w-full rounded-lg border border-neutral-500 px-3 py-2";
-const unsureInput = "mt-1 w-full rounded-lg border-2 border-amber-600 bg-amber-50 px-3 py-2 dark:bg-amber-950";
 
-export default async function DraftsPage() {
+type Draft = Schemas["DraftOut"];
+type Category = Schemas["CategoryOut"];
+
+export default async function DraftsPage({ searchParams }: { searchParams: Promise<{ code?: string; error?: string }> }) {
   await requireStaff();
-  const drafts = listDrafts();
+  const { code: errorCode, error } = await searchParams;
+  const { data, response } = await (await serverApi()).GET("/found-items/drafts");
+  if (!data) throw new Error(`Drafts failed with ${response.status}`);
+  const { drafts, categories } = data;
 
   return (
     <div className="py-6">
@@ -19,16 +27,20 @@ export default async function DraftsPage() {
       {drafts.length === 0 && <p className="mt-6">No drafts to review.</p>}
       <div className="mt-6 space-y-6">
         {drafts.map((draft) => (
-          <DraftCard key={draft.reference_code} draft={draft} />
+          <DraftCard
+            key={draft.reference_code}
+            draft={draft}
+            categories={categories}
+            error={draft.reference_code === errorCode ? error : undefined}
+          />
         ))}
       </div>
     </div>
   );
 }
 
-function DraftCard({ draft }: { draft: DraftView }) {
+function DraftCard({ draft, categories, error }: { draft: Draft; categories: Category[]; error?: string }) {
   const code = draft.reference_code;
-  const unsure = (field: "category" | "colour") => draft.low_confidence.includes(field);
   const title = (
     <h2 id={`${code}-title`} className="text-xl font-semibold">
       {code}{" "}
@@ -49,6 +61,16 @@ function DraftCard({ draft }: { draft: DraftView }) {
     <section aria-labelledby={`${code}-title`} className="rounded-lg border border-neutral-300 p-4 dark:border-neutral-700">
       {title}
 
+      {error && (
+        <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-300">
+          {error}
+        </p>
+      )}
+      {draft.vision_failed && (
+        <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm dark:bg-amber-950">
+          The description failed. Fill in the fields yourself, or try the description again.
+        </p>
+      )}
       {draft.has_redaction_warning && (
         <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm dark:bg-amber-950">
           The summary was rebuilt because it mentioned a hidden detail. Check that it gives nothing away.
@@ -61,69 +83,16 @@ function DraftCard({ draft }: { draft: DraftView }) {
       )}
 
       <div className="mt-4 grid gap-4 md:grid-cols-2">
-        {/* shortcut: grey boxes instead of photos, show GET /found-items/{reference_code}/photos/{id} once the API exists */}
         <div className="grid grid-cols-3 gap-2 self-start md:grid-cols-2">
-          {Array.from({ length: draft.photo_count }, (_, i) => (
-            <div key={i} role="img" aria-label={`Photo ${i + 1}`} className="aspect-square rounded-lg bg-neutral-200 dark:bg-neutral-800" />
+          {draft.photo_ids.map((id, i) => (
+            <div key={id} className="relative aspect-square overflow-hidden rounded-lg bg-neutral-200 dark:bg-neutral-800">
+              {/* Through the /api rewrite: the browser sends the session cookie, and each view is logged. */}
+              <Image src={`/api/found-items/${code}/photos/${id}`} alt={`Photo ${i + 1}`} fill unoptimized className="object-cover" />
+            </div>
           ))}
         </div>
 
-        <form action={confirmDraftAction.bind(null, code)} className="space-y-3">
-          <div>
-            <label htmlFor={`${code}-category`} className="font-medium">
-              Category {unsure("category") && <span className="text-sm font-normal text-amber-800 dark:text-amber-300">(check this)</span>}
-            </label>
-            <select id={`${code}-category`} name="category_slug" required defaultValue={draft.category_slug ?? ""} className={unsure("category") ? unsureInput : input}>
-              <option value="" disabled>
-                Choose a category
-              </option>
-              {CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor={`${code}-colour`} className="font-medium">
-              Colour {unsure("colour") && <span className="text-sm font-normal text-amber-800 dark:text-amber-300">(check this)</span>}
-            </label>
-            <input id={`${code}-colour`} name="colour" defaultValue={draft.colour ?? ""} className={unsure("colour") ? unsureInput : input} />
-          </div>
-          <div>
-            <label htmlFor={`${code}-brand`} className="font-medium">
-              Brand
-            </label>
-            <input id={`${code}-brand`} name="brand" defaultValue={draft.brand ?? ""} className={input} />
-          </div>
-          <div>
-            <label htmlFor={`${code}-summary`} className="font-medium">
-              Public summary
-            </label>
-            <textarea id={`${code}-summary`} name="public_summary" required maxLength={200} rows={2} defaultValue={draft.public_summary} className={input} />
-          </div>
-          <div>
-            <label htmlFor={`${code}-found`} className="font-medium">
-              Where it was found
-            </label>
-            <input id={`${code}-found`} name="found_location" required defaultValue={draft.found_location ?? ""} className={input} />
-          </div>
-          <div>
-            <label htmlFor={`${code}-shelf`} className="font-medium">
-              Shelf
-            </label>
-            <input id={`${code}-shelf`} name="shelf_location" defaultValue={draft.shelf_location ?? ""} className={input} />
-          </div>
-          <div>
-            <label htmlFor={`${code}-hidden`} className="font-medium">
-              Hidden details <span className="text-sm font-normal text-neutral-600 dark:text-neutral-400">(one per line, never shown to passengers)</span>
-            </label>
-            <textarea id={`${code}-hidden`} name="hidden_details" rows={3} defaultValue={draft.hidden_details.join("\n")} className={input} />
-          </div>
-          <button type="submit" className="w-full rounded-lg bg-neutral-900 py-3 text-lg font-semibold text-white dark:bg-white dark:text-neutral-900">
-            Confirm
-          </button>
-        </form>
+        <ConfirmForm draft={draft} categories={categories} />
       </div>
 
       <div className="mt-4 space-y-3 border-t border-neutral-300 pt-4 dark:border-neutral-700">

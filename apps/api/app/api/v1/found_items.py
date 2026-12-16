@@ -1,26 +1,66 @@
 import asyncio
+import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from arq.connections import ArqRedis
-from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    Header,
+    HTTPException,
+    Request,
+    Response,
+    UploadFile,
+)
 from PIL import UnidentifiedImageError
 from PIL.Image import DecompressionBombError
 from redis.asyncio import Redis
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import CurrentStaff, on_my_counters
 from app.deps import get_queue, get_redis, get_session
-from app.schemas.found_items import FoundItemCreated, StaffHome
+from app.schemas.found_items import (
+    CategoryOut,
+    ConfirmDraft,
+    DraftList,
+    DraftOut,
+    FoundItemCreated,
+    HiddenDetailIn,
+    StaffHome,
+    VoidDraft,
+)
 from core.config import get_settings
-from core.db.models import DRAFT_STATUSES, FoundItem
-from core.lostfound.custody import log_found_item
-from core.lostfound.photos import delete_photo, prepare_photo, save_photo
+from core.crypto import decrypt
+from core.db.models import (
+    DRAFT_STATUSES,
+    AccessEvent,
+    FoundItem,
+    FoundItemHiddenDetail,
+    FoundItemPhoto,
+    ServiceCounter,
+    StaffAccount,
+)
+from core.lostfound import custody
+from core.lostfound.categories import CATEGORIES
+from core.lostfound.guards import leaking_fields
+from core.lostfound.intake import MAX_ATTEMPTS
+from core.lostfound.photos import delete_photo, prepare_photo, read_photo, save_photo
 
 router = APIRouter(tags=["staff"])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
+
+# How the drafts page names each public field, for the redaction message.
+FIELD_LABELS = {
+    "public_summary": "The public summary",
+    "colour": "Colour",
+    "brand": "Brand",
+    "found_location": "Where it was found",
+}
 
 
 @router.post(
@@ -69,7 +109,7 @@ async def log_item(
             except (UnidentifiedImageError, DecompressionBombError) as e:
                 raise HTTPException(422, "One of the files isn't a photo we can read.") from e
             stored.append((await save_photo(jpeg), sha))
-        item = await log_found_item(session, staff, stored, note.strip(), datetime.now(UTC))
+        item = await custody.log_found_item(session, staff, stored, note.strip(), datetime.now(UTC))
         # Commit before queueing, or the job could start before the item exists (section 13).
         await session.commit()
     except BaseException:
@@ -96,3 +136,195 @@ async def staff_home(staff: CurrentStaff, session: Session) -> StaffHome:
     ).one()
     waiting = (datetime.now(UTC) - oldest) // timedelta(minutes=1) if oldest else None
     return StaffHome(drafts_to_review=count, oldest_draft_waiting_minutes=waiting)
+
+
+def _visible(staff: StaffAccount) -> ColumnElement[bool]:
+    return on_my_counters(FoundItem.current_service_counter_id, staff)
+
+
+async def _locked(session: AsyncSession, reference_code: str, staff: StaffAccount) -> FoundItem:
+    item = await custody.lock_item(session, reference_code, _visible(staff))
+    if item is None:
+        raise HTTPException(404, "No item with that reference code at your counter.")
+    return item
+
+
+@router.get("/found-items/drafts", response_model=DraftList)
+async def list_drafts(staff: CurrentStaff, session: Session, request: Request) -> DraftList:
+    """Drafts on my counters, oldest first, with photos and hidden details. Showing hidden
+    details is logged as a review view (section 5.12)."""
+    now = datetime.now(UTC)
+    items = (
+        await session.scalars(
+            select(FoundItem)
+            .where(FoundItem.status.in_(DRAFT_STATUSES), _visible(staff))
+            .order_by(FoundItem.handed_in_at)
+        )
+    ).all()
+    ids = [i.id for i in items]
+    photos = (
+        await session.execute(
+            select(FoundItemPhoto.found_item_id, FoundItemPhoto.id, FoundItemPhoto.upload_sha256)
+            .where(FoundItemPhoto.found_item_id.in_(ids))
+            .order_by(FoundItemPhoto.created_at)
+        )
+    ).all()
+    details = (
+        await session.scalars(
+            select(FoundItemHiddenDetail).where(
+                FoundItemHiddenDetail.found_item_id.in_(ids),
+                FoundItemHiddenDetail.removed_at.is_(None),
+            )
+        )
+    ).all()
+    # Same photo on another live item of my operator: probably logged twice.
+    duplicates = (
+        await session.execute(
+            select(FoundItemPhoto.upload_sha256, FoundItem.id, FoundItem.reference_code)
+            .add_columns(ServiceCounter.display_name)
+            .join(FoundItem, FoundItem.id == FoundItemPhoto.found_item_id)
+            .join(ServiceCounter, ServiceCounter.id == FoundItem.current_service_counter_id)
+            .where(
+                FoundItemPhoto.upload_sha256.in_({sha for _, _, sha in photos}),
+                FoundItem.status.not_in(("voided", "returned_to_owner", "disposed")),
+                ServiceCounter.transit_operator_id == staff.transit_operator_id,
+            )
+            .order_by(FoundItem.handed_in_at)
+        )
+    ).all()
+
+    drafts = []
+    for item in items:
+        mine = [(pid, sha) for iid, pid, sha in photos if iid == item.id]
+        shas = {sha for _, sha in mine}
+        twin = next(
+            (f"{ref} at {counter}" for sha, iid, ref, counter in duplicates
+             if sha in shas and iid != item.id),
+            None,
+        )  # fmt: skip
+        hidden = [
+            HiddenDetailIn(detail_kind=d.detail_kind, value=decrypt(d.value_encrypted))
+            for d in details
+            if d.found_item_id == item.id and d.value_encrypted is not None
+        ]
+        if hidden:
+            session.add(
+                AccessEvent(
+                    staff_account_id=staff.id,
+                    action="viewed_hidden_details_for_review",
+                    found_item_id=item.id,
+                    ip_address=request.client.host if request.client else None,
+                )
+            )
+        drafts.append(
+            DraftOut(
+                reference_code=item.reference_code,
+                is_describing=item.status == "awaiting_description",
+                waiting_minutes=(now - item.handed_in_at) // timedelta(minutes=1),
+                category_slug=item.category_slug,
+                colour=item.colour,
+                brand=item.brand,
+                public_summary=item.public_summary,
+                found_location=item.found_location,
+                shelf_location=item.shelf_location,
+                vision_confidence=item.vision_confidence,
+                has_redaction_warning=item.has_redaction_warning,
+                vision_failed=item.vision_failed_attempts >= MAX_ATTEMPTS,
+                photo_ids=[pid for pid, _ in mine],
+                hidden_details=hidden,
+                duplicate_of=twin,
+            )
+        )
+    categories = [CategoryOut(slug=s, display_name=c.display_name) for s, c in CATEGORIES.items()]
+    return DraftList(drafts=drafts, categories=categories)
+
+
+@router.get(
+    "/found-items/{reference_code}/photos/{photo_id}",
+    response_class=Response,
+    responses={200: {"content": {"image/jpeg": {}}}},
+)
+async def get_photo(
+    staff: CurrentStaff,
+    session: Session,
+    request: Request,
+    reference_code: str,
+    photo_id: uuid.UUID,
+) -> Response:
+    """One photo of an item on my counters. Every view is logged."""
+    row = (
+        await session.execute(
+            select(FoundItemPhoto.storage_key, FoundItem.id)
+            .join(FoundItem, FoundItem.id == FoundItemPhoto.found_item_id)
+            .where(
+                FoundItemPhoto.id == photo_id,
+                FoundItem.reference_code == reference_code,
+                _visible(staff),
+            )
+        )
+    ).first()
+    if row is None:
+        raise HTTPException(404, "No such photo.")
+    session.add(
+        AccessEvent(
+            staff_account_id=staff.id,
+            action="viewed_photo",
+            found_item_id=row.id,
+            ip_address=request.client.host if request.client else None,
+        )
+    )
+    # private: the browser may keep it, shared caches may not
+    headers = {"Cache-Control": "private, max-age=3600"}
+    return Response(await read_photo(row.storage_key), media_type="image/jpeg", headers=headers)
+
+
+@router.post("/found-items/{reference_code}/confirm", status_code=204)
+async def confirm(staff: CurrentStaff, session: Session, reference_code: str, body: ConfirmDraft):
+    """Confirms a draft: it goes on the shelf and becomes searchable."""
+    if body.category_slug not in CATEGORIES:
+        raise HTTPException(422, "Choose a category from the list.")
+    public = {
+        "public_summary": body.public_summary.strip(),
+        "colour": body.colour and body.colour.strip() or None,
+        "brand": body.brand and body.brand.strip() or None,
+        "found_location": body.found_location.strip(),
+    }
+    hidden = [(d.detail_kind, d.value.strip()) for d in body.hidden_details if d.value.strip()]
+    leaked = leaking_fields(public, [v for _, v in hidden])
+    if leaked:
+        label = FIELD_LABELS[leaked[0]]
+        raise HTTPException(422, f"{label} mentions a hidden detail. Remove it, then confirm.")
+    item = await _locked(session, reference_code, staff)
+    shelf = body.shelf_location and body.shelf_location.strip() or None
+    fields = {"category_slug": body.category_slug, **public, "shelf_location": shelf}
+    try:
+        await custody.confirm_draft(session, item, staff, fields, hidden)
+    except custody.TransitionRefused as e:
+        raise HTTPException(409, str(e)) from e
+
+
+@router.post("/found-items/{reference_code}/void", status_code=204)
+async def void(staff: CurrentStaff, session: Session, reference_code: str, body: VoidDraft):
+    """Discards an unconfirmed draft (a duplicate or a mistake). Can't be undone."""
+    item = await _locked(session, reference_code, staff)
+    try:
+        await custody.void_draft(session, item, staff, body.reason.strip())
+    except custody.TransitionRefused as e:
+        raise HTTPException(409, str(e)) from e
+
+
+@router.post("/found-items/{reference_code}/describe-again", status_code=204)
+async def describe_again(
+    staff: CurrentStaff,
+    session: Session,
+    queue: Annotated[ArqRedis, Depends(get_queue)],
+    reference_code: str,
+):
+    """Runs the vision step again on an unconfirmed draft."""
+    item = await _locked(session, reference_code, staff)
+    try:
+        await custody.describe_again(session, item)
+    except custody.TransitionRefused as e:
+        raise HTTPException(409, str(e)) from e
+    await session.commit()  # before queueing, or the job could find the old status
+    await queue.enqueue_job("describe_found_item", str(item.id))
