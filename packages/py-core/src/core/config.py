@@ -37,6 +37,15 @@ class Settings(BaseSettings):
     recovery_idempotency_ttl_hours: int = 24  # how long a repeated upload returns the same item
 
     recovery_staff_session_hours: int = 12
+    recovery_public_session_days: int = 30
+    recovery_login_code_ttl_minutes: int = 10
+    recovery_login_code_max_tries: int = 5  # wrong codes before the code stops working
+    recovery_login_codes_per_email_hour: int = 3
+    # smtp://user:password@host:587 or smtps://...:465. Unset: emails go to the log.
+    recovery_smtp_url: SecretStr = SecretStr("")
+    # Development only: with no SMTP server, write emails (sign-in codes too) to the log.
+    recovery_log_emails: bool = False
+    recovery_mail_from: str = "Lost and found <no-reply@localhost>"
 
     # Photo intake: a model that takes up to 3 images with JSON mode (section 7).
     recovery_vision_model: str = "groq:qwen/qwen3.8-27b"

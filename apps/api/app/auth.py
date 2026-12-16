@@ -5,6 +5,7 @@ Redis gives nobody a usable cookie, and deleting the key ends the session at onc
 """
 
 import hashlib
+import hmac
 import secrets
 import uuid
 from datetime import timedelta
@@ -18,7 +19,8 @@ from sqlalchemy import ColumnElement, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import get_redis, get_session
-from core.db.models import ServiceCounter, StaffAccount
+from core.config import get_settings
+from core.db.models import PublicAccount, ServiceCounter, StaffAccount
 
 SESSION_COOKIE = "session"
 _hasher = PasswordHash.recommended()
@@ -42,14 +44,24 @@ async def check_staff_password(
     return staff if valid and staff and staff.is_active else None
 
 
-async def start_session(redis: Redis, staff: StaffAccount, lifetime: timedelta) -> str:
+async def start_session(
+    redis: Redis, account: StaffAccount | PublicAccount, lifetime: timedelta
+) -> str:
     session_id = secrets.token_urlsafe(32)
-    await redis.set(_key(session_id), f"staff:{staff.id}", ex=lifetime)
+    kind = "staff" if isinstance(account, StaffAccount) else "public"
+    await redis.set(_key(session_id), f"{kind}:{account.id}", ex=lifetime)
     return session_id
 
 
 async def end_session(redis: Redis, session_id: str) -> None:
     await redis.delete(_key(session_id))
+
+
+async def _session_account(redis: Redis, session_id: str | None) -> tuple[str, uuid.UUID | None]:
+    """("staff" or "public", account id) for a live session, or ("", None)."""
+    value = await redis.get(_key(session_id)) if session_id else None
+    kind, _, account_id = (value or b"").decode().partition(":")
+    return kind, uuid.UUID(account_id) if account_id else None
 
 
 async def current_staff(
@@ -58,15 +70,78 @@ async def current_staff(
     session_id: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
 ) -> StaffAccount:
     """The signed-in staff member, or 401. Re-checks is_active on every request."""
-    value = await redis.get(_key(session_id)) if session_id else None
-    kind, _, account_id = (value or b"").decode().partition(":")
-    staff = await session.get(StaffAccount, uuid.UUID(account_id)) if kind == "staff" else None
+    kind, account_id = await _session_account(redis, session_id)
+    staff = await session.get(StaffAccount, account_id) if kind == "staff" else None
     if staff is None or not staff.is_active:
         raise HTTPException(401, "Sign in to continue.")
     return staff
 
 
+async def current_passenger(
+    redis: Annotated[Redis, Depends(get_redis)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    session_id: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
+) -> PublicAccount:
+    """The signed-in passenger, or 401."""
+    kind, account_id = await _session_account(redis, session_id)
+    account = await session.get(PublicAccount, account_id) if kind == "public" else None
+    if account is None:
+        raise HTTPException(401, "Sign in to continue.")
+    return account
+
+
 CurrentStaff = Annotated[StaffAccount, Depends(current_staff)]
+CurrentPassenger = Annotated[PublicAccount, Depends(current_passenger)]
+
+
+def _code_key(email: str) -> str:
+    return f"login_code:{email}"
+
+
+def _code_hash(email: str, code: str) -> str:
+    return hashlib.sha256(f"{email}:{code}".encode()).hexdigest()
+
+
+async def issue_login_code(redis: Redis, email: str) -> str | None:
+    """A new 6-digit code for a lowercased email, replacing any earlier one. None once the email
+    has had its codes for this hour.
+
+    shortcut: no per-IP limit yet. Behind the web app's rewrite every request comes from the web
+    server's address, so it would be one limit for everyone. Add it with a trusted proxy header.
+    """
+    settings = get_settings()
+    sent = f"login_codes_sent:{email}"
+    async with redis.pipeline(transaction=True) as pipe:
+        count, _ = await pipe.incr(sent).expire(sent, 3600, nx=True).execute()
+    if count > settings.recovery_login_codes_per_email_hour:
+        return None
+    code = f"{secrets.randbelow(10**6):06d}"
+    key = _code_key(email)
+    async with redis.pipeline(transaction=True) as pipe:
+        pipe.hset(key, mapping={"hash": _code_hash(email, code), "tries": 0})  # replaces both
+        await pipe.expire(key, settings.recovery_login_code_ttl_minutes * 60).execute()
+    return code
+
+
+async def refund_login_code(redis: Redis, email: str) -> None:
+    """The email never went out: the code doesn't count towards the hour, and it can't be used."""
+    async with redis.pipeline(transaction=True) as pipe:
+        await pipe.decr(f"login_codes_sent:{email}").delete(_code_key(email)).execute()
+
+
+async def check_login_code(redis: Redis, email: str, code: str) -> bool:
+    """True once for the right code. Each guess uses up a try before it's compared, so guesses
+    sent at the same moment can't get past the limit."""
+    key = _code_key(email)
+    async with redis.pipeline(transaction=True) as pipe:
+        tries, stored = await pipe.hincrby(key, "tries", 1).hget(key, "hash").execute()
+    if stored is None or tries > get_settings().recovery_login_code_max_tries:
+        await redis.delete(key)  # also removes the bare counter hincrby made for a missing code
+        return False
+    if not hmac.compare_digest(stored.decode(), _code_hash(email, code)):
+        return False
+    await redis.delete(key)
+    return True
 
 
 def on_my_counters(counter_column, staff: StaffAccount) -> ColumnElement[bool]:
