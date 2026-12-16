@@ -91,6 +91,16 @@ async def current_passenger(
 
 
 CurrentStaff = Annotated[StaffAccount, Depends(current_staff)]
+
+
+async def current_supervisor(staff: CurrentStaff) -> StaffAccount:
+    """A signed-in supervisor, or 403 for counter staff."""
+    if staff.role != "supervisor":
+        raise HTTPException(403, "Only a supervisor can do this.")
+    return staff
+
+
+CurrentSupervisor = Annotated[StaffAccount, Depends(current_supervisor)]
 CurrentPassenger = Annotated[PublicAccount, Depends(current_passenger)]
 
 

@@ -6,10 +6,9 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import ColumnElement, func, select, update
+from sqlalchemy import ColumnElement, func, select, true, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.config import get_settings
 from core.crypto import encrypt
 from core.db.models import (
     DRAFT_STATUSES,
@@ -26,6 +25,7 @@ from core.db.models import (
     found_item_reference_seq,
 )
 from core.lostfound.hours import IST
+from core.lostfound.transfers import is_overdue
 
 
 class TransitionRefused(Exception):
@@ -104,6 +104,20 @@ async def lock_item(
         .where(FoundItem.reference_code == reference_code, visible)
         .with_for_update()
     )
+
+
+async def lock_pair(
+    session: AsyncSession, reference_code: str, other_code: str, visible: ColumnElement[bool]
+) -> tuple[FoundItem | None, FoundItem | None]:
+    """Locks an item (subject to `visible`) and another record, always in reference code order.
+    Voiding A as a duplicate of B depends on B too: without B's lock, two supervisors voiding A
+    into B and B into A at once would both pass, and the item would vanish. The fixed order makes
+    the second request wait instead of deadlocking."""
+    locked: dict[str, FoundItem | None] = {}
+    for code in sorted({reference_code, other_code}):
+        scope = visible if code == reference_code else true()
+        locked[code] = await lock_item(session, code, scope)
+    return locked[reference_code], locked[other_code]
 
 
 def _require(item: FoundItem, allowed: tuple[str, ...], message: str) -> None:
@@ -205,18 +219,7 @@ async def void_draft(
             found_item_id=item.id, event_type="voided", recorded_by_staff_id=staff.id
         )
     )
-    retention_days = (
-        select(TransitOperator.photo_retention_days)
-        .join(ServiceCounter, ServiceCounter.transit_operator_id == TransitOperator.id)
-        .where(ServiceCounter.id == item.current_service_counter_id)
-        .scalar_subquery()
-    )
-    await session.execute(
-        update(FoundItemPhoto)
-        .where(FoundItemPhoto.found_item_id == item.id)
-        .values(delete_at=func.now() + func.make_interval(0, 0, 0, retention_days))
-    )
-    await session.flush()
+    await _leave(session, item)
 
 
 async def describe_again(session: AsyncSession, item: FoundItem) -> None:
@@ -245,6 +248,8 @@ async def approve_claim(
     the other claimants are told with the notifier (milestone 4).
     """
     _require(item, ("held", "unclaimed"), "Only an item on the shelf can be handed over.")
+    if item.missing_from_shelf_at is not None:
+        raise TransitionRefused("This item is marked missing. Press Found it first.")
     claim = await session.scalar(
         select(Claim).where(Claim.id == claim_id, Claim.found_item_id == item.id).with_for_update()
     )
@@ -264,18 +269,7 @@ async def approve_claim(
     claim.status = "approved"
     claim.decided_by_staff_id = staff.id
     claim.closed_at = func.now()
-    await session.execute(
-        update(Claim)
-        .where(
-            Claim.found_item_id == item.id,
-            Claim.id != claim.id,
-            Claim.status.in_(OPEN_CLAIM_STATUSES),
-        )
-        .values(
-            status="closed_item_unavailable", closed_at=func.now(), nominated_collector_name=None
-        )
-    )
-    await session.flush()
+    await _leave(session, item)
 
 
 async def send_transfer(
@@ -387,8 +381,7 @@ async def cancel_transfer(
     """in_transit -> held or unclaimed back at the sending counter, for a wrong item or a wrong
     destination. Refused once overdue: the sender no longer has the item. `item` must be locked."""
     _require(item, ("in_transit",), "This item isn't on its way to a counter.")
-    overdue = timedelta(hours=get_settings().recovery_transfer_overdue_hours)
-    if item.transfer_sent_at is not None and item.transfer_sent_at + overdue <= now:
+    if is_overdue(item.transfer_sent_at, now):
         raise TransitionRefused(
             "An overdue transfer can't be cancelled. Receive it or dispose of it."
         )
@@ -404,3 +397,134 @@ async def cancel_transfer(
         )
     )
     await session.flush()
+
+
+async def _leave(session: AsyncSession, item: FoundItem) -> None:
+    """The item reached returned_to_owner, disposed or voided (section 5.7): its other open
+    claims close, a claims pause lifts, the missing mark clears (a CHECK allows it only on a
+    shelf), and its photos are deleted after the operator's retention period.
+
+    shortcut: open match candidates close, and claimants hear why, with reports and the notifier
+    (milestone 4). The claim page already explains it from the item's status.
+    """
+    item.claims_paused_at = None
+    item.missing_from_shelf_at = None
+    await session.execute(
+        update(Claim)
+        .where(Claim.found_item_id == item.id, Claim.status.in_(OPEN_CLAIM_STATUSES))
+        .values(
+            status="closed_item_unavailable", closed_at=func.now(), nominated_collector_name=None
+        )
+    )
+    retention_days = (
+        select(TransitOperator.photo_retention_days)
+        .join(ServiceCounter, ServiceCounter.transit_operator_id == TransitOperator.id)
+        .where(ServiceCounter.id == item.current_service_counter_id)
+        .scalar_subquery()
+    )
+    await session.execute(
+        update(FoundItemPhoto)
+        .where(FoundItemPhoto.found_item_id == item.id)
+        .values(delete_at=func.now() + func.make_interval(0, 0, 0, retention_days))
+    )
+    await session.flush()
+
+
+def _event(item: FoundItem, staff: StaffAccount, event_type: str) -> FoundItemCustodyEvent:
+    return FoundItemCustodyEvent(
+        found_item_id=item.id,
+        event_type=event_type,
+        from_service_counter_id=item.current_service_counter_id,
+        recorded_by_staff_id=staff.id,
+    )
+
+
+async def mark_missing(session: AsyncSession, item: FoundItem, staff: StaffAccount) -> None:
+    """Staff can't find it on the shelf (flow 6.8). Not a status change: the item leaves search
+    and can't be sent or handed over until it's found. `item` must be locked."""
+    _require(item, ("held", "unclaimed"), "Only an item on the shelf can be marked missing.")
+    if item.missing_from_shelf_at is not None:
+        raise TransitionRefused("This item is already marked missing.")
+    item.missing_from_shelf_at = func.now()
+    session.add(_event(item, staff, "marked_missing"))
+    await session.flush()
+
+
+async def mark_found(session: AsyncSession, item: FoundItem, staff: StaffAccount) -> None:
+    """It turned up. Claimants told to come get a fresh collection clock. `item` must be locked.
+
+    shortcut: resetting matched_at and queueing matching come with matching, and item_ready with
+    the notifier (milestone 4).
+    """
+    if item.missing_from_shelf_at is None:
+        raise TransitionRefused("This item isn't marked missing.")
+    item.missing_from_shelf_at = None
+    await session.execute(
+        update(Claim)
+        .where(Claim.found_item_id == item.id, Claim.status == "awaiting_staff_decision")
+        .values(ready_for_collection_at=func.now())
+    )
+    session.add(_event(item, staff, "marked_found"))
+    await session.flush()
+
+
+async def dispose(
+    session: AsyncSession,
+    item: FoundItem,
+    staff: StaffAccount,
+    reason: str,
+    method: str,
+    now: datetime,
+) -> None:
+    """held or unclaimed -> disposed, or an overdue transfer with the method `other` (it never
+    arrived). Supervisors only: the caller checks the role. `item` must be locked."""
+    if item.status == "in_transit":
+        if not is_overdue(item.transfer_sent_at, now):
+            raise TransitionRefused("A transfer can only be disposed of once it's overdue.")
+        if method != "other":
+            raise TransitionRefused("An item that never arrived is disposed of as other.")
+        item.destination_service_counter_id = None
+        item.transfer_sent_at = None
+    else:
+        _require(
+            item, ("held", "unclaimed"), "Only an item on a shelf or overdue can be disposed of."
+        )
+    item.status = "disposed"
+    item.status_reason = reason
+    item.disposal_method = method
+    session.add(_event(item, staff, "disposed"))
+    await _leave(session, item)
+
+
+async def void_duplicate(
+    session: AsyncSession,
+    item: FoundItem,
+    staff: StaffAccount,
+    reason: str,
+    survivor: FoundItem,
+) -> None:
+    """held or unclaimed -> voided, for the same item logged twice. Supervisors only: the caller
+    checks the role. `item` must be locked. Its claims close, and the claim page points to the
+    record that stays.
+
+    shortcut: copying released alerts to the surviving record comes with matching (milestone 4).
+    """
+    _require(item, ("held", "unclaimed"), "Only an item on a shelf can be voided as a duplicate.")
+    if survivor.id == item.id or survivor.status not in ("held", "unclaimed", "in_transit"):
+        raise TransitionRefused("Name another record that's still on a shelf or on its way.")
+    operators = set(
+        await session.scalars(
+            select(ServiceCounter.transit_operator_id).where(
+                ServiceCounter.id.in_(
+                    (item.current_service_counter_id, survivor.current_service_counter_id)
+                )
+            )
+        )
+    )
+    if len(operators) != 1:
+        raise TransitionRefused("The record that stays must belong to the same operator.")
+    item.status = "voided"
+    item.status_reason = reason
+    item.duplicate_of_found_item_id = survivor.id
+    session.add(_event(item, staff, "voided"))
+    await _leave(session, item)

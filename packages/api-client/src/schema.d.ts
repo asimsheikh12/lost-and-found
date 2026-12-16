@@ -211,7 +211,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List Inventory
+         * @description Items on a shelf or on their way to my counters, missing ones first.
+         */
+        get: operations["staff-list_inventory"];
         put?: never;
         /**
          * Log Item
@@ -317,7 +321,8 @@ export interface paths {
         put?: never;
         /**
          * Void
-         * @description Discards an unconfirmed draft (a duplicate or a mistake). Can't be undone.
+         * @description Discards a duplicate or mistaken entry. Staff void unconfirmed drafts. A supervisor can
+         *     also void an item on a shelf as a duplicate, naming the record that stays. Can't be undone.
          */
         post: operations["staff-void"];
         delete?: never;
@@ -340,6 +345,86 @@ export interface paths {
          * @description Runs the vision step again on an unconfirmed draft.
          */
         post: operations["staff-describe_again"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/found-items/{reference_code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Staff Item
+         * @description One item in any status, with its open claims (emails masked).
+         */
+        get: operations["staff-get_staff_item"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/found-items/{reference_code}/mark-missing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Missing
+         * @description Can't find it on the shelf: it leaves search until it's found (flow 6.8).
+         */
+        post: operations["staff-mark_missing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/found-items/{reference_code}/mark-found": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Found
+         * @description It turned up: back in search, and claimants told to come get a fresh deadline.
+         */
+        post: operations["staff-mark_found"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/found-items/{reference_code}/dispose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dispose
+         * @description Records a disposal, including an overdue transfer that never arrived. Closes its claims.
+         */
+        post: operations["staff-dispose"];
         delete?: never;
         options?: never;
         head?: never;
@@ -769,6 +854,16 @@ export interface components {
             /** Hidden Details */
             hidden_details: components["schemas"]["HiddenDetailIn"][];
         };
+        /** Dispose */
+        Dispose: {
+            /** Reason */
+            reason: string;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "auction" | "donation" | "police" | "other";
+        };
         /** DraftList */
         DraftList: {
             /** Drafts */
@@ -841,6 +936,44 @@ export interface components {
             detail_kind: "contents" | "marks" | "written_name" | "serial_number" | "id_number_last4" | "lock_screen" | "other";
             /** Value */
             value: string;
+        };
+        /** InventoryItem */
+        InventoryItem: {
+            /** Reference Code */
+            reference_code: string;
+            /** Summary */
+            summary: string | null;
+            /** Status */
+            status: string;
+            /** Shelf Location */
+            shelf_location: string | null;
+            /**
+             * Handed In At
+             * Format: date-time
+             */
+            handed_in_at: string;
+            /** Missing */
+            missing: boolean;
+            /** Overdue */
+            overdue: boolean;
+            /** Open Claims */
+            open_claims: number;
+        };
+        /** ItemClaim */
+        ItemClaim: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Claim Code */
+            claim_code: string;
+            /** Status */
+            status: string;
+            /** Claimant */
+            claimant: string;
+            /** System Recommendation */
+            system_recommendation: string | null;
         };
         /**
          * ItemSummary
@@ -923,6 +1056,14 @@ export interface components {
             rejection_reason: string | null;
             /** Help Contact */
             help_contact: string | null;
+            /** Closed Reason */
+            closed_reason: string | null;
+            /** Same Item Reference Code */
+            same_item_reference_code: string | null;
+            /** Staff Locating */
+            staff_locating: boolean;
+            /** Delayed */
+            delayed: boolean;
         };
         /** PassengerCodeRequest */
         PassengerCodeRequest: {
@@ -1087,6 +1228,42 @@ export interface components {
             /** Transfers Arriving */
             transfers_arriving: number;
         };
+        /** StaffItem */
+        StaffItem: {
+            /** Reference Code */
+            reference_code: string;
+            /** Summary */
+            summary: string | null;
+            /** Category Slug */
+            category_slug: string | null;
+            /** Status */
+            status: string;
+            /** Shelf Location */
+            shelf_location: string | null;
+            /**
+             * Handed In At
+             * Format: date-time
+             */
+            handed_in_at: string;
+            /** Counter Name */
+            counter_name: string;
+            /** Destination Name */
+            destination_name: string | null;
+            /** Sent At */
+            sent_at: string | null;
+            /** Overdue */
+            overdue: boolean;
+            /** Missing Since */
+            missing_since: string | null;
+            /** Status Reason */
+            status_reason: string | null;
+            /** Disposal Method */
+            disposal_method: string | null;
+            /** Duplicate Of */
+            duplicate_of: string | null;
+            /** Claims */
+            claims: components["schemas"]["ItemClaim"][];
+        };
         /** StaffLogin */
         StaffLogin: {
             /** Username */
@@ -1153,6 +1330,8 @@ export interface components {
         VoidDraft: {
             /** Reason */
             reason: string;
+            /** Duplicate Of */
+            duplicate_of?: string | null;
         };
     };
     responses: never;
@@ -1474,6 +1653,37 @@ export interface operations {
             };
         };
     };
+    "staff-list_inventory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryItem"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     "staff-log_item": {
         parameters: {
             query?: never;
@@ -1699,6 +1909,164 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "staff-get_staff_item": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference_code: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffItem"];
+                };
+            };
+            /** @description No such item at your counter */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "staff-mark_missing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference_code: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The item isn't in a state that allows this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "staff-mark_found": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference_code: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The item isn't in a state that allows this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "staff-dispose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference_code: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Dispose"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The item isn't in a state that allows this */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -22,16 +22,19 @@ from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.transfers import mine
-from app.auth import CurrentStaff, on_my_counters
+from app.auth import CurrentStaff, CurrentSupervisor, on_my_counters
 from app.deps import get_queue, get_redis, get_session
 from app.schemas.found_items import (
     CategoryOut,
     ConfirmDraft,
+    Dispose,
     DraftList,
     DraftOut,
     FoundItemCreated,
     HiddenDetailIn,
+    InventoryItem,
     StaffHome,
+    StaffItem,
     VoidDraft,
 )
 from core.config import get_settings
@@ -46,7 +49,7 @@ from core.db.models import (
     ServiceCounter,
     StaffAccount,
 )
-from core.lostfound import custody, transfers
+from core.lostfound import custody, inventory, transfers
 from core.lostfound.categories import CATEGORIES
 from core.lostfound.guards import leaking_fields
 from core.lostfound.intake import MAX_ATTEMPTS
@@ -56,6 +59,8 @@ from core.lostfound.search import collect_at
 router = APIRouter(tags=["staff"])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
+REFUSED = {409: {"description": "The item isn't in a state that allows this"}}
+NOT_FOUND = {404: {"description": "No such item at your counter"}}
 
 # How the drafts page names each public field, for the redaction message.
 FIELD_LABELS = {
@@ -334,10 +339,26 @@ async def confirm(
 
 @router.post("/found-items/{reference_code}/void", status_code=204)
 async def void(staff: CurrentStaff, session: Session, reference_code: str, body: VoidDraft):
-    """Discards an unconfirmed draft (a duplicate or a mistake). Can't be undone."""
-    item = await _locked(session, reference_code, staff)
+    """Discards a duplicate or mistaken entry. Staff void unconfirmed drafts. A supervisor can
+    also void an item on a shelf as a duplicate, naming the record that stays. Can't be undone."""
+    keep = (body.duplicate_of or "").strip().upper()
+    if keep:
+        item, survivor = await custody.lock_pair(session, reference_code, keep, _visible(staff))
+        if item is None:
+            raise HTTPException(404, "No item with that reference code at your counter.")
+    else:
+        item, survivor = await _locked(session, reference_code, staff), None
     try:
-        await custody.void_draft(session, item, staff, body.reason.strip())
+        if item.status in DRAFT_STATUSES:
+            await custody.void_draft(session, item, staff, body.reason.strip())
+            return
+        if staff.role != "supervisor":
+            raise HTTPException(403, "Only a supervisor can void a confirmed item.")
+        if not keep:
+            raise HTTPException(422, "Give the reference code of the record that stays.")
+        if survivor is None:
+            raise HTTPException(422, "No item with the reference code of the record that stays.")
+        await custody.void_duplicate(session, item, staff, body.reason.strip(), survivor)
     except custody.TransitionRefused as e:
         raise HTTPException(409, str(e)) from e
 
@@ -357,3 +378,64 @@ async def describe_again(
         raise HTTPException(409, str(e)) from e
     await session.commit()  # before queueing, or the job could find the old status
     await queue.enqueue_job("describe_found_item", str(item.id))
+
+
+def _at_my_counters(staff: StaffAccount) -> ColumnElement[bool]:
+    """Items on my counters or travelling to them: the item page and its actions."""
+    return on_my_counters(collect_at, staff)
+
+
+async def _item(session: AsyncSession, reference_code: str, staff: StaffAccount) -> FoundItem:
+    item = await custody.lock_item(session, reference_code, _at_my_counters(staff))
+    if item is None:
+        raise HTTPException(404, "No item with that reference code at your counter.")
+    return item
+
+
+@router.get("/found-items", response_model=list[InventoryItem])
+async def list_inventory(staff: CurrentStaff, session: Session):
+    """Items on a shelf or on their way to my counters, missing ones first."""
+    return await inventory.inventory(session, _at_my_counters(staff), datetime.now(UTC))
+
+
+@router.get("/found-items/{reference_code}", response_model=StaffItem, responses=NOT_FOUND)
+async def get_staff_item(reference_code: str, staff: CurrentStaff, session: Session):
+    """One item in any status, with its open claims (emails masked)."""
+    found = await inventory.staff_item(
+        session, reference_code.strip().upper(), _at_my_counters(staff), datetime.now(UTC)
+    )
+    if found is None:
+        raise HTTPException(404, "No item with that reference code at your counter.")
+    return found
+
+
+@router.post("/found-items/{reference_code}/mark-missing", status_code=204, responses=REFUSED)
+async def mark_missing(reference_code: str, staff: CurrentStaff, session: Session):
+    """Can't find it on the shelf: it leaves search until it's found (flow 6.8)."""
+    item = await _item(session, reference_code, staff)
+    try:
+        await custody.mark_missing(session, item, staff)
+    except custody.TransitionRefused as e:
+        raise HTTPException(409, str(e)) from e
+
+
+@router.post("/found-items/{reference_code}/mark-found", status_code=204, responses=REFUSED)
+async def mark_found(reference_code: str, staff: CurrentStaff, session: Session):
+    """It turned up: back in search, and claimants told to come get a fresh deadline."""
+    item = await _item(session, reference_code, staff)
+    try:
+        await custody.mark_found(session, item, staff)
+    except custody.TransitionRefused as e:
+        raise HTTPException(409, str(e)) from e
+
+
+@router.post("/found-items/{reference_code}/dispose", status_code=204, responses=REFUSED)
+async def dispose(reference_code: str, body: Dispose, staff: CurrentSupervisor, session: Session):
+    """Records a disposal, including an overdue transfer that never arrived. Closes its claims."""
+    item = await _item(session, reference_code, staff)
+    try:
+        await custody.dispose(
+            session, item, staff, body.reason.strip(), body.method, datetime.now(UTC)
+        )
+    except custody.TransitionRefused as e:
+        raise HTTPException(409, str(e)) from e

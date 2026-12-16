@@ -489,6 +489,58 @@
             }
           }
         }
+      },
+      "get": {
+        "tags": [
+          "staff"
+        ],
+        "summary": "List Inventory",
+        "description": "Items on a shelf or on their way to my counters, missing ones first.",
+        "operationId": "staff-list_inventory",
+        "parameters": [
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InventoryItem"
+                  },
+                  "title": "Response Staff-List Inventory"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/staff/home": {
@@ -724,7 +776,7 @@
           "staff"
         ],
         "summary": "Void",
-        "description": "Discards an unconfirmed draft (a duplicate or a mistake). Can't be undone.",
+        "description": "Discards a duplicate or mistaken entry. Staff void unconfirmed drafts. A supervisor can\nalso void an item on a shelf as a duplicate, naming the record that stays. Can't be undone.",
         "operationId": "staff-void",
         "parameters": [
           {
@@ -818,6 +870,243 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/found-items/{reference_code}": {
+      "get": {
+        "tags": [
+          "staff"
+        ],
+        "summary": "Get Staff Item",
+        "description": "One item in any status, with its open claims (emails masked).",
+        "operationId": "staff-get_staff_item",
+        "parameters": [
+          {
+            "name": "reference_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Reference Code"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffItem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such item at your counter"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/found-items/{reference_code}/mark-missing": {
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "summary": "Mark Missing",
+        "description": "Can't find it on the shelf: it leaves search until it's found (flow 6.8).",
+        "operationId": "staff-mark_missing",
+        "parameters": [
+          {
+            "name": "reference_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Reference Code"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "The item isn't in a state that allows this"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/found-items/{reference_code}/mark-found": {
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "summary": "Mark Found",
+        "description": "It turned up: back in search, and claimants told to come get a fresh deadline.",
+        "operationId": "staff-mark_found",
+        "parameters": [
+          {
+            "name": "reference_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Reference Code"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "The item isn't in a state that allows this"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/found-items/{reference_code}/dispose": {
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "summary": "Dispose",
+        "description": "Records a disposal, including an overdue transfer that never arrived. Closes its claims.",
+        "operationId": "staff-dispose",
+        "parameters": [
+          {
+            "name": "reference_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Reference Code"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Dispose"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "The item isn't in a state that allows this"
           },
           "422": {
             "description": "Validation Error",
@@ -2178,6 +2467,32 @@
         ],
         "title": "ConfirmDraft"
       },
+      "Dispose": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "auction",
+              "donation",
+              "police",
+              "other"
+            ],
+            "title": "Method"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason",
+          "method"
+        ],
+        "title": "Dispose"
+      },
       "DraftList": {
         "properties": {
           "drafts": {
@@ -2421,6 +2736,110 @@
         ],
         "title": "HiddenDetailIn"
       },
+      "InventoryItem": {
+        "properties": {
+          "reference_code": {
+            "type": "string",
+            "title": "Reference Code"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "shelf_location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shelf Location"
+          },
+          "handed_in_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Handed In At"
+          },
+          "missing": {
+            "type": "boolean",
+            "title": "Missing"
+          },
+          "overdue": {
+            "type": "boolean",
+            "title": "Overdue"
+          },
+          "open_claims": {
+            "type": "integer",
+            "title": "Open Claims"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reference_code",
+          "summary",
+          "status",
+          "shelf_location",
+          "handed_in_at",
+          "missing",
+          "overdue",
+          "open_claims"
+        ],
+        "title": "InventoryItem"
+      },
+      "ItemClaim": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "claim_code": {
+            "type": "string",
+            "title": "Claim Code"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "claimant": {
+            "type": "string",
+            "title": "Claimant"
+          },
+          "system_recommendation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "System Recommendation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "claim_code",
+          "status",
+          "claimant",
+          "system_recommendation"
+        ],
+        "title": "ItemClaim"
+      },
       "ItemSummary": {
         "properties": {
           "reference_code": {
@@ -2597,6 +3016,36 @@
               }
             ],
             "title": "Help Contact"
+          },
+          "closed_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed Reason"
+          },
+          "same_item_reference_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Same Item Reference Code"
+          },
+          "staff_locating": {
+            "type": "boolean",
+            "title": "Staff Locating"
+          },
+          "delayed": {
+            "type": "boolean",
+            "title": "Delayed"
           }
         },
         "type": "object",
@@ -2609,7 +3058,11 @@
           "questions",
           "proof_requested",
           "rejection_reason",
-          "help_contact"
+          "help_contact",
+          "closed_reason",
+          "same_item_reference_code",
+          "staff_locating",
+          "delayed"
         ],
         "title": "PassengerClaim",
         "description": "Everything a claimant may see. Never verdicts, reasons, scores or the recommendation."
@@ -3104,6 +3557,158 @@
         ],
         "title": "StaffHome"
       },
+      "StaffItem": {
+        "properties": {
+          "reference_code": {
+            "type": "string",
+            "title": "Reference Code"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "category_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Slug"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "shelf_location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shelf Location"
+          },
+          "handed_in_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Handed In At"
+          },
+          "counter_name": {
+            "type": "string",
+            "title": "Counter Name"
+          },
+          "destination_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Name"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "overdue": {
+            "type": "boolean",
+            "title": "Overdue"
+          },
+          "missing_since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missing Since"
+          },
+          "status_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Reason"
+          },
+          "disposal_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disposal Method"
+          },
+          "duplicate_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duplicate Of"
+          },
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/ItemClaim"
+            },
+            "type": "array",
+            "title": "Claims"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reference_code",
+          "summary",
+          "category_slug",
+          "status",
+          "shelf_location",
+          "handed_in_at",
+          "counter_name",
+          "destination_name",
+          "sent_at",
+          "overdue",
+          "missing_since",
+          "status_reason",
+          "disposal_method",
+          "duplicate_of",
+          "claims"
+        ],
+        "title": "StaffItem"
+      },
       "StaffLogin": {
         "properties": {
           "username": {
@@ -3319,6 +3924,18 @@
             "maxLength": 500,
             "minLength": 1,
             "title": "Reason"
+          },
+          "duplicate_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duplicate Of"
           }
         },
         "type": "object",

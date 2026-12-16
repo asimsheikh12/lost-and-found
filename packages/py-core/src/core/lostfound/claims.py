@@ -29,6 +29,7 @@ from core.lostfound import custody
 from core.lostfound.categories import CATEGORIES, PROOF_LABELS
 from core.lostfound.guards import id_last4
 from core.lostfound.search import collect_at, searchable, summary, with_counters
+from core.lostfound.transfers import is_overdue
 
 _CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no 0, O, 1, I or L
 
@@ -213,6 +214,12 @@ async def claim_for_claimant(
     }
     questions = (await session.scalars(_questions(item.id, claim.question_set_version))).all()
     category = CATEGORIES[item.category_slug or "other"]
+    is_open = claim.status in OPEN_CLAIM_STATUSES
+    same_item = None
+    if item.duplicate_of_found_item_id and claim.status == "closed_item_unavailable":
+        same_item = await session.scalar(
+            select(FoundItem.reference_code).where(FoundItem.id == item.duplicate_of_found_item_id)
+        )
     return {
         "id": claim.id,
         "claim_code": show_code(claim.claim_code),
@@ -221,6 +228,12 @@ async def claim_for_claimant(
         "what_to_bring": ["Your photo ID", *(label for _, label in category.proof_checklist)],
         "proof_requested": [PROOF_LABELS[key] for key in claim.proof_requested or []],
         "rejection_reason": REJECTION_REASONS.get(claim.rejection_reason_code or ""),
+        "closed_reason": _closed_reason(item)
+        if claim.status == "closed_item_unavailable"
+        else None,
+        "same_item_reference_code": same_item,  # the record that stays, for a voided duplicate
+        "staff_locating": is_open and item.missing_from_shelf_at is not None,
+        "delayed": is_open and is_overdue(item.transfer_sent_at, now),
         # for a dispute, or an item handed over to someone else
         "help_contact": help_contact
         if claim.status in ("rejected", "closed_item_unavailable")
@@ -261,6 +274,18 @@ async def claims_of(
         }
         for item, holder, destination, claim in rows
     ]
+
+
+def _closed_reason(item: FoundItem) -> str:
+    """Why a claim closed when the item left. Disposal wording depends on the method alone, and
+    never repeats staff's own reason (status_reason is staff only)."""
+    if item.status == "voided":
+        return "This listing was a duplicate. The same item is listed under another code."
+    if item.status == "disposed":
+        if item.disposal_method == "other":
+            return "Staff couldn't find this item, so it's no longer held."
+        return "This item was passed on under the operator's process for unclaimed items."
+    return "This item has been handed over at the counter."
 
 
 # --- Staff side -------------------------------------------------------------------------------

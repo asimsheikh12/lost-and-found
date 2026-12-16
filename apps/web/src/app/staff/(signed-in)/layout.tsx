@@ -12,6 +12,9 @@ export default async function StaffLayout({ children }: { children: React.ReactN
           Lost and found · Staff
         </Link>
         <div className="flex items-center gap-3 text-sm">
+          <Link href="/staff/found-items" className="underline">
+            Items
+          </Link>
           <span className="text-neutral-600 dark:text-neutral-400">
             {staff.username} · {staff.counter_name ?? staff.operator_name}
           </span>

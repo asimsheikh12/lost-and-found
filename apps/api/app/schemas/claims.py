@@ -57,6 +57,10 @@ class PassengerClaim(BaseModel):
     proof_requested: list[str]  # "Come back with more proof", in plain words
     rejection_reason: str | None
     help_contact: str | None  # for a dispute, once rejected or handed over to someone else
+    closed_reason: str | None  # why it closed when the item left: handed over, disposed, voided
+    same_item_reference_code: str | None  # a voided duplicate: the record that stays
+    staff_locating: bool  # the item is marked missing from its shelf
+    delayed: bool  # the item's transfer is overdue
 
 
 class MyClaim(BaseModel):

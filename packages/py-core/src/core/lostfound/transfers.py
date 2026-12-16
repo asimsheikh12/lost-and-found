@@ -76,13 +76,19 @@ def sent(visible_counter) -> Select:
     )
 
 
+def is_overdue(sent_at: datetime | None, now: datetime) -> bool:
+    """Sent recovery_transfer_overdue_hours ago or more: it leaves search, and the sender can't
+    cancel it any more."""
+    hours = get_settings().recovery_transfer_overdue_hours
+    return sent_at is not None and sent_at + timedelta(hours=hours) <= now
+
+
 async def count(session: AsyncSession, query: Select) -> int:
     return await session.scalar(select(func.count()).select_from(query.subquery())) or 0
 
 
 async def listed(session: AsyncSession, query: Select, now: datetime) -> list[dict[str, Any]]:
     """Rows for the page. `query` is one of the lists above: (item, [counter id,] counter name)."""
-    overdue = timedelta(hours=get_settings().recovery_transfer_overdue_hours)
     rows = []
     for item, *counter in await session.execute(query):
         sent_at = item.transfer_sent_at
@@ -93,7 +99,7 @@ async def listed(session: AsyncSession, query: Select, now: datetime) -> list[di
                 "shelf_location": item.shelf_location,
                 "handed_in_at": item.handed_in_at,
                 "sent_at": sent_at,
-                "overdue": sent_at is not None and sent_at + overdue <= now,
+                "overdue": is_overdue(sent_at, now),
                 "counter_id": counter[0] if len(counter) == 2 else None,
                 "counter_name": counter[-1],
             }

@@ -1,0 +1,151 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ConfirmButton } from "@/components/confirm-button";
+import { serverApi } from "@/lib/api";
+import { formatDay } from "@/lib/format";
+import { requireStaff } from "@/lib/staff-session";
+import { DISPOSAL_METHODS, STATUS_LABELS } from "../labels";
+import { disposeAction, markFoundAction, markMissingAction, voidDuplicateAction } from "./actions";
+
+const button = "rounded-lg border border-neutral-500 px-4 py-2 font-medium";
+const field = "mt-1 w-full rounded-lg border border-neutral-500 px-3 py-2";
+
+export default async function StaffItemPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ ref: string }>;
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const staff = await requireStaff();
+  const { ref } = await params;
+  const { error } = await searchParams;
+  const { data: item, response } = await (await serverApi()).GET("/found-items/{reference_code}", {
+    params: { path: { reference_code: ref } },
+  });
+  if (response.status === 404) notFound();
+  if (!item) throw new Error(`Item lookup failed with ${response.status}`);
+  const onShelf = item.status === "held" || item.status === "unclaimed";
+  const supervisor = staff.role === "supervisor";
+
+  return (
+    <div className="py-6">
+      <p className="font-mono text-sm">{item.reference_code}</p>
+      <h1 className="text-2xl font-semibold">{item.summary}</h1>
+      <p className="mt-1">
+        {STATUS_LABELS[item.status] ?? item.status} · {item.counter_name}
+        {item.shelf_location && <> · {item.shelf_location}</>} · handed in {formatDay(item.handed_in_at)}
+      </p>
+      {item.destination_name && (
+        <p className="mt-1">
+          On its way to {item.destination_name}
+          {item.sent_at && <>, sent {formatDay(item.sent_at)}</>}
+          {item.overdue && <strong className="text-red-700 dark:text-red-400"> · overdue</strong>}
+        </p>
+      )}
+      {item.status_reason && (
+        <p className="mt-1">
+          Reason: {item.status_reason}
+          {item.disposal_method && <> ({DISPOSAL_METHODS[item.disposal_method] ?? item.disposal_method})</>}
+          {item.duplicate_of && (
+            <>
+              {" "}· the record that stays is{" "}
+              <Link href={`/staff/found-items/${item.duplicate_of}`} className="font-mono underline">
+                {item.duplicate_of}
+              </Link>
+            </>
+          )}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-red-900 dark:bg-red-950 dark:text-red-100">
+          {error}
+        </p>
+      )}
+
+      {onShelf && (
+        <section className="mt-6">
+          {item.missing_since ? (
+            <div className="rounded-lg bg-amber-50 p-4 text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+              <p>Marked missing since {formatDay(item.missing_since)}. It&apos;s out of search and can&apos;t be handed over or sent.</p>
+              <form action={markFoundAction.bind(null, item.reference_code)} className="mt-2">
+                <button className={button}>Found it</button>
+              </form>
+            </div>
+          ) : (
+            <form action={markMissingAction.bind(null, item.reference_code)}>
+              <ConfirmButton question="Mark this item missing from its shelf? It leaves search until you find it." className={button}>
+                Can&apos;t find it on the shelf
+              </ConfirmButton>
+            </form>
+          )}
+        </section>
+      )}
+
+      <section className="mt-8">
+        <h2 className="text-lg font-semibold">Open claims ({item.claims.length})</h2>
+        <ul className="mt-2 divide-y divide-neutral-300 dark:divide-neutral-700">
+          {item.claims.map((c) => (
+            <li key={c.id}>
+              <Link href={`/staff/claims/${c.id}`} className="flex justify-between gap-4 py-3">
+                <span>
+                  <span className="font-mono">{c.claim_code}</span> · {c.claimant}
+                </span>
+                <span className="text-sm">{c.system_recommendation ?? c.status}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {supervisor && (onShelf || item.overdue) && (
+        <section className="mt-8 rounded-lg border border-neutral-300 p-4 dark:border-neutral-700">
+          <h2 className="text-lg font-semibold">Dispose of this item</h2>
+          <p className="mt-1 text-sm">Closes its open claims. Can&apos;t be undone.</p>
+          <form action={disposeAction.bind(null, item.reference_code)} className="mt-3">
+            <label className="block font-medium">
+              Method
+              <select name="method" required defaultValue={item.overdue ? "other" : ""} className={field}>
+                <option value="" disabled>
+                  Choose
+                </option>
+                {Object.entries(DISPOSAL_METHODS).map(([value, label]) => (
+                  <option key={value} value={value} disabled={item.overdue && value !== "other"}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="mt-3 block font-medium">
+              Reason (staff only)
+              <input name="reason" required maxLength={500} placeholder={item.overdue ? "Never arrived" : "Unclaimed for 3 months"} className={field} />
+            </label>
+            <ConfirmButton question="Dispose of this item and close its claims? This can't be undone." className={`${button} mt-3`}>
+              Dispose of it
+            </ConfirmButton>
+          </form>
+        </section>
+      )}
+
+      {supervisor && onShelf && (
+        <section className="mt-6 rounded-lg border border-neutral-300 p-4 dark:border-neutral-700">
+          <h2 className="text-lg font-semibold">Void as a duplicate</h2>
+          <p className="mt-1 text-sm">For the same item logged twice. Its claimants are pointed to the record that stays.</p>
+          <form action={voidDuplicateAction.bind(null, item.reference_code)} className="mt-3">
+            <label className="block font-medium">
+              Reference code of the record that stays
+              <input name="duplicate_of" required maxLength={40} placeholder="LF-2026-00398" className={`${field} font-mono`} />
+            </label>
+            <label className="mt-3 block font-medium">
+              Reason (staff only)
+              <input name="reason" required maxLength={500} placeholder="Logged at two counters" className={field} />
+            </label>
+            <ConfirmButton question="Void this record as a duplicate? This can't be undone." className={`${button} mt-3`}>
+              Void as duplicate
+            </ConfirmButton>
+          </form>
+        </section>
+      )}
+    </div>
+  );
+}

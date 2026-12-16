@@ -17,7 +17,8 @@ const CLOSED: Record<string, string> = {
   closed_item_unavailable: "This item has been handed over at the counter.",
 };
 
-function GoToCounter({ item }: { item: Claim["item"] }) {
+function GoToCounter({ item, claim }: { item: Claim["item"]; claim: Claim }) {
+  if (claim.staff_locating || claim.delayed) return null; // the notice at the top explains
   if (item.in_transit) {
     return <p className="mt-2">On its way to {item.counter_name}. Check back here before you travel.</p>;
   }
@@ -54,7 +55,22 @@ export default async function ClaimPage({ params }: { params: Promise<{ id: stri
         For <Link href={`/items/${claim.item.reference_code}`} className="underline">{claim.item.summary}</Link>
       </p>
 
-      {closed && <p className="mt-6 text-lg">{closed}</p>}
+      {closed && <p className="mt-6 text-lg">{claim.closed_reason ?? closed}</p>}
+      {claim.same_item_reference_code && (
+        <p className="mt-2">
+          <Link href={`/items/${claim.same_item_reference_code}`} className="underline">
+            See the item under {claim.same_item_reference_code}
+          </Link>{" "}
+          and claim it there.
+        </p>
+      )}
+      {(claim.staff_locating || claim.delayed) && (
+        <p role="status" className="mt-6 rounded-lg bg-amber-50 p-4 text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+          {claim.staff_locating
+            ? "Staff are locating this item. Please don't travel to the counter yet. Check back here."
+            : `Delayed on its way to ${claim.item.counter_name}. Staff are following it up. Check back here before you travel.`}
+        </p>
+      )}
       {claim.rejection_reason && <p className="mt-2">{claim.rejection_reason}</p>}
       {claim.help_contact && (
         <p className="mt-2">
@@ -88,7 +104,7 @@ export default async function ClaimPage({ params }: { params: Promise<{ id: stri
           <AutoRefresh seconds={10} />
           <h1 className="text-2xl font-semibold">Checking your answers</h1>
           <p className="mt-1">This usually takes under a minute. You can head to the counter while we do.</p>
-          <GoToCounter item={claim.item} />
+          <GoToCounter item={claim.item} claim={claim} />
         </section>
       )}
 
@@ -96,7 +112,7 @@ export default async function ClaimPage({ params }: { params: Promise<{ id: stri
         <section className="mt-8">
           <h1 className="text-2xl font-semibold">Go to the counter</h1>
           <p className="mt-1">Show staff your claim code. They&apos;ll check your proof and decide.</p>
-          <GoToCounter item={claim.item} />
+          <GoToCounter item={claim.item} claim={claim} />
         </section>
       )}
 

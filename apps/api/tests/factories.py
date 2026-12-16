@@ -48,7 +48,7 @@ def staff(operator: TransitOperator, role: str, service_counter_id=None) -> Staf
 
 def draft_item(service_counter: ServiceCounter, **kwargs) -> FoundItem:
     fields = {
-        "reference_code": f"LF-TEST-{uuid.uuid4().hex[:8]}",
+        "reference_code": f"LF-TEST-{uuid.uuid4().hex[:8].upper()}",  # real codes are capitals
         "current_service_counter_id": service_counter.id,
         "status": "awaiting_review",
     } | kwargs

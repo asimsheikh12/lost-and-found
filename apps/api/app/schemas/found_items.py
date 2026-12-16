@@ -1,8 +1,10 @@
 import uuid
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from core.db.models import DISPOSAL_METHODS
 from core.lostfound.categories import DETAIL_KINDS
 
 
@@ -65,3 +67,47 @@ class ConfirmDraft(BaseModel):
 
 class VoidDraft(BaseModel):
     reason: str = Field(min_length=1, max_length=500)
+    # A confirmed item (supervisors only): the reference code of the record that stays.
+    duplicate_of: str | None = Field(default=None, max_length=40)
+
+
+class Dispose(BaseModel):
+    reason: str = Field(min_length=1, max_length=500)  # staff only, never shown to passengers
+    method: Literal[DISPOSAL_METHODS]
+
+
+class InventoryItem(BaseModel):
+    reference_code: str
+    summary: str | None
+    status: str
+    shelf_location: str | None
+    handed_in_at: datetime
+    missing: bool
+    overdue: bool
+    open_claims: int
+
+
+class ItemClaim(BaseModel):
+    id: uuid.UUID
+    claim_code: str
+    status: str
+    claimant: str  # masked email, or "Walk-in"
+    system_recommendation: str | None
+
+
+class StaffItem(BaseModel):
+    reference_code: str
+    summary: str | None
+    category_slug: str | None
+    status: str
+    shelf_location: str | None
+    handed_in_at: datetime
+    counter_name: str
+    destination_name: str | None
+    sent_at: datetime | None
+    overdue: bool
+    missing_since: datetime | None
+    status_reason: str | None  # why it was disposed of or voided, staff only
+    disposal_method: str | None
+    duplicate_of: str | None  # reference code of the record that stays
+    claims: list[ItemClaim]  # open claims

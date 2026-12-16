@@ -113,9 +113,8 @@ async def test_confirm_refuses_a_public_field_that_names_a_hidden_detail(client,
 async def test_a_confirmed_item_cant_be_confirmed_or_voided_as_a_draft(client, db_session, draft):
     await client.post(f"/found-items/{draft}/confirm", json=CONFIRM)
     assert (await client.post(f"/found-items/{draft}/confirm", json=CONFIRM)).status_code == 409
-    assert (
-        await client.post(f"/found-items/{draft}/void", json={"reason": "x"})
-    ).status_code == 409
+    response = await client.post(f"/found-items/{draft}/void", json={"reason": "x"})
+    assert response.status_code == 403  # only a supervisor voids a confirmed item
 
 
 async def test_void_discards_the_draft_and_schedules_its_photos(client, db_session, draft):

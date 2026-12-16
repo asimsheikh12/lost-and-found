@@ -51,10 +51,10 @@ export default async function StaffHome({ searchParams }: { searchParams: Promis
 
       <form action={lookupClaimAction} className="mt-6">
         <label htmlFor="code" className="font-medium">
-          Claim code
+          Claim code or reference code
         </label>
         <div className="mt-1 flex gap-2">
-          <input id="code" name="code" required placeholder="C-K7Q-3MP" autoCapitalize="characters" className="min-w-0 flex-1 rounded-lg border border-neutral-500 px-3 py-2 font-mono text-lg" />
+          <input id="code" name="code" required placeholder="C-K7Q-3MP or LF-2026-00412" autoCapitalize="characters" className="min-w-0 flex-1 rounded-lg border border-neutral-500 px-3 py-2 font-mono text-lg" />
           <button className="rounded-lg border border-neutral-500 px-4 py-2 font-medium">Find</button>
         </div>
         {lookup && (
