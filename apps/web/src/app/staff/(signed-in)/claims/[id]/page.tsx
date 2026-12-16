@@ -6,7 +6,7 @@ import { serverApi } from "@/lib/api";
 import { requireStaff } from "@/lib/staff-session";
 import { ID_TYPES, RECOMMENDATION, REJECTION_REASONS, VERDICT } from "../labels";
 import { approveAction, decideWithoutAction, rejectAction, requestProofAction } from "./actions";
-import { ConfirmButton } from "./confirm-button";
+import { ConfirmButton } from "@/components/confirm-button";
 
 const input = "mt-1 w-full rounded-lg border border-neutral-500 px-3 py-2";
 const box = "mt-6 rounded-lg border border-neutral-300 p-4 dark:border-neutral-700";

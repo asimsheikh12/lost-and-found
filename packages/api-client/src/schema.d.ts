@@ -568,6 +568,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/transfers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Transfers
+         * @description Items due to be sent from my counters, on their way here, and sent but not arrived.
+         */
+        get: operations["staff-list_transfers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/found-items/{reference_code}/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send
+         * @description Marks an item sent to another counter of the same operator.
+         */
+        post: operations["staff-send"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/found-items/{reference_code}/receive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive
+         * @description Receives an item on its way to my counter, overdue or not.
+         */
+        post: operations["staff-receive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/found-items/{reference_code}/transfer/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel
+         * @description Cancels a transfer my counter sent, before it arrives and before it's overdue.
+         */
+        post: operations["staff-cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -811,6 +891,14 @@ export interface components {
             item: components["schemas"]["ItemSummary"];
         };
         /**
+         * OnShelf
+         * @description Where staff put the item, for receiving or cancelling a transfer.
+         */
+        OnShelf: {
+            /** Shelf Location */
+            shelf_location?: string | null;
+        };
+        /**
          * PassengerClaim
          * @description Everything a claimant may see. Never verdicts, reasons, scores or the recommendation.
          */
@@ -906,6 +994,14 @@ export interface components {
             /** Proof Requested */
             proof_requested: string[];
         };
+        /** SendTransfer */
+        SendTransfer: {
+            /**
+             * Destination Service Counter Id
+             * Format: uuid
+             */
+            destination_service_counter_id: string;
+        };
         /** ServiceCounterOut */
         ServiceCounterOut: {
             /** Short Code */
@@ -986,6 +1082,10 @@ export interface components {
             oldest_draft_waiting_minutes: number | null;
             /** Claims To Decide */
             claims_to_decide: number;
+            /** Transfers Due */
+            transfers_due: number;
+            /** Transfers Arriving */
+            transfers_arriving: number;
         };
         /** StaffLogin */
         StaffLogin: {
@@ -1004,6 +1104,37 @@ export interface components {
             operator_name: string;
             /** Counter Name */
             counter_name: string | null;
+        };
+        /** TransferList */
+        TransferList: {
+            /** Due */
+            due: components["schemas"]["TransferRow"][];
+            /** Arriving */
+            arriving: components["schemas"]["TransferRow"][];
+            /** Sent */
+            sent: components["schemas"]["TransferRow"][];
+        };
+        /** TransferRow */
+        TransferRow: {
+            /** Reference Code */
+            reference_code: string;
+            /** Summary */
+            summary: string | null;
+            /** Shelf Location */
+            shelf_location: string | null;
+            /**
+             * Handed In At
+             * Format: date-time
+             */
+            handed_in_at: string;
+            /** Sent At */
+            sent_at: string | null;
+            /** Overdue */
+            overdue: boolean;
+            /** Counter Id */
+            counter_id: string | null;
+            /** Counter Name */
+            counter_name: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -2045,6 +2176,163 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ClaimErrorResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "staff-list_transfers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "staff-send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference_code: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendTransfer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The item isn't in a state that allows this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "staff-receive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference_code: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnShelf"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The item isn't in a state that allows this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "staff-cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference_code: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnShelf"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The item isn't in a state that allows this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

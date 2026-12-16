@@ -1,6 +1,6 @@
 "use client";
 
-/** A submit button that asks first: approve, reject and "more proof" can't be undone here. */
+/** A submit button that asks first, for staff actions that can't be undone from the same screen. */
 export function ConfirmButton({ question, children, className }: { question: string; children: React.ReactNode; className: string }) {
   return (
     <button

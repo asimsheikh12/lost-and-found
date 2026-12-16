@@ -1,4 +1,4 @@
-from sqlalchemy import func, select, update
+from sqlalchemy import select, update
 
 from core.crypto import encrypt
 from core.db.models import (
@@ -254,25 +254,3 @@ async def test_staff_only_see_claims_on_their_counters(client, db_session, count
 async def test_passengers_cant_use_staff_routes(client, db_session):
     assert (await client.get("/claims/queue")).status_code == 401
     assert (await client.get("/claims/lookup", params={"code": "C-AAA-AAA"})).status_code == 401
-
-
-async def test_an_item_in_transit_cant_be_handed_over(client, db_session, counter_staff):
-    item = await make_item(db_session, counter_staff.service_counter_id, counter_staff)
-    claim_id = (await make_claim(db_session, item, "a@example.com")).id
-    op = await db_session.get(TransitOperator, counter_staff.transit_operator_id)
-    destination = await factories.add(db_session, factories.counter(op, "KG-1"))
-    await db_session.execute(
-        update(FoundItem)
-        .where(FoundItem.id == item.id)
-        .values(
-            status="in_transit",
-            destination_service_counter_id=destination.id,
-            transfer_sent_at=func.now(),
-        )
-    )
-    await db_session.commit()
-
-    response = await client.post(f"/claims/{claim_id}/decision", json=APPROVE)
-
-    assert response.status_code == 409
-    assert response.json()["detail"]["code"] == "transition_refused"

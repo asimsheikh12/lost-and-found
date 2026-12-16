@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.config import get_settings
 from core.db.models import Claim, FoundItem
 from core.llm import get_embeddings
-from core.lostfound.search import PUBLIC_STATUSES
+from core.lostfound.search import searchable
 
 
 async def index_found_item(session: AsyncSession, item_id: uuid.UUID) -> bool:
@@ -21,9 +21,7 @@ async def index_found_item(session: AsyncSession, item_id: uuid.UUID) -> bool:
     (milestone 4), and then the job sets matched_at.
     """
     text = await session.scalar(
-        select(FoundItem.public_text).where(
-            FoundItem.id == item_id, FoundItem.status.in_(PUBLIC_STATUSES)
-        )
+        select(FoundItem.public_text).where(FoundItem.id == item_id, searchable())
     )
     if text is None:
         return False
@@ -46,7 +44,7 @@ async def stale_jobs(session: AsyncSession, now: datetime) -> list[tuple[str, tu
     describe = select(FoundItem.id).where(waiting, FoundItem.status == "awaiting_description")
     index = select(FoundItem.id).where(
         waiting,
-        FoundItem.status.in_(PUBLIC_STATUSES),
+        searchable(),
         or_(
             FoundItem.public_embedding.is_(None),
             # a model change leaves old vectors that can't be compared with new queries
@@ -55,7 +53,7 @@ async def stale_jobs(session: AsyncSession, now: datetime) -> list[tuple[str, tu
     )
     questions = select(FoundItem.id, FoundItem.latest_question_set_version).where(
         waiting,
-        FoundItem.status.in_(PUBLIC_STATUSES),
+        searchable(),
         FoundItem.current_question_set_version.is_(None),
     )
     judging = select(Claim.id).where(Claim.updated_at < cutoff, Claim.status == "judging_answers")

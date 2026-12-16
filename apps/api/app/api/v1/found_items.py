@@ -21,6 +21,7 @@ from redis.asyncio import Redis
 from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.v1.transfers import mine
 from app.auth import CurrentStaff, on_my_counters
 from app.deps import get_queue, get_redis, get_session
 from app.schemas.found_items import (
@@ -45,11 +46,12 @@ from core.db.models import (
     ServiceCounter,
     StaffAccount,
 )
-from core.lostfound import custody
+from core.lostfound import custody, transfers
 from core.lostfound.categories import CATEGORIES
 from core.lostfound.guards import leaking_fields
 from core.lostfound.intake import MAX_ATTEMPTS
 from core.lostfound.photos import delete_photo, prepare_photo, read_photo, save_photo
+from core.lostfound.search import collect_at
 
 router = APIRouter(tags=["staff"])
 
@@ -142,13 +144,15 @@ async def staff_home(staff: CurrentStaff, session: Session) -> StaffHome:
         .join(FoundItem, FoundItem.id == Claim.found_item_id)
         .where(
             Claim.status.in_(("judging_answers", "awaiting_staff_decision")),
-            on_my_counters(FoundItem.current_service_counter_id, staff),
+            on_my_counters(collect_at, staff),
         )
     )
     return StaffHome(
         drafts_to_review=count,
         oldest_draft_waiting_minutes=waiting,
         claims_to_decide=claims_to_decide or 0,
+        transfers_due=await transfers.count(session, transfers.due(mine(staff))),
+        transfers_arriving=await transfers.count(session, transfers.arriving(mine(staff))),
     )
 
 

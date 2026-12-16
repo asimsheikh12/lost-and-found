@@ -78,7 +78,9 @@ async def test_staff_home_counts_drafts_on_my_counter(
         "drafts_to_review": 0,
         "oldest_draft_waiting_minutes": None,
         "claims_to_decide": 0,
+        "transfers_due": 0,
+        "transfers_arriving": 0,
     }
     await upload(client)
     home = (await client.get("/staff/home")).json()
-    assert home == {"drafts_to_review": 1, "oldest_draft_waiting_minutes": 0, "claims_to_decide": 0}
+    assert home["drafts_to_review"] == 1 and home["oldest_draft_waiting_minutes"] == 0

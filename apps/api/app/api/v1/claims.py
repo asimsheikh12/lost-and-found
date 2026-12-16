@@ -23,9 +23,10 @@ from app.schemas.claims import (
     RequestProof,
     StaffClaim,
 )
-from core.db.models import AccessEvent, FoundItem, StaffAccount
+from core.db.models import AccessEvent, StaffAccount
 from core.lostfound import claims, custody
 from core.lostfound.claims import ClaimRefused
+from core.lostfound.search import collect_at
 
 router = APIRouter(tags=["claims"])
 
@@ -50,7 +51,7 @@ async def start_claim(body: ClaimStart, passenger: CurrentPassenger, session: Se
 
 
 def _visible(staff: StaffAccount):
-    return on_my_counters(FoundItem.current_service_counter_id, staff)
+    return on_my_counters(collect_at, staff)
 
 
 # Staff routes come before /claims/{claim_id}, so "lookup" and "queue" aren't read as ids.

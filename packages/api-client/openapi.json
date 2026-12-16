@@ -1574,6 +1574,251 @@
           }
         }
       }
+    },
+    "/transfers": {
+      "get": {
+        "tags": [
+          "staff"
+        ],
+        "summary": "List Transfers",
+        "description": "Items due to be sent from my counters, on their way here, and sent but not arrived.",
+        "operationId": "staff-list_transfers",
+        "parameters": [
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/found-items/{reference_code}/transfer": {
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "summary": "Send",
+        "description": "Marks an item sent to another counter of the same operator.",
+        "operationId": "staff-send",
+        "parameters": [
+          {
+            "name": "reference_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Reference Code"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendTransfer"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "The item isn't in a state that allows this"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/found-items/{reference_code}/receive": {
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "summary": "Receive",
+        "description": "Receives an item on its way to my counter, overdue or not.",
+        "operationId": "staff-receive",
+        "parameters": [
+          {
+            "name": "reference_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Reference Code"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnShelf"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "The item isn't in a state that allows this"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/found-items/{reference_code}/transfer/cancel": {
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "summary": "Cancel",
+        "description": "Cancels a transfer my counter sent, before it arrives and before it's overdue.",
+        "operationId": "staff-cancel",
+        "parameters": [
+          {
+            "name": "reference_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Reference Code"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnShelf"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "The item isn't in a state that allows this"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2273,6 +2518,25 @@
         "title": "MyClaim",
         "description": "One line on /me."
       },
+      "OnShelf": {
+        "properties": {
+          "shelf_location": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shelf Location"
+          }
+        },
+        "type": "object",
+        "title": "OnShelf",
+        "description": "Where staff put the item, for receiving or cancelling a transfer."
+      },
       "PassengerClaim": {
         "properties": {
           "id": {
@@ -2521,6 +2785,20 @@
           "proof_requested"
         ],
         "title": "RequestProof"
+      },
+      "SendTransfer": {
+        "properties": {
+          "destination_service_counter_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Destination Service Counter Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "destination_service_counter_id"
+        ],
+        "title": "SendTransfer"
       },
       "ServiceCounterOut": {
         "properties": {
@@ -2806,13 +3084,23 @@
           "claims_to_decide": {
             "type": "integer",
             "title": "Claims To Decide"
+          },
+          "transfers_due": {
+            "type": "integer",
+            "title": "Transfers Due"
+          },
+          "transfers_arriving": {
+            "type": "integer",
+            "title": "Transfers Arriving"
           }
         },
         "type": "object",
         "required": [
           "drafts_to_review",
           "oldest_draft_waiting_minutes",
-          "claims_to_decide"
+          "claims_to_decide",
+          "transfers_due",
+          "transfers_arriving"
         ],
         "title": "StaffHome"
       },
@@ -2872,6 +3160,117 @@
           "counter_name"
         ],
         "title": "StaffMe"
+      },
+      "TransferList": {
+        "properties": {
+          "due": {
+            "items": {
+              "$ref": "#/components/schemas/TransferRow"
+            },
+            "type": "array",
+            "title": "Due"
+          },
+          "arriving": {
+            "items": {
+              "$ref": "#/components/schemas/TransferRow"
+            },
+            "type": "array",
+            "title": "Arriving"
+          },
+          "sent": {
+            "items": {
+              "$ref": "#/components/schemas/TransferRow"
+            },
+            "type": "array",
+            "title": "Sent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "due",
+          "arriving",
+          "sent"
+        ],
+        "title": "TransferList"
+      },
+      "TransferRow": {
+        "properties": {
+          "reference_code": {
+            "type": "string",
+            "title": "Reference Code"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "shelf_location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shelf Location"
+          },
+          "handed_in_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Handed In At"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "overdue": {
+            "type": "boolean",
+            "title": "Overdue"
+          },
+          "counter_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counter Id"
+          },
+          "counter_name": {
+            "type": "string",
+            "title": "Counter Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reference_code",
+          "summary",
+          "shelf_location",
+          "handed_in_at",
+          "sent_at",
+          "overdue",
+          "counter_id",
+          "counter_name"
+        ],
+        "title": "TransferRow"
       },
       "ValidationError": {
         "properties": {

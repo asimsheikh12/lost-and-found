@@ -14,6 +14,8 @@ class StaffHome(BaseModel):
     drafts_to_review: int  # waiting for the vision step or for staff to confirm
     oldest_draft_waiting_minutes: int | None  # a draft isn't searchable yet, so its age matters
     claims_to_decide: int  # answered claims on my counters, being judged or waiting for staff
+    transfers_due: int  # items to send to the central office
+    transfers_arriving: int  # items on their way to my counter
 
 
 class HiddenDetailIn(BaseModel):

@@ -3,12 +3,13 @@ versions, and the only code that writes custody events (CAPSTONE_ARCHITECTURE.md
 """
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.config import get_settings
 from core.crypto import encrypt
 from core.db.models import (
     DRAFT_STATUSES,
@@ -272,6 +273,134 @@ async def approve_claim(
         )
         .values(
             status="closed_item_unavailable", closed_at=func.now(), nominated_collector_name=None
+        )
+    )
+    await session.flush()
+
+
+async def send_transfer(
+    session: AsyncSession, item: FoundItem, staff: StaffAccount, destination_id: uuid.UUID
+) -> None:
+    """held or unclaimed -> in_transit to another counter of the same operator. `item` must be
+    locked. Open claims follow the item to the destination's queue, because staff scope claims by
+    the counter an item is at or travelling to.
+
+    shortcut: claimants and alerted reporters hear of the move with the notifier (milestone 4).
+    """
+    _require(item, ("held", "unclaimed"), "Only an item on the shelf can be sent.")
+    if item.missing_from_shelf_at is not None:
+        raise TransitionRefused("This item is marked missing from its shelf.")
+    operators = dict(
+        (
+            await session.execute(
+                select(ServiceCounter.id, ServiceCounter.transit_operator_id).where(
+                    ServiceCounter.id.in_((item.current_service_counter_id, destination_id))
+                )
+            )
+        ).all()
+    )
+    if destination_id == item.current_service_counter_id or operators.get(
+        destination_id
+    ) != operators.get(item.current_service_counter_id):
+        raise TransitionRefused("Send it to another counter of the same operator.")
+    item.status = "in_transit"
+    item.destination_service_counter_id = destination_id
+    item.transfer_sent_at = func.now()
+    item.shelf_location = None
+    session.add(
+        FoundItemCustodyEvent(
+            found_item_id=item.id,
+            event_type="transfer_sent",
+            from_service_counter_id=item.current_service_counter_id,
+            to_service_counter_id=destination_id,
+            recorded_by_staff_id=staff.id,
+        )
+    )
+    await session.flush()
+
+
+async def _back_on_a_shelf(
+    session: AsyncSession,
+    item: FoundItem,
+    counter_id: uuid.UUID,
+    shelf_location: str | None,
+    now: datetime,
+) -> None:
+    """Ends a transfer: the status is worked out again from handed_in_at, so an item past its
+    unclaimed date comes back unclaimed, and claimants told to come get a fresh collection
+    clock, because they couldn't collect it in between."""
+    # Query before changing anything: a flush of a half-changed row fails the transfer CHECKs.
+    days = await session.scalar(
+        select(TransitOperator.unclaimed_after_days)
+        .join(ServiceCounter, ServiceCounter.transit_operator_id == TransitOperator.id)
+        .where(ServiceCounter.id == counter_id)
+    )
+    item.current_service_counter_id = counter_id
+    item.status = "unclaimed" if item.handed_in_at + timedelta(days=days or 0) <= now else "held"
+    item.destination_service_counter_id = None
+    item.transfer_sent_at = None
+    item.shelf_location = shelf_location
+    await session.execute(
+        update(Claim)
+        .where(Claim.found_item_id == item.id, Claim.status == "awaiting_staff_decision")
+        .values(ready_for_collection_at=func.now())
+    )
+
+
+async def receive_transfer(
+    session: AsyncSession,
+    item: FoundItem,
+    staff: StaffAccount,
+    shelf_location: str | None,
+    now: datetime,
+) -> None:
+    """in_transit -> held or unclaimed at the destination, overdue or not. `item` must be locked.
+    Leaving search while overdue keeps the item's embedding, so it's searchable again at once.
+
+    shortcut: resetting matched_at and queueing matching after the commit, so reports filed while
+    the item was overdue are checked, come with matching (milestone 4), and item_ready with the
+    notifier.
+    """
+    _require(item, ("in_transit",), "This item isn't on its way to a counter.")
+    sender, destination = item.current_service_counter_id, item.destination_service_counter_id
+    assert destination is not None  # a CHECK ties it to in_transit
+    await _back_on_a_shelf(session, item, destination, shelf_location, now)
+    session.add(
+        FoundItemCustodyEvent(
+            found_item_id=item.id,
+            event_type="transfer_received",
+            from_service_counter_id=sender,
+            to_service_counter_id=destination,
+            recorded_by_staff_id=staff.id,
+        )
+    )
+    await session.flush()
+
+
+async def cancel_transfer(
+    session: AsyncSession,
+    item: FoundItem,
+    staff: StaffAccount,
+    shelf_location: str | None,
+    now: datetime,
+) -> None:
+    """in_transit -> held or unclaimed back at the sending counter, for a wrong item or a wrong
+    destination. Refused once overdue: the sender no longer has the item. `item` must be locked."""
+    _require(item, ("in_transit",), "This item isn't on its way to a counter.")
+    overdue = timedelta(hours=get_settings().recovery_transfer_overdue_hours)
+    if item.transfer_sent_at is not None and item.transfer_sent_at + overdue <= now:
+        raise TransitionRefused(
+            "An overdue transfer can't be cancelled. Receive it or dispose of it."
+        )
+    destination = item.destination_service_counter_id
+    await _back_on_a_shelf(session, item, item.current_service_counter_id, shelf_location, now)
+    session.add(
+        FoundItemCustodyEvent(
+            found_item_id=item.id,
+            event_type="transfer_cancelled",
+            from_service_counter_id=item.current_service_counter_id,
+            to_service_counter_id=destination,
+            recorded_by_staff_id=staff.id,
         )
     )
     await session.flush()

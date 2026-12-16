@@ -7,10 +7,10 @@ passenger never receives hidden details, photos, staff notes or internal ids.
 import asyncio
 import uuid
 from collections.abc import Hashable
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import ColumnElement, Select, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -19,9 +19,27 @@ from core.db.models import FoundItem, ServiceCounter
 from core.llm import get_embeddings
 from core.lostfound.hours import open_status
 
-# shortcut: an in_transit item stays searchable even when its transfer is overdue; add the
-# overdue rule with transfers in milestone 3, before any item can be in transit.
-PUBLIC_STATUSES = ("held", "unclaimed", "in_transit")
+
+def searchable() -> ColumnElement[bool]:
+    """Publicly searchable (section 5.6): on a shelf, or on a transfer that isn't overdue, and not
+    marked missing. Only these items can be found, indexed or claimed."""
+    overdue = timedelta(hours=get_settings().recovery_transfer_overdue_hours)
+    return and_(
+        FoundItem.missing_from_shelf_at.is_(None),
+        or_(
+            FoundItem.status.in_(("held", "unclaimed")),
+            and_(
+                FoundItem.status == "in_transit", FoundItem.transfer_sent_at > func.now() - overdue
+            ),
+        ),
+    )
+
+
+# Where a claimant collects the item: the destination while in transit. Staff see a claim at this
+# counter, so open claims move with a transfer (flow 6.5).
+collect_at = func.coalesce(
+    FoundItem.destination_service_counter_id, FoundItem.current_service_counter_id
+)
 
 _holder = aliased(ServiceCounter)
 _destination = aliased(ServiceCounter)
@@ -37,7 +55,7 @@ def with_counters() -> Select:
 
 
 def _summaries() -> Select:
-    return with_counters().where(FoundItem.status.in_(PUBLIC_STATUSES))
+    return with_counters().where(searchable())
 
 
 def summary(
@@ -72,7 +90,7 @@ async def search_items(
     """Hybrid search over public text, best first: the vector list finds "dark blue bag" for
     "navy backpack", the keyword list finds exact brands and words (websearch syntax)."""
     settings = get_settings()
-    public = FoundItem.status.in_(PUBLIC_STATUSES)
+    public = searchable()
     query = func.websearch_to_tsquery("simple", q)
     keyword = (
         select(FoundItem.id)

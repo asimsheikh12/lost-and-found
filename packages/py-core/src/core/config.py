@@ -57,6 +57,10 @@ class Settings(BaseSettings):
     recovery_search_min_similarity: float = 0.6  # vector hits below this aren't shown
     recovery_sweeper_stale_minutes: int = 10  # how long a record waits before it's re-queued
 
+    # Transfers between counters (flow 6.5)
+    recovery_transfer_overdue_hours: int = 72  # then the item leaves search and can't be cancelled
+    recovery_transfer_hold_for_collection_hours: int = 48  # a claimant told to come keeps it here
+
     # Langfuse tracing turns on when both keys are set.
     langfuse_public_key: str | None = None
     langfuse_secret_key: SecretStr | None = None

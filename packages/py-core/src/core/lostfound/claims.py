@@ -28,7 +28,7 @@ from core.db.models import (
 from core.lostfound import custody
 from core.lostfound.categories import CATEGORIES, PROOF_LABELS
 from core.lostfound.guards import id_last4
-from core.lostfound.search import PUBLIC_STATUSES, summary, with_counters
+from core.lostfound.search import collect_at, searchable, summary, with_counters
 
 _CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no 0, O, 1, I or L
 
@@ -76,7 +76,7 @@ def _questions(item_id: uuid.UUID, version: int):
 async def start_claim(session: AsyncSession, reference_code: str, claimant: PublicAccount) -> Claim:
     """Checks run in the order of flow 6.4, under the item's row lock (the same lock a new
     question set takes), so the version can't change while the claim picks it up."""
-    item = await custody.lock_item(session, reference_code, FoundItem.status.in_(PUBLIC_STATUSES))
+    item = await custody.lock_item(session, reference_code, searchable())
     if item is None:
         raise ClaimRefused("item_unavailable", "This item can't be claimed online any more.")
     open_claim = await session.scalar(
@@ -280,7 +280,7 @@ async def lookup_claim(
         await session.execute(
             select(Claim.id, ServiceCounter.display_name, visible)
             .join(FoundItem, FoundItem.id == Claim.found_item_id)
-            .join(ServiceCounter, ServiceCounter.id == FoundItem.current_service_counter_id)
+            .join(ServiceCounter, ServiceCounter.id == collect_at)
             .where(
                 Claim.claim_code == normalize_code(typed),
                 ServiceCounter.transit_operator_id == staff.transit_operator_id,

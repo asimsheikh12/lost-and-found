@@ -11,7 +11,7 @@ export default async function StaffHome({ searchParams }: { searchParams: Promis
   const { data: home, response } = await (await serverApi()).GET("/staff/home");
   if (!home) throw new Error(`Staff home failed with ${response.status}`);
 
-  // Most urgent first. Claims, suggested matches and transfers join this list with their pages.
+  // Most urgent first. Suggested matches join this list with their page in milestone 4.
   const counts = [
     {
       label: "Claims to decide",
@@ -24,6 +24,18 @@ export default async function StaffHome({ searchParams }: { searchParams: Promis
       value: home.drafts_to_review,
       note: home.drafts_to_review > 0 ? `oldest waiting ${formatWait(home.oldest_draft_waiting_minutes ?? 0)}` : null,
       href: "/staff/drafts",
+    },
+    {
+      label: "Transfers arriving",
+      value: home.transfers_arriving,
+      note: null,
+      href: "/staff/transfers",
+    },
+    {
+      label: "Transfers to send",
+      value: home.transfers_due,
+      note: null,
+      href: "/staff/transfers",
     },
   ];
 
