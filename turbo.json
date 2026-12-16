@@ -1,7 +1,7 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "ui": "tui",
-  "globalPassThroughEnv": ["RECOVERY_ENCRYPTION_KEYS"],
+  "globalPassThroughEnv": ["RECOVERY_ENCRYPTION_KEYS", "API_INTERNAL_URL"],
   "tasks": {
     "build": {
       "dependsOn": [
@@ -9,7 +9,7 @@
         "^codegen"
       ],
       "env": [
-        "NEXT_PUBLIC_*"
+        "API_INTERNAL_URL"
       ],
       "outputs": [
         ".next/**",

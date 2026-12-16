@@ -5,7 +5,7 @@ setup:            ## install all JS and Python deps
 	uv sync --all-packages
 	@test -f apps/api/.env || cp .env.example apps/api/.env
 	@test -f apps/worker/.env || cp .env.example apps/worker/.env
-	@test -f apps/web/.env.local || echo "NEXT_PUBLIC_API_URL=http://localhost:8000" > apps/web/.env.local
+	@test -f apps/web/.env.local || echo "API_INTERNAL_URL=http://localhost:8000" > apps/web/.env.local
 
 services:         ## start Postgres (pgvector) and Redis
 	docker compose up -d db redis

@@ -20,7 +20,6 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/app"
     database_echo: bool = False  # log every SQL statement
     redis_url: str = "redis://localhost:6379"
-    cors_origins: list[str] = ["http://localhost:3000"]
     enable_docs: bool = True  # serve /docs, /redoc and /openapi.json; turn off in production
 
     checkpointer: str = "memory"  # "memory" | "postgres"
