@@ -55,6 +55,22 @@ export default async function ClaimPage({ params }: { params: Promise<{ id: stri
       </p>
 
       {closed && <p className="mt-6 text-lg">{closed}</p>}
+      {claim.rejection_reason && <p className="mt-2">{claim.rejection_reason}</p>}
+      {claim.help_contact && (
+        <p className="mt-2">
+          If you think this is wrong, contact the operator&apos;s help line: <strong>{claim.help_contact}</strong>.
+        </p>
+      )}
+      {!closed && claim.proof_requested.length > 0 && (
+        <section className="mt-6 rounded-lg bg-amber-50 p-4 text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+          <h2 className="text-lg font-semibold">Come back with more proof</h2>
+          <ul className="mt-2 list-disc pl-5">
+            {claim.proof_requested.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {claim.status === "awaiting_answers" && (
         <section className="mt-8">

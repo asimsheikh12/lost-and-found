@@ -16,7 +16,10 @@ from core.db.models import (
 from core.lostfound import custody
 from tests import factories
 
-PASSENGER_FIELDS = {"id", "claim_code", "status", "item", "what_to_bring", "questions"}
+PASSENGER_FIELDS = {
+    "id", "claim_code", "status", "item", "what_to_bring", "questions",
+    "proof_requested", "rejection_reason", "help_contact",
+}  # fmt: skip
 
 
 async def sign_in(client, db_session, redis, email):

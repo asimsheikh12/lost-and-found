@@ -1,0 +1,197 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import type { Schemas } from "@repo/api-client";
+import { AutoRefresh } from "@/components/auto-refresh";
+import { serverApi } from "@/lib/api";
+import { requireStaff } from "@/lib/staff-session";
+import { ID_TYPES, RECOMMENDATION, REJECTION_REASONS, VERDICT } from "../labels";
+import { approveAction, decideWithoutAction, rejectAction, requestProofAction } from "./actions";
+import { ConfirmButton } from "./confirm-button";
+
+const input = "mt-1 w-full rounded-lg border border-neutral-500 px-3 py-2";
+const box = "mt-6 rounded-lg border border-neutral-300 p-4 dark:border-neutral-700";
+const primary = "mt-3 w-full rounded-lg bg-neutral-900 py-3 font-semibold text-white dark:bg-white dark:text-neutral-900";
+const secondary = "mt-3 w-full rounded-lg border border-neutral-500 py-3 font-semibold";
+
+function ProofBoxes({ items }: { items: Schemas["ProofItem"][] }) {
+  return items.map((p) => (
+    <label key={p.key} className="mt-1 flex items-start gap-2">
+      <input type="checkbox" name="proof" value={`${p.key}|${p.label}`} className="mt-1" />
+      {p.label}
+    </label>
+  ));
+}
+
+function Checklist({ claim }: { claim: Schemas["StaffClaim"] }) {
+  return (
+    <>
+      <ProofBoxes items={claim.proof_checklist} />
+      <details className="mt-2">
+        <summary className="cursor-pointer text-sm">Something valuable inside? Other proof</summary>
+        <ProofBoxes items={claim.other_proof} />
+      </details>
+    </>
+  );
+}
+
+export default async function StaffClaimPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ error?: string }>;
+}) {
+  await requireStaff();
+  const [{ id }, { error }] = await Promise.all([params, searchParams]);
+  const { data: claim, response } = await (await serverApi()).GET("/staff/claims/{claim_id}", {
+    params: { path: { claim_id: id } },
+  });
+  if (response.status === 404 || response.status === 422) notFound();
+  if (!claim) throw new Error(`Claim failed with ${response.status}`);
+  const deciding = claim.status === "awaiting_staff_decision";
+
+  return (
+    <div className="py-6">
+      <Link href="/staff/claims" className="text-sm underline">
+        ‹ Claims to decide
+      </Link>
+      <h1 className="mt-2 font-mono text-3xl font-semibold">{claim.claim_code}</h1>
+      <p className="mt-1">
+        {claim.summary} · Ref {claim.reference_code}
+        {claim.shelf_location && ` · Shelf ${claim.shelf_location}`}
+      </p>
+      {claim.claimant_flagged && (
+        <p className="mt-3 rounded-lg bg-amber-50 p-3 text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          This account is flagged for review after earlier rejected claims. Check the proof carefully.
+        </p>
+      )}
+      {claim.nominated_collector_name && (
+        <p className="mt-3">
+          Someone else is collecting: <strong>{claim.nominated_collector_name}</strong>. Their photo ID must show this name.
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-300">
+          {error}
+        </p>
+      )}
+
+      {claim.status === "awaiting_answers" && <p className="mt-6">Waiting for the claimant to answer the questions.</p>}
+      {claim.status === "judging_answers" && (
+        <section className={box}>
+          <AutoRefresh seconds={10} />
+          <p>Checking the answers. This usually takes under a minute.</p>
+          <form action={decideWithoutAction.bind(null, claim.id)}>
+            <button className={secondary}>The person is here: decide without the recommendation</button>
+          </form>
+        </section>
+      )}
+      {claim.status === "approved" && <p className="mt-6 text-lg">Handed over. {claim.decision_reason}</p>}
+      {claim.status === "rejected" && (
+        <p className="mt-6 text-lg">
+          Rejected: {claim.rejection_reason}. {claim.decision_reason}
+        </p>
+      )}
+
+      {claim.answers.length > 0 && (
+        <section className={box}>
+          <h2 className="text-lg font-semibold">
+            {claim.system_recommendation ? RECOMMENDATION[claim.system_recommendation] : "Not checked yet"}
+          </h2>
+          <p className="text-sm text-neutral-600 dark:text-neutral-400">Advice only. You decide, from the proof.</p>
+          <dl className="mt-3 space-y-3">
+            {claim.answers.map((a) => (
+              <div key={a.question}>
+                <dt className="font-medium">{a.question}</dt>
+                <dd>
+                  Answer: {a.not_sure ? <em>Not sure</em> : a.answer}
+                  <span className="block text-sm text-neutral-600 dark:text-neutral-400">
+                    Hidden detail: {a.hidden_detail ?? "removed"}
+                    {a.withdrawn
+                      ? " · question gave its answer away, not counted"
+                      : a.verdict && ` · ${VERDICT[a.verdict]}${a.reason ? `: ${a.reason}` : ""}`}
+                  </span>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+
+      {deciding && claim.proof_requested.length > 0 && (
+        <p className="mt-6">Asked to bring: {claim.proof_requested.join("; ")}</p>
+      )}
+
+      {deciding && (
+        <>
+          <form action={approveAction.bind(null, claim.id)} className={box}>
+            <h2 className="text-lg font-semibold">Approve and hand over</h2>
+            <p className="mt-1 text-sm">Tick the proof you checked.</p>
+            <Checklist claim={claim} />
+            <label className="mt-3 block font-medium">
+              Collector&apos;s name, as on their photo ID
+              <input name="collector_name" required maxLength={100} className={input} />
+            </label>
+            <label className="mt-3 block font-medium">
+              Photo ID
+              <select name="collector_id_type" required defaultValue="" className={input}>
+                <option value="" disabled>
+                  Choose the ID shown
+                </option>
+                {ID_TYPES.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="mt-3 block font-medium">
+              Last 4 digits of the ID number
+              <input name="collector_id_last4" required inputMode="numeric" pattern="\d{4}" maxLength={4} className={input} />
+            </label>
+            <label className="mt-3 block font-medium">
+              Reason (optional: the ticked proof is used if empty)
+              <textarea name="decision_reason" rows={2} maxLength={500} className={input} />
+            </label>
+            <ConfirmButton question="Hand the item over to this person? This can't be undone." className={primary}>
+              Approve and hand over
+            </ConfirmButton>
+          </form>
+
+          <form action={requestProofAction.bind(null, claim.id)} className={box}>
+            <h2 className="text-lg font-semibold">Come back with more proof</h2>
+            <p className="mt-1 text-sm">For someone you believe who is missing a document. The claim stays open.</p>
+            <Checklist claim={claim} />
+            <ConfirmButton question="Ask them to come back with this proof?" className={secondary}>
+              Ask for more proof
+            </ConfirmButton>
+          </form>
+
+          <form action={rejectAction.bind(null, claim.id)} className={box}>
+            <h2 className="text-lg font-semibold">Reject</h2>
+            <label className="mt-2 block font-medium">
+              Reason the claimant sees
+              <select name="rejection_reason_code" required defaultValue="" className={input}>
+                <option value="" disabled>
+                  Choose a reason
+                </option>
+                {REJECTION_REASONS.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="mt-3 block font-medium">
+              What happened (staff only, never mention hidden details)
+              <textarea name="decision_reason" required rows={2} maxLength={500} className={input} />
+            </label>
+            <ConfirmButton question="Reject this claim? It can't be reopened." className={secondary}>
+              Reject
+            </ConfirmButton>
+          </form>
+        </>
+      )}
+    </div>
+  );
+}

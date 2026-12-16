@@ -9,7 +9,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.crypto import decrypt, encrypt
@@ -21,13 +21,24 @@ from core.db.models import (
     FoundItemHiddenDetail,
     FoundItemVerificationQuestion,
     PublicAccount,
+    ServiceCounter,
+    StaffAccount,
+    TransitOperator,
 )
 from core.lostfound import custody
-from core.lostfound.categories import CATEGORIES
+from core.lostfound.categories import CATEGORIES, PROOF_LABELS
 from core.lostfound.guards import id_last4
 from core.lostfound.search import PUBLIC_STATUSES, summary, with_counters
 
 _CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no 0, O, 1, I or L
+
+# What a claimant reads. None of these mention the answers, so a rejection never tells an
+# impostor which answers were wrong (section 16).
+REJECTION_REASONS = {
+    "proof_did_not_match": "The proof you showed didn't match the item.",
+    "no_photo_id": "Staff need photo ID to hand an item over.",
+    "could_not_confirm_owner": "Staff couldn't confirm that the item is yours.",
+}
 
 
 class ClaimRefused(Exception):
@@ -193,6 +204,9 @@ async def claim_for_claimant(
     if row is None:
         return None
     item, holder, destination, claim = row
+    help_contact = await session.scalar(
+        select(TransitOperator.help_contact).where(TransitOperator.id == holder.transit_operator_id)
+    )
     answers = {
         a.verification_question_id: a
         for a in await session.scalars(select(ClaimAnswer).where(ClaimAnswer.claim_id == claim.id))
@@ -205,6 +219,12 @@ async def claim_for_claimant(
         "status": claim.status,
         "item": summary(item, holder, destination, now),
         "what_to_bring": ["Your photo ID", *(label for _, label in category.proof_checklist)],
+        "proof_requested": [PROOF_LABELS[key] for key in claim.proof_requested or []],
+        "rejection_reason": REJECTION_REASONS.get(claim.rejection_reason_code or ""),
+        # for a dispute, or an item handed over to someone else
+        "help_contact": help_contact
+        if claim.status in ("rejected", "closed_item_unavailable")
+        else None,
         "questions": [
             {
                 "id": q.id,
@@ -217,3 +237,224 @@ async def claim_for_claimant(
             for q in questions
         ],
     }
+
+
+# --- Staff side -------------------------------------------------------------------------------
+
+
+def normalize_code(typed: str) -> str:
+    """What staff type ("c-k7q-3mp ") to how codes are stored ("CK7Q3MP")."""
+    return "".join(ch for ch in typed.upper() if ch.isalnum())
+
+
+async def lookup_claim(
+    session: AsyncSession, typed: str, visible: ColumnElement[bool], staff: StaffAccount
+) -> tuple[uuid.UUID | None, str | None] | None:
+    """(claim id, None) for a claim on an item staff can see, (None, counter name) for one on
+    another counter of their operator, None otherwise."""
+    row = (
+        await session.execute(
+            select(Claim.id, ServiceCounter.display_name, visible)
+            .join(FoundItem, FoundItem.id == Claim.found_item_id)
+            .join(ServiceCounter, ServiceCounter.id == FoundItem.current_service_counter_id)
+            .where(
+                Claim.claim_code == normalize_code(typed),
+                ServiceCounter.transit_operator_id == staff.transit_operator_id,
+            )
+        )
+    ).first()
+    if row is None:
+        return None
+    claim_id, counter_name, can_see = row
+    return (claim_id, None) if can_see else (None, counter_name)
+
+
+_QUEUE_ORDER = case(
+    {"likely_owner": 0, "needs_more_proof": 1, "manual_check": 2, "unlikely_owner": 3},
+    value=Claim.system_recommendation,
+    else_=4,  # still being judged
+)
+
+
+async def claim_queue(session: AsyncSession, visible: ColumnElement[bool]) -> list[dict[str, Any]]:
+    """Open answered claims on items staff can see. Unlikely owners still come, at the bottom,
+    because the model can be wrong."""
+    rows = await session.execute(
+        select(Claim, FoundItem.reference_code, FoundItem.public_summary)
+        .join(FoundItem, FoundItem.id == Claim.found_item_id)
+        .where(visible, Claim.status.in_(("judging_answers", "awaiting_staff_decision")))
+        .order_by(_QUEUE_ORDER, Claim.answers_submitted_at)
+    )
+    return [
+        {
+            "id": claim.id,
+            "claim_code": show_code(claim.claim_code),
+            "status": claim.status,
+            "system_recommendation": claim.system_recommendation,
+            "reference_code": reference_code,
+            "summary": summary_text,
+            "proof_requested": bool(claim.proof_requested),
+        }
+        for claim, reference_code, summary_text in rows
+    ]
+
+
+async def staff_claim(
+    session: AsyncSession, claim_id: uuid.UUID, visible: ColumnElement[bool]
+) -> tuple[Claim, FoundItem, dict[str, Any]] | None:
+    """The staff view. Answers, verdicts and hidden details only once the answers are in, so
+    staff typing a walk-in's answers can't see them (flow 6.4, step 4)."""
+    row = (
+        await session.execute(
+            select(Claim, FoundItem)
+            .join(FoundItem, FoundItem.id == Claim.found_item_id)
+            .where(Claim.id == claim_id, visible)
+        )
+    ).first()
+    if row is None:
+        return None
+    claim, item = row
+    flagged = claim.claimant_id is not None and bool(
+        await session.scalar(
+            select(PublicAccount.is_flagged_for_review).where(PublicAccount.id == claim.claimant_id)
+        )
+    )
+    answers = []
+    if claim.answers_submitted_at is not None:
+        rows = await session.execute(
+            select(FoundItemVerificationQuestion, ClaimAnswer, FoundItemHiddenDetail)
+            .join(
+                FoundItemHiddenDetail,
+                FoundItemHiddenDetail.id == FoundItemVerificationQuestion.hidden_detail_id,
+            )
+            .outerjoin(
+                ClaimAnswer,
+                (ClaimAnswer.verification_question_id == FoundItemVerificationQuestion.id)
+                & (ClaimAnswer.claim_id == claim.id),
+            )
+            .where(
+                FoundItemVerificationQuestion.found_item_id == item.id,
+                FoundItemVerificationQuestion.question_set_version == claim.question_set_version,
+            )
+            .order_by(FoundItemVerificationQuestion.position)
+        )
+        answers = [
+            {
+                "question": q.question_text,
+                "hidden_detail": decrypt(d.value_encrypted) if d.value_encrypted else None,
+                "answer": decrypt(a.answer_encrypted) if a and a.answer_encrypted else None,
+                "not_sure": bool(a and a.is_not_sure),
+                "verdict": a.answer_verdict if a else None,
+                "reason": decrypt(a.verdict_reason_encrypted)
+                if a and a.verdict_reason_encrypted
+                else None,
+                "withdrawn": q.withdrawn_at is not None,
+            }
+            for q, a, d in rows
+        ]
+    category = CATEGORIES[item.category_slug or "other"]
+    view = {
+        "id": claim.id,
+        "claim_code": show_code(claim.claim_code),
+        "status": claim.status,
+        "system_recommendation": claim.system_recommendation,
+        "answer_score": claim.answer_score,
+        "reference_code": item.reference_code,
+        "summary": item.public_summary,
+        "category": category.display_name,
+        "shelf_location": item.shelf_location,
+        "item_status": item.status,
+        "claimant_flagged": flagged,
+        "nominated_collector_name": claim.nominated_collector_name,
+        "answers": answers,
+        "proof_checklist": [{"key": k, "label": label} for k, label in category.proof_checklist],
+        "other_proof": [
+            {"key": k, "label": label}
+            for k, label in PROOF_LABELS.items()
+            if k not in dict(category.proof_checklist)
+        ],
+        "proof_requested": [PROOF_LABELS[k] for k in claim.proof_requested or []],
+        "rejection_reason": REJECTION_REASONS.get(claim.rejection_reason_code or ""),
+        "decision_reason": claim.decision_reason,
+    }
+    return claim, item, view
+
+
+async def _open_claim(
+    session: AsyncSession, claim_id: uuid.UUID, visible: ColumnElement[bool]
+) -> Claim:
+    claim = await session.scalar(
+        select(Claim)
+        .join(FoundItem, FoundItem.id == Claim.found_item_id)
+        .where(Claim.id == claim_id, visible)
+        .with_for_update(of=Claim)
+    )
+    if claim is None:
+        raise LookupError(claim_id)
+    return claim
+
+
+async def decide_without_recommendation(
+    session: AsyncSession, claim_id: uuid.UUID, visible: ColumnElement[bool]
+) -> None:
+    """The claimant is at the counter and judging is slow. Only while judging, so a claim can
+    never be decided before its answers are in."""
+    claim = await _open_claim(session, claim_id, visible)
+    if claim.status != "judging_answers":
+        raise ClaimRefused("not_judging", "This claim isn't waiting for its answers to be checked.")
+    claim.status = "awaiting_staff_decision"
+    claim.system_recommendation = "manual_check"
+    await session.flush()
+
+
+async def request_proof(
+    session: AsyncSession, claim_id: uuid.UUID, visible: ColumnElement[bool], keys: list[str]
+) -> None:
+    """ "Come back with more proof": the claim stays open and doesn't count as an attempt. The
+    collect-by date doesn't move."""
+    claim = await _open_claim(session, claim_id, visible)
+    if claim.status != "awaiting_staff_decision":
+        raise ClaimRefused("not_awaiting_decision", "This claim isn't waiting for a decision.")
+    claim.proof_requested = keys
+    await session.flush()
+
+
+async def reject_claim(
+    session: AsyncSession,
+    claim_id: uuid.UUID,
+    visible: ColumnElement[bool],
+    staff: StaffAccount,
+    reason_code: str,
+    decision_reason: str,
+) -> None:
+    """shortcut: the account flag rule joins every close path with limits.py (section 16)."""
+    claim = await _open_claim(session, claim_id, visible)
+    if claim.status != "awaiting_staff_decision":
+        raise ClaimRefused("not_awaiting_decision", "This claim isn't waiting for a decision.")
+    claim.status = "rejected"
+    claim.rejection_reason_code = reason_code
+    claim.decision_reason = decision_reason
+    claim.decided_by_staff_id = staff.id
+    claim.nominated_collector_name = None
+    claim.closed_at = func.now()
+    await session.flush()
+
+
+async def approve(
+    session: AsyncSession,
+    claim_id: uuid.UUID,
+    visible: ColumnElement[bool],
+    staff: StaffAccount,
+    handover: dict[str, Any],
+) -> None:
+    """Locks the item first, the same lock every item change takes, so two staff approving at
+    once can't both hand it over. Raises LookupError, or TransitionRefused from custody."""
+    item = await session.scalar(
+        select(FoundItem)
+        .join(Claim, Claim.found_item_id == FoundItem.id)
+        .where(Claim.id == claim_id, visible)
+        .with_for_update(of=FoundItem)
+    )
+    if item is None:
+        raise LookupError(claim_id)
+    await custody.approve_claim(session, item, claim_id, staff, handover)

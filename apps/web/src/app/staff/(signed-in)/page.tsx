@@ -3,14 +3,22 @@ import { requireStaff } from "@/lib/staff-session";
 import { serverApi } from "@/lib/api";
 import { formatWait } from "@/lib/format";
 import { AutoRefresh } from "@/components/auto-refresh";
+import { lookupClaimAction } from "./lookup-action";
 
-export default async function StaffHome() {
+export default async function StaffHome({ searchParams }: { searchParams: Promise<{ lookup?: string }> }) {
   const staff = await requireStaff();
+  const { lookup } = await searchParams;
   const { data: home, response } = await (await serverApi()).GET("/staff/home");
   if (!home) throw new Error(`Staff home failed with ${response.status}`);
 
   // Most urgent first. Claims, suggested matches and transfers join this list with their pages.
   const counts = [
+    {
+      label: "Claims to decide",
+      value: home.claims_to_decide,
+      note: null,
+      href: "/staff/claims",
+    },
     {
       label: "Drafts to review",
       value: home.drafts_to_review,
@@ -28,6 +36,21 @@ export default async function StaffHome() {
           Log item
         </Link>
       )}
+
+      <form action={lookupClaimAction} className="mt-6">
+        <label htmlFor="code" className="font-medium">
+          Claim code
+        </label>
+        <div className="mt-1 flex gap-2">
+          <input id="code" name="code" required placeholder="C-K7Q-3MP" autoCapitalize="characters" className="min-w-0 flex-1 rounded-lg border border-neutral-500 px-3 py-2 font-mono text-lg" />
+          <button className="rounded-lg border border-neutral-500 px-4 py-2 font-medium">Find</button>
+        </div>
+        {lookup && (
+          <p role="status" className="mt-2">
+            {lookup}
+          </p>
+        )}
+      </form>
 
       <h1 className="mt-8 text-lg font-semibold">Needs attention</h1>
       <ul className="mt-3 divide-y divide-neutral-300 rounded-lg border border-neutral-300 dark:divide-neutral-700 dark:border-neutral-700">

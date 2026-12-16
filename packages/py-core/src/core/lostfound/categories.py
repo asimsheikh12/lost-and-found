@@ -171,3 +171,10 @@ CATEGORIES: Mapping[str, Category] = MappingProxyType(
         ),
     }
 )
+
+# Every proof item staff can tick or ask for, from any category: a bag can hold a phone, and
+# staff then check the phone's proof too (section 10).
+PROOF_LABELS: Mapping[str, str] = MappingProxyType(
+    {key: label for c in CATEGORIES.values() for key, label in c.proof_checklist}
+    | dict([PROOF_FOR_VALUABLES_INSIDE])
+)

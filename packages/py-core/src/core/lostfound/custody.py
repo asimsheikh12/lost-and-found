@@ -12,6 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.crypto import encrypt
 from core.db.models import (
     DRAFT_STATUSES,
+    OPEN_CLAIM_STATUSES,
+    Claim,
     FoundItem,
     FoundItemCustodyEvent,
     FoundItemHiddenDetail,
@@ -224,4 +226,52 @@ async def describe_again(session: AsyncSession, item: FoundItem) -> None:
     item.vision_failed_attempts = 0
     item.has_redaction_warning = False
     await _remove_hidden_details(session, item.id)
+    await session.flush()
+
+
+async def approve_claim(
+    session: AsyncSession,
+    item: FoundItem,
+    claim_id: uuid.UUID,
+    staff: StaffAccount,
+    handover: dict[str, Any],
+) -> None:
+    """held or unclaimed -> returned_to_owner, with the handover details on the approved claim,
+    in one transaction. `item` must be locked (lock_item). Every other open claim on the item
+    closes as closed_item_unavailable.
+
+    shortcut: linked lost reports and match candidates resolve with reports (milestone 4), and
+    the other claimants are told with the notifier (milestone 4).
+    """
+    _require(item, ("held", "unclaimed"), "Only an item on the shelf can be handed over.")
+    claim = await session.scalar(
+        select(Claim).where(Claim.id == claim_id, Claim.found_item_id == item.id).with_for_update()
+    )
+    if claim is None or claim.status != "awaiting_staff_decision":
+        raise TransitionRefused("This claim isn't waiting for a decision.")
+    item.status = "returned_to_owner"
+    session.add(
+        FoundItemCustodyEvent(
+            found_item_id=item.id,
+            event_type="returned_to_owner",
+            from_service_counter_id=item.current_service_counter_id,
+            recorded_by_staff_id=staff.id,
+        )
+    )
+    for name, value in handover.items():
+        setattr(claim, name, value)
+    claim.status = "approved"
+    claim.decided_by_staff_id = staff.id
+    claim.closed_at = func.now()
+    await session.execute(
+        update(Claim)
+        .where(
+            Claim.found_item_id == item.id,
+            Claim.id != claim.id,
+            Claim.status.in_(OPEN_CLAIM_STATUSES),
+        )
+        .values(
+            status="closed_item_unavailable", closed_at=func.now(), nominated_collector_name=None
+        )
+    )
     await session.flush()

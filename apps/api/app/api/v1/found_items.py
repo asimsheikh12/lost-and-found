@@ -38,6 +38,7 @@ from core.crypto import decrypt
 from core.db.models import (
     DRAFT_STATUSES,
     AccessEvent,
+    Claim,
     FoundItem,
     FoundItemHiddenDetail,
     FoundItemPhoto,
@@ -135,7 +136,20 @@ async def staff_home(staff: CurrentStaff, session: Session) -> StaffHome:
         )
     ).one()
     waiting = (datetime.now(UTC) - oldest) // timedelta(minutes=1) if oldest else None
-    return StaffHome(drafts_to_review=count, oldest_draft_waiting_minutes=waiting)
+    claims_to_decide = await session.scalar(
+        select(func.count())
+        .select_from(Claim)
+        .join(FoundItem, FoundItem.id == Claim.found_item_id)
+        .where(
+            Claim.status.in_(("judging_answers", "awaiting_staff_decision")),
+            on_my_counters(FoundItem.current_service_counter_id, staff),
+        )
+    )
+    return StaffHome(
+        drafts_to_review=count,
+        oldest_draft_waiting_minutes=waiting,
+        claims_to_decide=claims_to_decide or 0,
+    )
 
 
 def _visible(staff: StaffAccount) -> ColumnElement[bool]:

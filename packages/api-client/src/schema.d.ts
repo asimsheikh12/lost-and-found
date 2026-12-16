@@ -366,6 +366,128 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/claims/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lookup
+         * @description Finds a claim by the code a claimant shows, ignoring letter case and dashes, within
+         *     your operator.
+         */
+        get: operations["claims-lookup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/claims/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Claim Queue
+         * @description Answered claims on your counters, likely owners first.
+         */
+        get: operations["claims-claim_queue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/claims/{claim_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Staff Claim
+         * @description A claim with its answers, verdicts and hidden details once answered. Showing hidden
+         *     details is logged with the claim (section 16).
+         */
+        get: operations["claims-staff_claim"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/claims/{claim_id}/decide-without-recommendation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide Without Recommendation
+         * @description Skips slow judging while the claimant waits at the counter.
+         */
+        post: operations["claims-decide_without_recommendation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/claims/{claim_id}/request-proof": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Proof
+         * @description "Come back with more proof". The claim stays open.
+         */
+        post: operations["claims-request_proof"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/claims/{claim_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide
+         * @description Approve, which is the handover and carries its details, or reject with a reason.
+         */
+        post: operations["claims-decide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/claims/{claim_id}": {
         parameters: {
             query?: never;
@@ -445,6 +567,27 @@ export interface components {
             /** Answers */
             answers: components["schemas"]["AnswerIn"][];
         };
+        /** Approve */
+        Approve: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            decision: "approve";
+            /** Decision Reason */
+            decision_reason: string;
+            /** Collector Name */
+            collector_name: string;
+            /**
+             * Collector Id Type
+             * @enum {string}
+             */
+            collector_id_type: "aadhaar" | "pan" | "passport" | "driving_licence" | "voter_id" | "other";
+            /** Collector Id Last4 */
+            collector_id_last4: string;
+            /** Proof Items Checked */
+            proof_items_checked: string[];
+        };
         /** Body_staff-log_item */
         "Body_staff-log_item": {
             /** Photos */
@@ -482,6 +625,13 @@ export interface components {
         /** ClaimErrorResponse */
         ClaimErrorResponse: {
             detail: components["schemas"]["ClaimError"];
+        };
+        /** ClaimLookup */
+        ClaimLookup: {
+            /** Claim Id */
+            claim_id: string | null;
+            /** Counter Name */
+            counter_name: string | null;
         };
         /** ClaimQuestion */
         ClaimQuestion: {
@@ -638,6 +788,12 @@ export interface components {
             what_to_bring: string[];
             /** Questions */
             questions: components["schemas"]["ClaimQuestion"][];
+            /** Proof Requested */
+            proof_requested: string[];
+            /** Rejection Reason */
+            rejection_reason: string | null;
+            /** Help Contact */
+            help_contact: string | null;
         };
         /** PassengerCodeRequest */
         PassengerCodeRequest: {
@@ -662,6 +818,53 @@ export interface components {
             /** Code */
             code: string;
         };
+        /** ProofItem */
+        ProofItem: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+        };
+        /** QueuedClaim */
+        QueuedClaim: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Claim Code */
+            claim_code: string;
+            /** Status */
+            status: string;
+            /** System Recommendation */
+            system_recommendation: string | null;
+            /** Reference Code */
+            reference_code: string;
+            /** Summary */
+            summary: string | null;
+            /** Proof Requested */
+            proof_requested: boolean;
+        };
+        /** Reject */
+        Reject: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            decision: "reject";
+            /**
+             * Rejection Reason Code
+             * @enum {string}
+             */
+            rejection_reason_code: "proof_did_not_match" | "no_photo_id" | "could_not_confirm_owner";
+            /** Decision Reason */
+            decision_reason: string;
+        };
+        /** RequestProof */
+        RequestProof: {
+            /** Proof Requested */
+            proof_requested: string[];
+        };
         /** ServiceCounterOut */
         ServiceCounterOut: {
             /** Short Code */
@@ -675,12 +878,73 @@ export interface components {
             /** Open Status */
             open_status: string;
         };
+        /** StaffAnswer */
+        StaffAnswer: {
+            /** Question */
+            question: string;
+            /** Hidden Detail */
+            hidden_detail: string | null;
+            /** Answer */
+            answer: string | null;
+            /** Not Sure */
+            not_sure: boolean;
+            /** Verdict */
+            verdict: string | null;
+            /** Reason */
+            reason: string | null;
+            /** Withdrawn */
+            withdrawn: boolean;
+        };
+        /** StaffClaim */
+        StaffClaim: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Claim Code */
+            claim_code: string;
+            /** Status */
+            status: string;
+            /** System Recommendation */
+            system_recommendation: string | null;
+            /** Answer Score */
+            answer_score: number | null;
+            /** Reference Code */
+            reference_code: string;
+            /** Summary */
+            summary: string | null;
+            /** Category */
+            category: string;
+            /** Shelf Location */
+            shelf_location: string | null;
+            /** Item Status */
+            item_status: string;
+            /** Claimant Flagged */
+            claimant_flagged: boolean;
+            /** Nominated Collector Name */
+            nominated_collector_name: string | null;
+            /** Answers */
+            answers: components["schemas"]["StaffAnswer"][];
+            /** Proof Checklist */
+            proof_checklist: components["schemas"]["ProofItem"][];
+            /** Other Proof */
+            other_proof: components["schemas"]["ProofItem"][];
+            /** Proof Requested */
+            proof_requested: string[];
+            /** Rejection Reason */
+            rejection_reason: string | null;
+            /** Decision Reason */
+            decision_reason: string | null;
+        };
         /** StaffHome */
         StaffHome: {
             /** Drafts To Review */
             drafts_to_review: number;
             /** Oldest Draft Waiting Minutes */
             oldest_draft_waiting_minutes: number | null;
+            /** Claims To Decide */
+            claims_to_decide: number;
         };
         /** StaffLogin */
         StaffLogin: {
@@ -1302,6 +1566,266 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ClaimCreated"];
                 };
+            };
+            /** @description Refused, with a typed code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "claims-lookup": {
+        parameters: {
+            query: {
+                code: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimLookup"];
+                };
+            };
+            /** @description No such claim of yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "claims-claim_queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueuedClaim"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "claims-staff_claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claim_id: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffClaim"];
+                };
+            };
+            /** @description No such claim of yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "claims-decide_without_recommendation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claim_id: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such claim of yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused, with a typed code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "claims-request_proof": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claim_id: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestProof"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such claim of yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused, with a typed code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "claims-decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claim_id: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Approve"] | components["schemas"]["Reject"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such claim of yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Refused, with a typed code */
             409: {
