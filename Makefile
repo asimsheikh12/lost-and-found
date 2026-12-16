@@ -1,4 +1,4 @@
-.PHONY: setup services migrate revision dev test lint gen
+.PHONY: setup services migrate seed revision dev test lint gen
 
 setup:            ## install all JS and Python deps
 	pnpm install
@@ -12,6 +12,9 @@ services:         ## start Postgres (pgvector) and Redis
 
 migrate:          ## apply migrations and checkpointer tables (needs `make services`)
 	cd apps/api && uv run python -m app.migrate
+
+seed:             ## load the demo operators, counters and staff (prints passwords once)
+	cd apps/api && uv run python -m app.seed
 
 revision:         ## new migration from model changes: make revision m="add users"
 	cd apps/api && uv run alembic revision --autogenerate -m "$(m)"

@@ -10,6 +10,7 @@
     "typecheck": "turbo typecheck",
     "gen:client": "turbo run codegen",
     "db:migrate": "pnpm --filter api db:migrate",
+    "db:seed": "pnpm --filter api db:seed",
     "db:revision": "pnpm --filter api db:revision"
   },
   "devDependencies": {
