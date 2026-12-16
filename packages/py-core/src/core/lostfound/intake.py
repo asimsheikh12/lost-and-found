@@ -6,7 +6,6 @@ isn't traced: it sees photos and hidden details.
 
 import base64
 import logging
-import re
 import uuid
 from typing import Literal
 
@@ -20,7 +19,7 @@ from core.db.models import FoundItem, FoundItemHiddenDetail, FoundItemPhoto
 from core.llm import get_vision_model
 from core.lostfound import custody
 from core.lostfound.categories import CATEGORIES, DETAIL_KINDS
-from core.lostfound.guards import leaking_fields
+from core.lostfound.guards import id_last4, leaking_fields
 from core.lostfound.photos import read_photo
 from core.prompts import load_prompt
 
@@ -102,7 +101,7 @@ def _redact(draft: VisionDraft) -> tuple[dict, list[HiddenDetail], bool]:
     """Public fields with any leaked hidden detail removed, the hidden details with ID numbers cut
     to their last 4 digits, and whether anything was removed."""
     hidden = [
-        HiddenDetail(detail_kind=d.detail_kind, value=re.sub(r"\D", "", d.value)[-4:] or d.value)
+        HiddenDetail(detail_kind=d.detail_kind, value=id_last4(d.value))
         if d.detail_kind == "id_number_last4"
         else d
         for d in draft.hidden_details

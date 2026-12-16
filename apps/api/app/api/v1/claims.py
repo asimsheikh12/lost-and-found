@@ -2,11 +2,12 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated
 
+from arq.connections import ArqRedis
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import CurrentPassenger
-from app.deps import get_session
+from app.deps import get_queue, get_session
 from app.schemas.claims import (
     AnswersIn,
     ClaimCreated,
@@ -50,7 +51,11 @@ async def get_claim(claim_id: uuid.UUID, passenger: CurrentPassenger, session: S
 
 @router.post("/claims/{claim_id}/answers", status_code=204, responses={**REFUSED, **NOT_FOUND})
 async def submit_answers(
-    claim_id: uuid.UUID, body: AnswersIn, passenger: CurrentPassenger, session: Session
+    claim_id: uuid.UUID,
+    body: AnswersIn,
+    passenger: CurrentPassenger,
+    session: Session,
+    queue: Annotated[ArqRedis, Depends(get_queue)],
 ):
     """One answer per question, null for "Not sure". Every question needs one."""
     answers = {a.question_id: a.answer for a in body.answers}
@@ -60,6 +65,8 @@ async def submit_answers(
         raise HTTPException(404, "No such claim.") from e
     except ClaimRefused as e:
         raise _refused(e) from e
+    await session.commit()  # before queueing, or the job could find the claim unanswered
+    await queue.enqueue_job("judge_claim_answers", str(claim_id))
 
 
 @router.post("/claims/{claim_id}/withdraw", status_code=204, responses={**REFUSED, **NOT_FOUND})

@@ -141,7 +141,9 @@ async def test_an_item_with_no_questions_goes_straight_to_staff(
     assert claim.answers_submitted_at is not None and claim.ready_for_collection_at is not None
 
 
-async def test_answers_are_stored_encrypted_with_not_sure(client, db_session, item, passenger):
+async def test_answers_are_stored_encrypted_with_not_sure(
+    client, db_session, item, passenger, queue
+):
     claim_id = (await start(client, item)).json()["id"]
     name_q, inside_q = await question_ids(db_session, item)
     url = f"/claims/{claim_id}/answers"
@@ -162,6 +164,7 @@ async def test_answers_are_stored_encrypted_with_not_sure(client, db_session, it
 
     claim = await db_session.get(Claim, claim_id)
     assert claim.status == "judging_answers" and claim.answers_submitted_at is not None
+    assert queue.jobs == [("judge_claim_answers", (claim_id,), {})]
     rows = {
         a.verification_question_id: a
         for a in await db_session.scalars(

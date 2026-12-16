@@ -13,7 +13,7 @@ from arq.connections import RedisSettings
 
 from core.config import get_settings
 from core.db import dispose_engine, session_scope
-from core.lostfound import indexing, intake, questions
+from core.lostfound import indexing, intake, judging, questions
 
 log = logging.getLogger("worker")
 
@@ -36,6 +36,14 @@ async def prepare_verification_questions(ctx: dict, item_id: str, version: int) 
         await questions.prepare_verification_questions(session, uuid.UUID(item_id), version)
 
 
+async def judge_claim_answers(ctx: dict, claim_id: str) -> None:
+    try:
+        async for session in session_scope():
+            await judging.judge_claim_answers(session, uuid.UUID(claim_id))
+    except intake.TryAgainLater as e:
+        raise Retry(defer=e.seconds) from e
+
+
 async def sweep(ctx: dict) -> None:
     """Re-queues work that waited too long. Reads in one transaction, queues after it ends."""
     async for session in session_scope():
@@ -51,7 +59,12 @@ async def shutdown(ctx: dict) -> None:
 
 
 class WorkerSettings:
-    functions = [describe_found_item, index_found_item, prepare_verification_questions]
+    functions = [
+        describe_found_item,
+        index_found_item,
+        prepare_verification_questions,
+        judge_claim_answers,
+    ]
     # run_at_startup also indexes seeded items the first time the worker starts
     cron_jobs = [cron(sweep, minute=set(range(0, 60, 5)), run_at_startup=True)]
     on_shutdown = shutdown

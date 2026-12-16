@@ -18,11 +18,13 @@ from core.db.models import (
     Claim,
     ClaimAnswer,
     FoundItem,
+    FoundItemHiddenDetail,
     FoundItemVerificationQuestion,
     PublicAccount,
 )
 from core.lostfound import custody
 from core.lostfound.categories import CATEGORIES
+from core.lostfound.guards import id_last4
 from core.lostfound.search import PUBLIC_STATUSES, summary, with_counters
 
 _CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no 0, O, 1, I or L
@@ -118,6 +120,13 @@ async def _my_claim(session: AsyncSession, claim_id: uuid.UUID, claimant: Public
     return claim
 
 
+def _stored(answer: str | None, detail_kind: str) -> bytes | None:
+    """None for "Not sure". A full ID number someone types is cut to its last 4 digits."""
+    if answer is None:
+        return None
+    return encrypt(id_last4(answer) if detail_kind == "id_number_last4" else answer)
+
+
 async def submit_answers(
     session: AsyncSession,
     claim_id: uuid.UUID,
@@ -129,17 +138,25 @@ async def submit_answers(
     claim = await _my_claim(session, claim_id, claimant)
     if claim.status != "awaiting_answers":
         raise ClaimRefused("already_answered", "Your answers were already sent.")
-    questions = (
-        await session.scalars(_questions(claim.found_item_id, claim.question_set_version))
-    ).all()
-    if set(answers) != {q.id for q in questions}:
+    kinds = dict(
+        (
+            await session.execute(
+                _questions(claim.found_item_id, claim.question_set_version)
+                .join(FoundItemHiddenDetail)
+                .with_only_columns(
+                    FoundItemVerificationQuestion.id, FoundItemHiddenDetail.detail_kind
+                )
+            )
+        ).all()
+    )
+    if set(answers) != set(kinds):
         raise ClaimRefused("answer_every_question", "Answer every question, or choose Not sure.")
     session.add_all(
         ClaimAnswer(
             claim_id=claim.id,
             found_item_id=claim.found_item_id,
             verification_question_id=question_id,
-            answer_encrypted=encrypt(answer) if answer is not None else None,
+            answer_encrypted=_stored(answer, kinds[question_id]),
             is_not_sure=answer is None,
         )
         for question_id, answer in answers.items()

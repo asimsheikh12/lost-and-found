@@ -34,3 +34,10 @@ def leaking_fields(public: dict[str, str | None], hidden_values: list[str]) -> l
         for name, text in public.items()
         if text and any(leaks(text, value) for value in hidden_values)
     ]
+
+
+def id_last4(text: str) -> str:
+    """Only the last 4 digits of an ID number are ever stored (sections 5.7 and 10). Text
+    without 4 digits is kept as typed, so a wrong answer stays wrong."""
+    digits = re.sub(r"\D", "", text)
+    return digits[-4:] if len(digits) >= 4 else text
