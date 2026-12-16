@@ -3,10 +3,11 @@
 import asyncio
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
+from typing import Annotated
 
 from arq import create_pool
 from arq.connections import ArqRedis, RedisSettings
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -43,3 +44,8 @@ async def get_session() -> AsyncIterator[AsyncSession]:
     """A DB session per request: commits if the handler succeeds, rolls back if it raises."""
     async for session in session_scope():
         yield session
+
+
+# scope="function": commit before the response goes out. With FastAPI's default the commit runs
+# after the response, so a browser's next request could miss what this one just wrote.
+Session = Annotated[AsyncSession, Depends(get_session, scope="function")]

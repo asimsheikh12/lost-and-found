@@ -30,7 +30,7 @@ from core.lostfound.search import collect_at
 
 router = APIRouter(tags=["claims"])
 
-Session = Annotated[AsyncSession, Depends(get_session)]
+Session = Annotated[AsyncSession, Depends(get_session, scope="function")]
 REFUSED = {409: {"model": ClaimErrorResponse, "description": "Refused, with a typed code"}}
 NOT_FOUND = {404: {"description": "No such claim of yours"}}
 

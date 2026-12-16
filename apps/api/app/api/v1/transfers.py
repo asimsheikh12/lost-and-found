@@ -1,18 +1,16 @@
 from datetime import UTC, datetime
-from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import CurrentStaff, on_my_counters
-from app.deps import get_session
+from app.deps import Session
 from app.schemas.transfers import OnShelf, SendTransfer, TransferList
 from core.db.models import FoundItem, StaffAccount
 from core.lostfound import custody, transfers
 
 router = APIRouter(tags=["staff"])
 
-Session = Annotated[AsyncSession, Depends(get_session)]
 REFUSED = {409: {"description": "The item isn't in a state that allows this"}}
 
 

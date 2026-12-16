@@ -1,19 +1,16 @@
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.deps import get_session
+from app.deps import Session
 from app.schemas.items import ItemSummary, ServiceCounterOut
 from core.db.models import ServiceCounter, TransitOperator
 from core.lostfound.hours import open_status
 from core.lostfound.search import get_public_item, search_items
 
 router = APIRouter(tags=["items"])
-
-Session = Annotated[AsyncSession, Depends(get_session)]
 
 
 @router.get("/search", response_model=list[ItemSummary])

@@ -66,7 +66,7 @@ async def _session_account(redis: Redis, session_id: str | None) -> tuple[str, u
 
 async def current_staff(
     redis: Annotated[Redis, Depends(get_redis)],
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     session_id: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
 ) -> StaffAccount:
     """The signed-in staff member, or 401. Re-checks is_active on every request."""
@@ -79,7 +79,7 @@ async def current_staff(
 
 async def current_passenger(
     redis: Annotated[Redis, Depends(get_redis)],
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     session_id: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
 ) -> PublicAccount:
     """The signed-in passenger, or 401."""

@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
@@ -41,3 +43,12 @@ async def test_models_match_the_migrations(db_session):
 
     connection = await db_session.connection()
     assert await connection.run_sync(diff) == []
+
+
+def test_routes_commit_before_they_answer():
+    """Routes take `Session` from app.deps, whose scope="function" commits before the response.
+    A plain Depends(get_session) commits after it, so the browser's next request could miss the
+    write (a new account's first claim failed with 401 this way)."""
+    app_dir = Path(__file__).parent.parent / "app"
+    plain = [p.name for p in app_dir.rglob("*.py") if "Depends(get_session)" in p.read_text()]
+    assert plain == []
