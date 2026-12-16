@@ -1,5 +1,5 @@
-def test_health(client):
-    assert client.get("/health").json() == {"status": "ok"}
+async def test_health(client):
+    assert (await client.get("/health")).json() == {"status": "ok"}
 
 
 def test_docs_can_be_disabled(monkeypatch):

@@ -64,7 +64,7 @@ The first embedding call downloads the FastEmbed model (about 70 MB) into the te
 | Command | What it does |
 |---|---|
 | `pnpm dev` | runs every app in watch mode |
-| `pnpm test` | pytest for the API (needs no keys or services) |
+| `pnpm test` | pytest for the API (needs Postgres from `make services`, no keys) |
 | `pnpm lint` / `pnpm typecheck` | ESLint, tsc, ruff |
 | `pnpm build` | production build of the web app |
 | `pnpm db:migrate` / `make migrate` | applies Alembic migrations to `DATABASE_URL` |

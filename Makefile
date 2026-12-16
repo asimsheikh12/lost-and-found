@@ -10,8 +10,8 @@ setup:            ## install all JS and Python deps
 services:         ## start Postgres (pgvector) and Redis
 	docker compose up -d db redis
 
-migrate:          ## apply database migrations (needs `make services`)
-	cd apps/api && uv run alembic upgrade head
+migrate:          ## apply migrations and checkpointer tables (needs `make services`)
+	cd apps/api && uv run python -m app.migrate
 
 revision:         ## new migration from model changes: make revision m="add users"
 	cd apps/api && uv run alembic revision --autogenerate -m "$(m)"

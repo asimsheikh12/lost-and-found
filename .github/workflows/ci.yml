@@ -7,6 +7,15 @@ on:
 jobs:
   ci:
     runs-on: ubuntu-latest
+    services:
+      # Tests create and migrate their own app_test database here (tests/conftest.py).
+      postgres:
+        image: pgvector/pgvector:pg16
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s --health-timeout 5s --health-retries 15
     env:
       # Dummy keys: tests use a fake model, but settings load at import time.
       GROQ_API_KEY: test

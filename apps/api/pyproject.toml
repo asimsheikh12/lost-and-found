@@ -6,7 +6,6 @@ dependencies = [
     "alembic>=1.16",
     "arq>=0.28.0",
     "fastapi[standard]>=0.165.2",
-    "langgraph-checkpoint-postgres>=3.2.1",
     "py-core",
 ]
 
@@ -20,6 +19,7 @@ testpaths = ["tests"]
 
 [dependency-groups]
 dev = [
+    "asgi-lifespan>=2.1.0",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
     "ruff>=0.17.6",

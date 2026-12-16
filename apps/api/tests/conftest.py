@@ -1,20 +1,104 @@
 from contextlib import asynccontextmanager
 
+import psycopg
 import pytest
-from fastapi.testclient import TestClient
+from asgi_lifespan import LifespanManager
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import make_url
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.pool import NullPool
 
 from app import main
+from app import migrate as migrate_module
+from app.deps import get_session
+from core.config import get_settings
+
+
+@pytest.fixture(scope="session")
+def database_url():
+    """A throwaway `<name>_test` database, recreated and migrated once per test run.
+
+    Sync on purpose: Alembic's env.py starts its own event loop (see app/migrate.py).
+    """
+    url = make_url(get_settings().database_url)
+    test_db = f"{url.database}_test"  # always a new name, never the configured database
+    test_url = url.set(database=test_db).render_as_string(hide_password=False)
+
+    server = url.set(drivername="postgresql", database="postgres")
+    with psycopg.connect(server.render_as_string(hide_password=False), autocommit=True) as conn:
+        conn.execute(f'DROP DATABASE IF EXISTS "{test_db}" WITH (FORCE)')
+        conn.execute(f'CREATE DATABASE "{test_db}"')
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("DATABASE_URL", test_url)
+        get_settings.cache_clear()
+        migrate_module.main()
+        yield test_url
+    get_settings.cache_clear()
+
+
+@pytest.fixture(scope="session")
+def db_engine(database_url):
+    # NullPool: each test has its own event loop, and a pooled connection can't cross loops.
+    return create_async_engine(database_url, poolclass=NullPool)
 
 
 @pytest.fixture
-def client(monkeypatch):
-    """App with no Redis and no model, so tests need no keys or services."""
+async def db_session(db_engine):
+    """A session whose commits only release a savepoint; everything rolls back after the test."""
+    async with db_engine.connect() as conn:
+        outer = await conn.begin()
+        session = AsyncSession(
+            bind=conn, join_transaction_mode="create_savepoint", expire_on_commit=False
+        )
+        try:
+            yield session
+        finally:
+            await session.close()
+            await outer.rollback()
+
+
+class FakeQueue:
+    """Stands in for arq's pool and records every job, so tests can assert on what was queued."""
+
+    def __init__(self) -> None:
+        self.jobs: list[tuple[str, tuple, dict]] = []
+
+    async def enqueue_job(self, function: str, *args, **kwargs) -> None:
+        self.jobs.append((function, args, kwargs))
+
+
+@pytest.fixture
+def queue():
+    return FakeQueue()
+
+
+@pytest.fixture
+async def client(monkeypatch, db_session, queue):
+    """The app on the test's event loop, with the test's DB session and the fake queue.
+
+    Uses a fake model, so tests need no API keys.
+    """
 
     @asynccontextmanager
     async def fake_resources(app):
-        app.state.queue = None
+        app.state.queue = queue
         yield
 
+    async def test_session():
+        # Same commit/rollback contract as core.db.session_scope, on the test's session.
+        try:
+            yield db_session
+            await db_session.commit()
+        except Exception:
+            await db_session.rollback()
+            raise
+
     monkeypatch.setattr(main, "lifespan_resources", fake_resources)
-    with TestClient(main.create_app()) as c:
+    app = main.create_app()
+    app.dependency_overrides[get_session] = test_session
+    async with (
+        LifespanManager(app),
+        AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c,
+    ):
         yield c

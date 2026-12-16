@@ -18,10 +18,11 @@ services:
     image: redis:7-alpine
     ports: ["6379:6379"]
 
-  # Applies Alembic migrations, then exits. api and worker start after it succeeds.
+  # Applies Alembic migrations and creates the checkpointer tables, then exits.
+  # api and worker start after it succeeds.
   migrate:
     build: { context: ., dockerfile: apps/api/Dockerfile }
-    command: ["uv", "run", "--no-sync", "alembic", "upgrade", "head"]
+    command: ["uv", "run", "--no-sync", "python", "-m", "app.migrate"]
     env_file: [{ path: apps/api/.env, required: false }]
     environment:
       DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/app
