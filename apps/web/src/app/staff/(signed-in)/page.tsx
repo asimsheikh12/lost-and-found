@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireStaff } from "@/lib/staff-session";
 import { serverApi } from "@/lib/api";
 import { formatWait } from "@/lib/format";
-import { AutoRefresh } from "./auto-refresh";
+import { AutoRefresh } from "@/components/auto-refresh";
 
 export default async function StaffHome() {
   const staff = await requireStaff();

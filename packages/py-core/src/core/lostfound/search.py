@@ -27,17 +27,20 @@ _holder = aliased(ServiceCounter)
 _destination = aliased(ServiceCounter)
 
 
-def _summaries() -> Select:
-    """Public items with the counter to collect from: the destination while in transit."""
+def with_counters() -> Select:
+    """Items with the counter to collect from: the destination while in transit."""
     return (
         select(FoundItem, _holder, _destination)
         .join(_holder, _holder.id == FoundItem.current_service_counter_id)
         .outerjoin(_destination, _destination.id == FoundItem.destination_service_counter_id)
-        .where(FoundItem.status.in_(PUBLIC_STATUSES))
     )
 
 
-def _summary(
+def _summaries() -> Select:
+    return with_counters().where(FoundItem.status.in_(PUBLIC_STATUSES))
+
+
+def summary(
     item: FoundItem, holder: ServiceCounter, destination: ServiceCounter | None, now: datetime
 ) -> dict[str, Any]:
     counter = destination or holder
@@ -93,7 +96,7 @@ async def search_items(
     rows = {
         row[0].id: row for row in await session.execute(_summaries().where(FoundItem.id.in_(best)))
     }
-    return [_summary(*rows[i], now) for i in best if i in rows]
+    return [summary(*rows[i], now) for i in best if i in rows]
 
 
 async def get_public_item(
@@ -104,4 +107,4 @@ async def get_public_item(
     row = (
         await session.execute(_summaries().where(FoundItem.reference_code == reference_code))
     ).first()
-    return _summary(*row, now) if row else None
+    return summary(*row, now) if row else None

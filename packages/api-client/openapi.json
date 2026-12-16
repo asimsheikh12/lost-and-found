@@ -831,10 +831,330 @@
           }
         }
       }
+    },
+    "/claims": {
+      "post": {
+        "tags": [
+          "claims"
+        ],
+        "summary": "Start Claim",
+        "description": "\"This is mine\": starts a claim on a publicly searchable item.",
+        "operationId": "claims-start_claim",
+        "parameters": [
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaimStart"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimCreated"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Refused, with a typed code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/claims/{claim_id}": {
+      "get": {
+        "tags": [
+          "claims"
+        ],
+        "summary": "Get Claim",
+        "description": "The claimant's view of their claim.",
+        "operationId": "claims-get_claim",
+        "parameters": [
+          {
+            "name": "claim_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Claim Id"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassengerClaim"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such claim of yours"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/claims/{claim_id}/answers": {
+      "post": {
+        "tags": [
+          "claims"
+        ],
+        "summary": "Submit Answers",
+        "description": "One answer per question, null for \"Not sure\". Every question needs one.",
+        "operationId": "claims-submit_answers",
+        "parameters": [
+          {
+            "name": "claim_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Claim Id"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswersIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "Refused, with a typed code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such claim of yours"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/claims/{claim_id}/withdraw": {
+      "post": {
+        "tags": [
+          "claims"
+        ],
+        "summary": "Withdraw",
+        "description": "Withdraws a claim that hasn't been answered yet.",
+        "operationId": "claims-withdraw",
+        "parameters": [
+          {
+            "name": "claim_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Claim Id"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "Refused, with a typed code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such claim of yours"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AnswerIn": {
+        "properties": {
+          "question_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Question Id"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question_id",
+          "answer"
+        ],
+        "title": "AnswerIn"
+      },
+      "AnswersIn": {
+        "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerIn"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Answers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "answers"
+        ],
+        "title": "AnswersIn"
+      },
       "Body_staff-log_item": {
         "properties": {
           "photos": {
@@ -876,6 +1196,113 @@
           "display_name"
         ],
         "title": "CategoryOut"
+      },
+      "ClaimCreated": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "ClaimCreated"
+      },
+      "ClaimError": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "claim_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claim Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ClaimError"
+      },
+      "ClaimErrorResponse": {
+        "properties": {
+          "detail": {
+            "$ref": "#/components/schemas/ClaimError"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "ClaimErrorResponse"
+      },
+      "ClaimQuestion": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "not_sure": {
+            "type": "boolean",
+            "title": "Not Sure"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "answer",
+          "not_sure"
+        ],
+        "title": "ClaimQuestion"
+      },
+      "ClaimStart": {
+        "properties": {
+          "reference_code": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Reference Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reference_code"
+        ],
+        "title": "ClaimStart"
       },
       "ConfirmDraft": {
         "properties": {
@@ -1254,6 +1681,51 @@
         "title": "ItemSummary",
         "description": "A found item as passengers see it. Only public fields: never hidden details or photos."
       },
+      "PassengerClaim": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "claim_code": {
+            "type": "string",
+            "title": "Claim Code"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "item": {
+            "$ref": "#/components/schemas/ItemSummary"
+          },
+          "what_to_bring": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "What To Bring"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/ClaimQuestion"
+            },
+            "type": "array",
+            "title": "Questions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "claim_code",
+          "status",
+          "item",
+          "what_to_bring",
+          "questions"
+        ],
+        "title": "PassengerClaim",
+        "description": "Everything a claimant may see. Never verdicts, reasons, scores or the recommendation."
+      },
       "PassengerCodeRequest": {
         "properties": {
           "email": {
@@ -1480,7 +1952,7 @@
     },
     {
       "name": "auth",
-      "description": "Staff sign-in and sessions."
+      "description": "Staff and passenger sign-in, and sessions."
     },
     {
       "name": "items",
@@ -1489,6 +1961,10 @@
     {
       "name": "staff",
       "description": "Logging found items and the staff home screen."
+    },
+    {
+      "name": "claims",
+      "description": "Passengers claiming an item and answering its questions."
     }
   ]
 }

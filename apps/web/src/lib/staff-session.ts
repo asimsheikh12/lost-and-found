@@ -3,11 +3,11 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Schemas } from "@repo/api-client";
 import { serverApi } from "./api";
+import { SESSION_COOKIE } from "./session";
 
 export type Staff = Schemas["StaffMe"];
 
-// Must match SESSION_COOKIE and recovery_staff_session_hours in the API.
-export const SESSION_COOKIE = "session";
+// Must match recovery_staff_session_hours in the API.
 export const SESSION_HOURS = 12;
 
 // cache: the layout and the page both ask during one request; the API is called once.

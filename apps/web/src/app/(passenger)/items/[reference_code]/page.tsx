@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { serverApi } from "@/lib/api";
 import { formatDay } from "@/lib/format";
+import { getPassenger } from "@/lib/passenger-session";
+import { ClaimForm } from "./claim-form";
 
 export default async function ItemPage({ params }: { params: Promise<{ reference_code: string }> }) {
   const { reference_code } = await params;
@@ -9,6 +11,7 @@ export default async function ItemPage({ params }: { params: Promise<{ reference
   });
   if (response.status === 404) notFound();
   if (!item) throw new Error(`Item lookup failed with ${response.status}`);
+  const passenger = await getPassenger();
 
   return (
     <article className="py-8">
@@ -35,6 +38,8 @@ export default async function ItemPage({ params }: { params: Promise<{ reference
           <p className="mt-3 text-sm text-neutral-600 dark:text-neutral-400">Hours may differ on public holidays.</p>
         )}
       </section>
+
+      <ClaimForm referenceCode={item.reference_code} signedIn={passenger !== null} />
     </article>
   );
 }

@@ -4,9 +4,11 @@ import { createApiClient } from "@repo/api-client";
 // Server-only address of FastAPI, the same one the /api rewrite uses (next.config.ts).
 const API_INTERNAL_URL = process.env.API_INTERNAL_URL ?? "http://localhost:8000";
 
-/** The API client for Server Components and Server Actions, carrying the visitor's cookies. */
-export async function serverApi() {
-  const cookie = (await cookies()).toString();
+/** The API client for Server Components and Server Actions, carrying the visitor's cookies.
+ * Pass sessionId to use a session started in this same action: Next doesn't promise that
+ * cookies() shows a cookie set moments ago. */
+export async function serverApi(sessionId?: string) {
+  const cookie = sessionId ? `session=${sessionId}` : (await cookies()).toString();
   return createApiClient(API_INTERNAL_URL, {
     headers: cookie ? { cookie } : undefined,
     // A stuck API must end in Next's error page, not a page that never loads.
