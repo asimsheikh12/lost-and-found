@@ -1,40 +1,8 @@
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from core.db.models import PublicAccount, ServiceCounter, StaffAccount, TransitOperator
-
-
-async def add(session, row):
-    session.add(row)
-    await session.flush()
-    return row
-
-
-def operator(name: str = "Delhi Metro Rail Corporation") -> TransitOperator:
-    return TransitOperator(name=name, help_contact="155370")
-
-
-def counter(operator: TransitOperator, short_code: str, **kwargs) -> ServiceCounter:
-    return ServiceCounter(
-        transit_operator_id=operator.id,
-        short_code=short_code,
-        display_name=f"{short_code} counter",
-        station_name="Rajiv Chowk",
-        opening_hours={"mon": [["06:00", "22:00"]]},
-        location_note="Next to the ticket window, gate 4",
-        phone="011-23417910",
-        **kwargs,
-    )
-
-
-def staff(operator: TransitOperator, role: str, service_counter_id=None) -> StaffAccount:
-    return StaffAccount(
-        username=f"{role}.{service_counter_id}",
-        password_hash="not-a-real-hash",
-        role=role,
-        transit_operator_id=operator.id,
-        service_counter_id=service_counter_id,
-    )
+from core.db.models import PublicAccount
+from tests.factories import add, counter, operator, staff
 
 
 @pytest.fixture
