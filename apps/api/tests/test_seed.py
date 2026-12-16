@@ -1,8 +1,18 @@
+from datetime import UTC, datetime, timedelta
+
 from pwdlib import PasswordHash
 from sqlalchemy import func, select
 
 from app.seed import new_passwords, seed
-from core.db.models import ServiceCounter, StaffAccount, TransitOperator
+from core.crypto import decrypt
+from core.db.models import (
+    FoundItem,
+    FoundItemCustodyEvent,
+    FoundItemHiddenDetail,
+    ServiceCounter,
+    StaffAccount,
+    TransitOperator,
+)
 
 
 async def test_seed_loads_the_demo_organisation_once(db_session):
@@ -33,3 +43,25 @@ async def test_new_passwords_replaces_every_staff_password(db_session):
     for account in await db_session.scalars(select(StaffAccount)):
         assert hasher.verify(new[account.username], account.password_hash)
         assert not hasher.verify(old[account.username], account.password_hash)
+
+
+async def test_seed_loads_the_demo_inventory(db_session):
+    await seed(db_session)
+
+    items = {i.id: i for i in await db_session.scalars(select(FoundItem))}
+    assert len(items) == 300
+    assert {i.status for i in items.values()} == {"held", "unclaimed"}
+    by_time = sorted(items.values(), key=lambda i: i.handed_in_at)
+    assert [i.reference_code for i in by_time] == sorted(i.reference_code for i in by_time)
+    now = datetime.now(UTC)
+    for item in items.values():
+        assert (item.status == "unclaimed") == (now - item.handed_in_at > timedelta(days=30))
+
+    events = (await db_session.execute(select(FoundItemCustodyEvent.event_type))).scalars().all()
+    assert events.count("handed_in") == 300
+    assert events.count("marked_unclaimed") == sum(i.status == "unclaimed" for i in items.values())
+
+    # A hidden detail in the public text would hand impostors the answer (section 10).
+    for detail in await db_session.scalars(select(FoundItemHiddenDetail)):
+        value = decrypt(detail.value_encrypted)
+        assert value.lower() not in items[detail.found_item_id].public_text.lower()

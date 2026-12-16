@@ -3,22 +3,39 @@
 `python -m app.seed --new-passwords` gives every existing staff account a fresh password, for
 when the printed ones were lost.
 
-Two operators (a metro with a central office and a railway zone without one), five counters and
-their staff (CAPSTONE_ARCHITECTURE.md section 2). Staff passwords are random and printed once,
-so no working password lives in the repo. Runs only on an empty database; the demo inventory
-comes from the dataset generator.
+Two operators (a metro with a central office and a railway zone without one), five counters,
+their staff (CAPSTONE_ARCHITECTURE.md section 2) and the 300 demo items from
+evals/lostfound/datasets/inventory.jsonl. Staff passwords are random and printed once, so no
+working password lives in the repo. Runs only on an empty database.
 """
 
 import asyncio
+import json
 import secrets
 import sys
+import uuid
+from datetime import datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from pwdlib import PasswordHash
 from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.crypto import encrypt
 from core.db import session_scope
-from core.db.models import ServiceCounter, StaffAccount, TransitOperator
+from core.db.models import (
+    FoundItem,
+    FoundItemCustodyEvent,
+    FoundItemHiddenDetail,
+    ServiceCounter,
+    StaffAccount,
+    TransitOperator,
+    found_item_reference_seq,
+)
+
+INVENTORY = Path(__file__).resolve().parents[3] / "evals/lostfound/datasets/inventory.jsonl"
+IST = ZoneInfo("Asia/Kolkata")
 
 METRO_HOURS = {
     day: [["06:00", "23:00"]] for day in ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
@@ -115,6 +132,7 @@ async def seed(session: AsyncSession) -> dict[str, str] | None:
 
     hasher = PasswordHash.recommended()
     passwords: dict[str, str] = {}
+    staff_by_counter: dict[str, StaffAccount] = {}
 
     def staff_account(username: str, **fields) -> StaffAccount:
         passwords[username] = secrets.token_urlsafe(12)
@@ -133,16 +151,74 @@ async def seed(session: AsyncSession) -> dict[str, str] | None:
             service_counter = ServiceCounter(transit_operator_id=operator.id, **fields)
             session.add(service_counter)
             await session.flush()
+            staff_by_counter[fields["short_code"]] = staff_account(
+                f"{fields['short_code'].split('-')[0].lower()}.staff",
+                role="counter_staff",
+                transit_operator_id=operator.id,
+                service_counter_id=service_counter.id,
+            )
+            session.add(staff_by_counter[fields["short_code"]])
+    await session.flush()
+    await _load_inventory(session, staff_by_counter)
+    return passwords
+
+
+async def _load_inventory(session: AsyncSession, staff_by_counter: dict[str, StaffAccount]) -> None:
+    """Add the demo items as counter staff confirmed them, handed in over the past 45 days.
+    Items older than their operator's unclaimed_after_days are already unclaimed."""
+    unclaimed_after = dict(
+        (
+            await session.execute(select(TransitOperator.id, TransitOperator.unclaimed_after_days))
+        ).all()
+    )
+    now = datetime.now(IST)
+    rows = []
+    for line in INVENTORY.read_text().splitlines():
+        row = json.loads(line)
+        hour, minute = map(int, row.pop("time").split(":"))
+        handed_in = (now - timedelta(days=row.pop("days_ago"))).replace(
+            hour=hour, minute=minute, second=0, microsecond=0
+        )
+        rows.append((handed_in - timedelta(days=1) if handed_in > now else handed_in, row))
+    # Reference numbers rise with hand-in time, as at a real counter.
+    for handed_in, row in sorted(rows, key=lambda pair: pair[0]):
+        staff = staff_by_counter[row.pop("counter")]
+        unclaimed_at = handed_in + timedelta(days=unclaimed_after[staff.transit_operator_id])
+        number = await session.scalar(found_item_reference_seq.next_value())
+        item = FoundItem(
+            id=uuid.uuid4(),  # known before the insert, so the child rows need no flush per item
+            reference_code=f"LF-{handed_in.year}-{number:05d}",
+            created_at=handed_in,
+            handed_in_at=handed_in,
+            current_service_counter_id=staff.service_counter_id,
+            status="unclaimed" if unclaimed_at < now else "held",
+            reviewed_by_staff_id=staff.id,
+            reviewed_at=handed_in + timedelta(minutes=20),
+            **{k: v for k, v in row.items() if k != "hidden_details"},
+        )
+        session.add(item)
+        session.add_all(
+            FoundItemHiddenDetail(
+                found_item_id=item.id, detail_kind=kind, value_encrypted=encrypt(value)
+            )
+            for kind, value in row["hidden_details"]
+        )
+        session.add(
+            FoundItemCustodyEvent(
+                found_item_id=item.id,
+                event_type="handed_in",
+                to_service_counter_id=staff.service_counter_id,
+                recorded_by_staff_id=staff.id,
+                created_at=handed_in,
+            )
+        )
+        if item.status == "unclaimed":
             session.add(
-                staff_account(
-                    f"{fields['short_code'].split('-')[0].lower()}.staff",
-                    role="counter_staff",
-                    transit_operator_id=operator.id,
-                    service_counter_id=service_counter.id,
+                FoundItemCustodyEvent(
+                    found_item_id=item.id, event_type="marked_unclaimed", created_at=unclaimed_at
                 )
             )
     await session.flush()
-    return passwords
 
 
 async def new_passwords(session: AsyncSession) -> dict[str, str]:
