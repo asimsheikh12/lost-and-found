@@ -1,4 +1,6 @@
-from sqlalchemy import MetaData
+from datetime import datetime
+
+from sqlalchemy import DateTime, MetaData, Text
 from sqlalchemy.orm import DeclarativeBase
 
 # Fixed constraint names, so Alembic migrations are stable across machines.
@@ -15,3 +17,5 @@ class Base(DeclarativeBase):
     """Base class for every ORM model. Alembic reads `Base.metadata` to autogenerate migrations."""
 
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
+    # Every timestamp is timestamptz and every string is text (CAPSTONE_ARCHITECTURE.md 5.2).
+    type_annotation_map = {datetime: DateTime(timezone=True), str: Text()}
