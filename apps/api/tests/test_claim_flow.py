@@ -203,3 +203,24 @@ async def test_nobody_else_can_see_or_touch_a_claim(client, db_session, redis, i
 
 async def test_signing_in_is_required(client, item):
     assert (await start(client, item)).status_code == 401
+    assert (await client.get("/claims/mine")).status_code == 401
+
+
+async def test_my_claims_lists_only_mine_newest_first(client, db_session, redis, item, passenger):
+    first = (await start(client, item)).json()["id"]
+    await client.post(f"/claims/{first}/withdraw")
+    second = (await start(client, item)).json()["id"]
+    await db_session.execute(  # both claims share one transaction clock in tests
+        update(Claim).where(Claim.id == first).values(created_at=func.now() - timedelta(days=1))
+    )
+    mine = (await client.get("/claims/mine")).json()
+
+    assert [(c["id"], c["status"]) for c in mine] == [
+        (second, "awaiting_answers"),
+        (first, "withdrawn"),
+    ]
+    assert mine[0]["claim_code"][:2] == "C-"
+    assert mine[0]["item"]["reference_code"] == item.reference_code
+
+    await sign_in(client, db_session, redis, "someone@example.com")
+    assert (await client.get("/claims/mine")).json() == []

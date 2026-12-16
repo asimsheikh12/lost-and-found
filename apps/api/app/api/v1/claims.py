@@ -17,6 +17,7 @@ from app.schemas.claims import (
     ClaimLookup,
     ClaimStart,
     Decision,
+    MyClaim,
     PassengerClaim,
     QueuedClaim,
     RequestProof,
@@ -153,6 +154,12 @@ async def decide(claim_id: uuid.UUID, body: Decision, staff: CurrentStaff, sessi
         raise HTTPException(409, {"code": "transition_refused", "message": str(e)}) from e
     except ClaimRefused as e:
         raise _refused(e) from e
+
+
+@router.get("/claims/mine", response_model=list[MyClaim])
+async def my_claims(passenger: CurrentPassenger, session: Session):
+    """The passenger's claims for /me, newest first."""
+    return await claims.claims_of(session, passenger, datetime.now(UTC))
 
 
 @router.get("/claims/{claim_id}", response_model=PassengerClaim, responses=NOT_FOUND)

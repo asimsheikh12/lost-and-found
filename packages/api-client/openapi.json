@@ -1316,6 +1316,60 @@
         }
       }
     },
+    "/claims/mine": {
+      "get": {
+        "tags": [
+          "claims"
+        ],
+        "summary": "My Claims",
+        "description": "The passenger's claims for /me, newest first.",
+        "operationId": "claims-my_claims",
+        "parameters": [
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MyClaim"
+                  },
+                  "title": "Response Claims-My Claims"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/claims/{claim_id}": {
       "get": {
         "tags": [
@@ -2183,6 +2237,41 @@
         ],
         "title": "ItemSummary",
         "description": "A found item as passengers see it. Only public fields: never hidden details or photos."
+      },
+      "MyClaim": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "claim_code": {
+            "type": "string",
+            "title": "Claim Code"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "item": {
+            "$ref": "#/components/schemas/ItemSummary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "claim_code",
+          "status",
+          "started_at",
+          "item"
+        ],
+        "title": "MyClaim",
+        "description": "One line on /me."
       },
       "PassengerClaim": {
         "properties": {

@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints
@@ -56,6 +57,16 @@ class PassengerClaim(BaseModel):
     proof_requested: list[str]  # "Come back with more proof", in plain words
     rejection_reason: str | None
     help_contact: str | None  # for a dispute, once rejected or handed over to someone else
+
+
+class MyClaim(BaseModel):
+    """One line on /me."""
+
+    id: uuid.UUID
+    claim_code: str
+    status: str
+    started_at: datetime
+    item: ItemSummary
 
 
 def _known_proof(keys: list[str]) -> list[str]:

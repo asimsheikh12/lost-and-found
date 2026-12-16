@@ -488,6 +488,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/claims/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Claims
+         * @description The passenger's claims for /me, newest first.
+         */
+        get: operations["claims-my_claims"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/claims/{claim_id}": {
         parameters: {
             query?: never;
@@ -768,6 +788,27 @@ export interface components {
             location_note: string;
             /** Map Url */
             map_url: string | null;
+        };
+        /**
+         * MyClaim
+         * @description One line on /me.
+         */
+        MyClaim: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Claim Code */
+            claim_code: string;
+            /** Status */
+            status: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            item: components["schemas"]["ItemSummary"];
         };
         /**
          * PassengerClaim
@@ -1834,6 +1875,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClaimErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "claims-my_claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyClaim"][];
                 };
             };
             /** @description Validation Error */

@@ -239,6 +239,30 @@ async def claim_for_claimant(
     }
 
 
+async def claims_of(
+    session: AsyncSession, claimant: PublicAccount, now: datetime
+) -> list[dict[str, Any]]:
+    """The claimant's claims for /me, newest first. Assisted claims have no claimant_id, so
+    they never show here."""
+    rows = await session.execute(
+        with_counters()
+        .add_columns(Claim)
+        .join(Claim, Claim.found_item_id == FoundItem.id)
+        .where(Claim.claimant_id == claimant.id)
+        .order_by(Claim.created_at.desc())
+    )
+    return [
+        {
+            "id": claim.id,
+            "claim_code": show_code(claim.claim_code),
+            "status": claim.status,
+            "started_at": claim.created_at,
+            "item": summary(item, holder, destination, now),
+        }
+        for item, holder, destination, claim in rows
+    ]
+
+
 # --- Staff side -------------------------------------------------------------------------------
 
 
