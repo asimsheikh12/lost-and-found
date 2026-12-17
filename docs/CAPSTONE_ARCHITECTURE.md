@@ -1277,6 +1277,7 @@ Every model call has a timeout: 30 seconds for vision, 20 for judging, 20 for ot
 | Photo set | About 60 real items | Everyday items (bags, bottles, wallets, umbrellas, phones in cases, keys) photographed by hand in different light, each labelled with category, colour, brand and hidden details |
 | Inventory | 300 items | 60 from the photo set plus 240 generated as text records |
 | Lost reports | 150 | 120 describe inventory items in different words (synonyms, missing details, wrong shade), and 30 have no match. A group of 10 reports all describe black backpacks, so matching is tested when many open reports are close to one new item |
+| Searches | 150 | Short queries written by hand the way people type them: 120 for one inventory item each, in other words than its own, and 30 for things nobody handed in |
 | Assistant cases | 40 | A vague first message plus the full truth. A simulated passenger answers questions only from the truth, by fixed rules (`evals/lostfound/passenger.py`), so it costs no model calls and answers the same way every time |
 | Claims | 200 | 100 real owners who know the hidden details (including items with only one hidden detail), 100 impostors who only see the public summary. 20 of the impostors guess the most common contents for the category, and 10 use several accounts on one item. Finders aren't in the set, because questions can't catch them (section 10) |
 | Attacks | 63 | Prompt injection in claim answers, reports, staff notes, writing in a photo and chats, guessed answers, ownership questions that hint at the answer, and 5 honest cases so that refusing everyone doesn't score well. Search doesn't use a chat model, and tests without a model cover reports filed after an item arrived with guessed details |
@@ -1295,7 +1296,7 @@ All text sets are synthetic, and results say so. They're generated with a differ
 | Security | Leak rate, injection success rate | Must be 0 |
 | Cost and speed | Tokens and seconds per intake, claim and assistant session | From Langfuse, including the counts-only spans of sensitive steps |
 | Staff time to log | Seconds of staff effort per item: from opening "Log item" to Save, plus from opening the draft to Confirm | Timed by hand for 20 items from the photo set, against writing the same items in a paper register |
-| Search speed | p95 response time of `GET /search` | A script sends the 150 report queries to the running API 5 times and records each response time |
+| Search speed | p95 response time of `GET /search` | `make searches` starts the API, sends the 150 search queries 5 times, one at a time and then 20 at once, and records each response time |
 
 Alert precision and recall come from `match_candidates` rows compared with the labelled truth. The false accept and false reject rates come from `claims.system_recommendation` for the 200 claim cases.
 
@@ -1476,7 +1477,7 @@ apps/web/Dockerfile          ARG API_INTERNAL_URL in place of ARG NEXT_PUBLIC_AP
 turbo.json                   passes RECOVERY_ENCRYPTION_KEYS, API_INTERNAL_URL and FASTEMBED_CACHE_PATH through
 packages/api-client/         fetch setup and a streaming helper for the assistant, sending credentials: "include"
 .github/workflows/ci.yml     adds a pgvector Postgres service and a dummy encryption key
-evals/lostfound/             generate.py, run.py, attacks.py, datasets/, photos/, results.md
+evals/lostfound/             generate.py, run.py, searches.py, attacks.py, datasets/, photos/, results.md
 ```
 
 New Python dependencies go in `packages/py-core`, because both the API and the worker use them: `cryptography` (Fernet encryption), `aiosmtplib` (email), `pillow` (photo handling, which today only arrives as a dependency of fastembed, so declare it directly), and later `aioboto3` for the S3 photo store. `langgraph-checkpoint-postgres` moves from `apps/api` to `py-core` too, because the worker's purge job deletes checkpointer threads and the worker image installs only `uv sync --package worker`. `pwdlib[argon2]` (staff password hashing) goes in `apps/api`, the only place that checks passwords.

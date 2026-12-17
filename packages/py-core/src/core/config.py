@@ -58,8 +58,9 @@ class Settings(BaseSettings):
 
     recovery_search_candidates: int = 20  # taken from each of the vector and keyword lists
     recovery_rrf_k: int = 60  # reciprocal rank fusion constant
-    # shortcut: picked from a handful of real-model scores; tune it with the search evaluation.
-    recovery_search_min_similarity: float = 0.6  # vector hits below this aren't shown
+    # Vector hits below this aren't shown. Tuned with `make searches`: lower shows unrelated items
+    # when nothing fits, higher starts to lose right ones. Another embedding model needs its own.
+    recovery_search_min_similarity: float = 0.66
     # Searches and item pages together, per internet address. Many phones can share one.
     recovery_search_per_ip_minute: int = 200
     recovery_search_per_ip_hour: int = 2000
