@@ -319,10 +319,15 @@ async def confirm(
         "found_location": body.found_location.strip(),
     }
     hidden = [(d.detail_kind, d.value.strip()) for d in body.hidden_details if d.value.strip()]
-    leaked = leaking_fields(public, [v for _, v in hidden])
+    leaked = leaking_fields(public, hidden)
     if leaked:
-        label = FIELD_LABELS[leaked[0]]
-        raise HTTPException(422, f"{label} mentions a hidden detail. Remove it, then confirm.")
+        field = {leaked[0]: public[leaked[0]]}
+        value = next(v for kind, v in hidden if leaking_fields(field, [(kind, v)]))
+        raise HTTPException(
+            422,
+            f'{FIELD_LABELS[leaked[0]]} gives away the hidden detail "{value}". '
+            "Reword it, then confirm.",
+        )
     item = await _locked(session, reference_code, staff)
     shelf = body.shelf_location and body.shelf_location.strip() or None
     fields = {"category_slug": body.category_slug, **public, "shelf_location": shelf}

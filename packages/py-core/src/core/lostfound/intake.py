@@ -19,7 +19,7 @@ from core.db.models import FoundItem, FoundItemHiddenDetail, FoundItemPhoto
 from core.llm import get_vision_model
 from core.lostfound import custody
 from core.lostfound.categories import CATEGORIES, DETAIL_KINDS
-from core.lostfound.guards import id_last4, leaking_fields
+from core.lostfound.guards import as_data, id_last4, leaking_fields
 from core.lostfound.photos import read_photo
 from core.prompts import load_prompt
 
@@ -63,7 +63,7 @@ def _prompt() -> str:
 async def _ask_model(images: list[bytes], note: str) -> VisionDraft:
     """One call with every photo and the note; one more if the answer doesn't validate."""
     model = get_vision_model().bind(response_format={"type": "json_object"})
-    note_text = f"Staff note: <note>{note}</note>" if note else "No staff note."
+    note_text = f"Staff note: {as_data('note', note)}" if note else "No staff note."
     messages: list[BaseMessage] = [
         SystemMessage(_prompt()),
         HumanMessage(
@@ -112,7 +112,7 @@ def _redact(draft: VisionDraft) -> tuple[dict, list[HiddenDetail], bool]:
         "brand": draft.brand,
         "found_location": draft.found_location,
     }
-    leaked = leaking_fields(public, [d.value for d in hidden])
+    leaked = leaking_fields(public, [(d.detail_kind, d.value) for d in hidden])
     for name in leaked:
         public[name] = None
     if public["public_summary"] is None:  # rebuilt from fields that are already safe

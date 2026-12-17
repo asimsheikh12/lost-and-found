@@ -27,6 +27,7 @@ from core.db.models import (
 from core.llm import get_chat_model
 from core.lostfound import messages
 from core.lostfound.categories import CATEGORIES
+from core.lostfound.guards import as_data
 from core.lostfound.intake import TryAgainLater
 from core.prompts import load_prompt
 
@@ -77,7 +78,7 @@ def recommend(judged: list[Judged], min_correct: int) -> tuple[float | None, str
 async def _ask_model(sets: list[tuple[str, str, str]]) -> list[_Judged]:
     model = get_chat_model().bind(response_format={"type": "json_object"}, temperature=0)
     listed = "\n".join(
-        f"{i}. Question: {q}\n   True detail: {truth}\n   Claimant's answer: <answer>{a}</answer>"
+        f"{i}. Question: {q}\n   True detail: {truth}\n   Claimant's answer: {as_data('answer', a)}"
         for i, (q, truth, a) in enumerate(sets, 1)
     )
     reply = await model.ainvoke(

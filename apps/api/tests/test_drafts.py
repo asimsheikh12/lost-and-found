@@ -102,11 +102,13 @@ async def test_confirm_puts_the_item_on_the_shelf(client, db_session, draft, cou
 
 
 async def test_confirm_refuses_a_public_field_that_names_a_hidden_detail(client, db_session, draft):
-    leaky = CONFIRM | {"public_summary": "Navy backpack, name tag says Priya Sharma"}
+    leaky = CONFIRM | {"public_summary": "Navy backpack, name tag says Priya"}
     response = await client.post(f"/found-items/{draft}/confirm", json=leaky)
 
     assert response.status_code == 422
-    assert response.json()["detail"].startswith("The public summary mentions a hidden detail")
+    assert response.json()["detail"] == (
+        'The public summary gives away the hidden detail "Priya Sharma". Reword it, then confirm.'
+    )
     assert (await item(db_session, draft)).status == "awaiting_review"
 
 

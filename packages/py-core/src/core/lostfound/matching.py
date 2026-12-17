@@ -31,6 +31,7 @@ from core.db.models import (
     ServiceCounter,
 )
 from core.llm import get_chat_model
+from core.lostfound.guards import as_data
 from core.lostfound.hours import IST
 from core.lostfound.indexing import embed
 from core.lostfound.intake import MAX_ATTEMPTS, TryAgainLater
@@ -174,7 +175,7 @@ async def _ask_model(pair: _Pair) -> _Check:
     if pair.hidden_details:
         lines.append(f"Details only staff know: {pair.hidden_details}")
     lines += [
-        f"Lost report: <report>{report.search_text}</report>",
+        f"Lost report: {as_data('report', report.search_text or '')}",
         f"Lost on: {f'{report.lost_on:%d %B %Y}' if report.lost_on else 'not given'}",
     ]
     reply = await model.ainvoke(

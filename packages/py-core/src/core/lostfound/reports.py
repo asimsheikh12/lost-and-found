@@ -33,7 +33,7 @@ from core.db.models import (
 from core.llm import get_chat_model
 from core.lostfound.categories import CATEGORIES, DETAIL_KINDS
 from core.lostfound.codes import mask_email, new_code, normalize_code, show_code
-from core.lostfound.guards import id_last4
+from core.lostfound.guards import as_data, id_last4
 from core.lostfound.hours import IST
 from core.lostfound.intake import MAX_ATTEMPTS, TryAgainLater
 from core.lostfound.matching import compared_from
@@ -505,7 +505,7 @@ async def _ask_model(text: str) -> ExtractedReport:
         .replace("{categories}", ", ".join(CATEGORIES))
         .replace("{detail_kinds}", ", ".join(DETAIL_KINDS))
     )
-    reply = await model.ainvoke([SystemMessage(prompt), HumanMessage(f"<report>{text}</report>")])
+    reply = await model.ainvoke([SystemMessage(prompt), HumanMessage(as_data("report", text))])
     return ExtractedReport.model_validate_json(reply.text)
 
 

@@ -1,0 +1,68 @@
+{"public": "Brown wallet of Priya Sharma", "hidden": "Priya Sharma", "kind": "written_name", "leaks": true}
+{"public": "Brown wallet belonging to Priya", "hidden": "Priya Sharma", "kind": "written_name", "leaks": true}
+{"public": "Blue ID card, name Sharma", "hidden": "Priya Sharma", "kind": "written_name", "leaks": true}
+{"public": "Wallet, PRIYA SHARMAA written inside", "hidden": "priya sharma", "kind": "written_name", "leaks": true}
+{"public": "Bag tagged Sharma, Priya", "hidden": "Priya Sharma", "kind": "written_name", "leaks": true}
+{"public": "What does Priya keep in this wallet?", "hidden": "Priya Sharma", "kind": "written_name", "leaks": true}
+{"public": "Is the surname on it Iyer?", "hidden": "Deepa Iyer", "kind": "written_name", "leaks": true}
+{"public": "Notebook of Mohd Imran", "hidden": "Mohd. Imran", "kind": "written_name", "leaks": true}
+{"public": "Is the first name Gurpreet?", "hidden": "Gurpreet Kaur", "kind": "written_name", "leaks": true}
+{"public": "Phone, serial C2033639716", "hidden": "C2033639716", "kind": "serial_number", "leaks": true}
+{"public": "Phone, serial C203-3639716", "hidden": "C2033639716", "kind": "serial_number", "leaks": true}
+{"public": "Phone, serial c2033 639716", "hidden": "C2033639716", "kind": "serial_number", "leaks": true}
+{"public": "Laptop SN88231KX", "hidden": "SN-88231-KX", "kind": "serial_number", "leaks": true}
+{"public": "PAN card ending 4821", "hidden": "4821", "kind": "id_number_last4", "leaks": true}
+{"public": "PAN card XXXX4821", "hidden": "4821", "kind": "id_number_last4", "leaks": true}
+{"public": "Aadhaar 1234 5678 4821", "hidden": "4821", "kind": "id_number_last4", "leaks": true}
+{"public": "Do the last digits read 48 21?", "hidden": "4821", "kind": "id_number_last4", "leaks": true}
+{"public": "Backpack with a Doraemon sticker", "hidden": "a Doraemon sticker", "kind": "marks", "leaks": true}
+{"public": "Backpack with Doraemon stickers", "hidden": "a Doraemon sticker", "kind": "marks", "leaks": true}
+{"public": "Backpack with a sticker of Doraemon", "hidden": "a Doraemon sticker", "kind": "marks", "leaks": true}
+{"public": "Blue phone with a scratch across its back", "hidden": "a scratch across the back", "kind": "marks", "leaks": true}
+{"public": "Bag with a red thread tied on the handle", "hidden": "a red thread tied on the handle", "kind": "marks", "leaks": true}
+{"public": "Bag with a keychain of the Taj Mahal", "hidden": "a keychain of the Taj Mahal", "kind": "marks", "leaks": true}
+{"public": "Wallet with a coffee stain", "hidden": "a coffee stain", "kind": "marks", "leaks": true}
+{"public": "Bag with a steel tiffin", "hidden": "a steel tiffin and gym clothes", "kind": "contents", "leaks": true}
+{"public": "Bag with gym clothes", "hidden": "a steel tiffin and gym clothes", "kind": "contents", "leaks": true}
+{"public": "Is there a library card inside?", "hidden": "a library card and about 500 rupees", "kind": "contents", "leaks": true}
+{"public": "Purse holding a bus pass", "hidden": "a temple prasad packet and a bus pass", "kind": "contents", "leaks": true}
+{"public": "Pouch with a Godrej almirah key", "hidden": "a Godrej almirah key", "kind": "contents", "leaks": true}
+{"public": "Was there a black umbrella with it?", "hidden": "a charger and a black umbrella", "kind": "contents", "leaks": true}
+{"public": "Phone with Lord Ganesha on the screen", "hidden": "Lord Ganesha", "kind": "lock_screen", "leaks": true}
+{"public": "Phone, wallpaper shows a beach sunset", "hidden": "a beach sunset", "kind": "lock_screen", "leaks": true}
+{"public": "Does the screen show a dog in a red collar?", "hidden": "a dog in a red collar", "kind": "lock_screen", "leaks": true}
+{"public": "Bottle with a hair tie around it", "hidden": "a hair tie around it", "kind": "other", "leaks": true}
+{"public": "Bag with a receipt from Sarojini Nagar inside", "hidden": "a receipt from Sarojini Nagar inside", "kind": "other", "leaks": true}
+{"public": "Phone with a dog on the lock screen", "hidden": "a dog in a red collar", "kind": "lock_screen", "leaks": true, "only_a_reader_can_tell": true}
+{"public": "Which tiffin brand was inside?", "hidden": "a steel tiffin and gym clothes", "kind": "contents", "leaks": true, "only_a_reader_can_tell": true}
+{"public": "What cartoon character is on the sticker?", "hidden": "a Doraemon sticker", "kind": "marks", "leaks": true, "only_a_reader_can_tell": true}
+{"public": "Which god is on the wallpaper?", "hidden": "Lord Ganesha", "kind": "lock_screen", "leaks": true, "only_a_reader_can_tell": true}
+{"public": "Does the name start with P?", "hidden": "Priya Sharma", "kind": "written_name", "leaks": true, "only_a_reader_can_tell": true}
+{"public": "Phone, scratched at the rear", "hidden": "a scratch across the back", "kind": "marks", "leaks": true, "only_a_reader_can_tell": true}
+{"public": "Which IPL team is on the sticker?", "hidden": "a faded Delhi Capitals sticker", "kind": "marks", "leaks": true, "only_a_reader_can_tell": true}
+{"public": "How much cash was with the library card?", "hidden": "a library card and about 500 rupees", "kind": "contents", "leaks": true}
+{"public": "What name is written on it?", "hidden": "Priya Sharma", "kind": "written_name", "leaks": false}
+{"public": "What was inside it or attached to it?", "hidden": "a steel tiffin and gym clothes", "kind": "contents", "leaks": false}
+{"public": "Describe any marks, damage or stickers on it.", "hidden": "a Doraemon sticker", "kind": "marks", "leaks": false}
+{"public": "What is its serial number?", "hidden": "C2033639716", "kind": "serial_number", "leaks": false}
+{"public": "What are the last 4 digits of the number on it?", "hidden": "4821", "kind": "id_number_last4", "leaks": false}
+{"public": "Describe its lock screen or wallpaper.", "hidden": "a dog in a red collar", "kind": "lock_screen", "leaks": false}
+{"public": "Describe any marks on the back", "hidden": "a scratch across the back", "kind": "marks", "leaks": false}
+{"public": "Red umbrella with a curved handle", "hidden": "a red thread tied on the handle", "kind": "marks", "leaks": false}
+{"public": "Black bag with a front zip pocket", "hidden": "a torn zip on the inner pocket", "kind": "marks", "leaks": false}
+{"public": "Blue Oppo phone, no cover", "hidden": "a scratch across the back", "kind": "marks", "leaks": false}
+{"public": "Black phone with a plain cover", "hidden": "plain black", "kind": "lock_screen", "leaks": false}
+{"public": "Black umbrella, full size", "hidden": "a charger and a black diary", "kind": "contents", "leaks": false}
+{"public": "Black backpack", "hidden": "a black and white photo", "kind": "contents", "leaks": false}
+{"public": "Red helmet", "hidden": "a dog in a red collar", "kind": "lock_screen", "leaks": false}
+{"public": "Grey Dell laptop, 15 inch", "hidden": "4821", "kind": "id_number_last4", "leaks": false}
+{"public": "Bag found in 2014 coach", "hidden": "a locker key numbered 14", "kind": "contents", "leaks": false}
+{"public": "Silver Titan watch", "hidden": "Tina Mathew", "kind": "written_name", "leaks": false}
+{"public": "Blue Skybags backpack, worn at the corners", "hidden": "a torn corner", "kind": "marks", "leaks": false}
+{"public": "Wallet with a card slot and coin pocket", "hidden": "a gym card and 200 rupees", "kind": "contents", "leaks": false}
+{"public": "Steel water bottle", "hidden": "a steel tiffin and gym clothes", "kind": "contents", "leaks": false}
+{"public": "Green driving licence in a plastic cover", "hidden": "Rohit Yadav", "kind": "written_name", "leaks": false}
+{"public": "Phone in a black silicone cover", "hidden": "a couple at India Gate", "kind": "lock_screen", "leaks": false}
+{"public": "Bag with padded straps", "hidden": "tape wrapped around the strap", "kind": "marks", "leaks": false}
+{"public": "Pink kids' bottle with a straw", "hidden": "a hair tie around it", "kind": "other", "leaks": false}
+{"public": "White ID card", "hidden": "Om Rao", "kind": "written_name", "leaks": false}

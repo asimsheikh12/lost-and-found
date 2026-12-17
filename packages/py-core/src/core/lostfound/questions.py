@@ -83,8 +83,10 @@ async def write_questions(
         log.warning("question writing failed: %s", type(e).__name__)  # no content: it's private
         return fallback
     return [
-        fallback[i] if revealed or leaks(q, value) else (q, "generated")
-        for i, (q, revealed, (_, value)) in enumerate(zip(generated, reveals, details, strict=True))
+        template if revealed or leaks(q, value, kind) else (q, "generated")
+        for template, q, revealed, (kind, value) in zip(
+            fallback, generated, reveals, details, strict=True
+        )
     ]
 
 
