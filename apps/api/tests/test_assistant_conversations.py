@@ -5,10 +5,11 @@ from datetime import timedelta
 
 import pytest
 from fastapi import HTTPException, Response
+from sqlalchemy import select
 
 from app.assistant import own_conversation, start_conversation
 from core.config import get_settings
-from core.db.models import AssistantConversation
+from core.db.models import AssistantConversation, LostReport
 from core.lostfound import assistant
 from tests.test_assistant import Script, save, use
 from tests.test_claim_flow import sign_in
@@ -196,3 +197,55 @@ async def test_a_message_moves_the_date_the_chat_is_deleted_from(client, db_sess
 
     await db_session.refresh(chat)
     assert chat.last_message_at > long_ago
+
+
+TEXT = "A purple umbrella with a sticker."
+
+
+@pytest.fixture
+async def send_report(client, db_session, redis, model, queue):
+    """Chats while signed out, signs in, and sends the report. Returns it and the job queued."""
+    *_, op = await make_items(db_session)
+    chat_id = (await start(client)).json()["id"]
+    model.answers[:] = [
+        save(english_text=TEXT, category_slug="umbrella", specific_details={"marks": "sticker"}),
+        "Which day?",
+    ]
+    await client.post(f"/assistant/conversations/{chat_id}/messages", json={"text": "umbrella"})
+    await sign_in(client, db_session, redis, "asha@example.com")
+
+    async def send(text):
+        fields = {"text": text, "lost_on": "2026-12-14", "lost_location": "Saket"}
+        body = {"transit_operator_id": str(op.id), "conversation_id": chat_id} | fields
+        assert (await client.post("/lost-reports", json=body)).status_code == 201
+        [(job, _, _)] = queue.jobs
+        report = await db_session.scalar(select(LostReport))
+        await db_session.refresh(report)
+        return report, job
+
+    return send
+
+
+async def test_an_unchanged_draft_opens_at_once_with_the_assistants_fields(send_report):
+    report, job = await send_report(TEXT.replace(" with", "\r\nwith"))  # as a browser sends it
+
+    assert (report.status, job) == ("open", "index_and_match_lost_report")
+    assert (report.category_slug, report.specific_details) == ("umbrella", {"marks": "sticker"})
+    for part in ("umbrella", "Saket", "sticker", "purple"):
+        assert part in report.search_text
+
+
+async def test_a_corrected_draft_is_read_again(send_report):
+    report, job = await send_report("A green umbrella with a sticker.")
+
+    assert (report.status, job) == ("processing", "extract_lost_report")
+    assert report.category_slug is None and report.english_text is None
+
+
+async def test_someone_elses_chat_adds_nothing_to_a_report(client, send_report):
+    client.cookies.delete("device_id")
+
+    report, job = await send_report(TEXT)
+
+    assert (report.status, job) == ("processing", "extract_lost_report")
+    assert report.category_slug is None

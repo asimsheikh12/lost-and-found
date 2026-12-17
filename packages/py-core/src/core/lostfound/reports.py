@@ -65,13 +65,16 @@ async def file_report(
     text: str,
     lost_on: date,
     lost_location: str | None,
+    draft: "ExtractedReport | None" = None,
 ) -> LostReport:
-    """Saves the report as `processing`. The caller queues extract_lost_report after the commit.
-    Raises LookupError for an unknown operator."""
+    """Saves the report as `processing`, and the caller queues extract_lost_report after the
+    commit. With the assistant's `draft` of this same text there's nothing left to read: the
+    report is `open`, and the caller queues index_and_match_lost_report. Raises LookupError for
+    an unknown operator."""
     if await session.get(TransitOperator, transit_operator_id) is None:
         raise LookupError(transit_operator_id)
     await _check_limits(session, reporter.id)
-    return await _save_report(
+    report = await _save_report(
         session,
         reporter_id=reporter.id,
         transit_operator_id=transit_operator_id,
@@ -79,6 +82,12 @@ async def file_report(
         lost_on=lost_on,
         lost_location=lost_location,
     )
+    # Words only: a browser's form changes line breaks. If they edited the text, the draft's
+    # fields may no longer be true, so the report is read again.
+    if draft and (draft.english_text or "").split() == text.split():
+        await _open_as_read(session, report, draft)
+        await session.refresh(report)
+    return report
 
 
 async def file_walk_in_report(
@@ -526,7 +535,10 @@ async def extract_lost_report(session: AsyncSession, report_id: uuid.UUID) -> No
             session, report, {"extraction_failed_attempts": attempts}, [text, report.lost_location]
         )
         return
+    await _open_as_read(session, report, found)
 
+
+async def _open_as_read(session: AsyncSession, report: LostReport, found: ExtractedReport) -> None:
     details = {
         kind: id_last4(value) if kind == "id_number_last4" else value
         for kind, value in found.specific_details.items()

@@ -5,7 +5,7 @@ import { formText } from "@/lib/form";
 import { refusal } from "@/lib/passenger-session";
 import { signInStep, type SignInState } from "@/lib/sign-in";
 
-const FIELDS = ["transit_operator_id", "text", "lost_on", "lost_location"] as const;
+const FIELDS = ["transit_operator_id", "text", "lost_on", "lost_location", "conversation_id"] as const;
 export type ReportFields = Record<(typeof FIELDS)[number], string>;
 // React empties a form after its action, so what was typed comes back in `fields`.
 export type ReportFormState = SignInState & { fields: ReportFields; sentCode?: string; limit?: boolean };
@@ -16,7 +16,9 @@ export async function reportAction(state: ReportFormState, formData: FormData): 
   const signIn = await signInStep(state, formData);
   if (signIn.show) return { ...signIn.show, fields };
 
-  const { data, error, response } = await (await serverApi(signIn.sessionId)).POST("/lost-reports", { body: fields });
+  const { data, error, response } = await (await serverApi(signIn.sessionId)).POST("/lost-reports", {
+    body: { ...fields, conversation_id: fields.conversation_id || null },
+  });
   if (data) return { stage: "start", email: state.email, fields, sentCode: data.report_code };
   if (response.status === 401) return { stage: "email", email: "", fields, error: "Please sign in again." };
   const message =

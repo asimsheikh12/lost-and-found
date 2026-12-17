@@ -26,6 +26,8 @@ class ReportIn(WalkInReport):
     """The same from a passenger, who says which network."""
 
     transit_operator_id: uuid.UUID
+    # The assistant's chat this report comes from. Its draft is read here, never from the browser.
+    conversation_id: uuid.UUID | None = None
 
 
 class ReportCreated(BaseModel):

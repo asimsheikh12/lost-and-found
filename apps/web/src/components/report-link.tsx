@@ -3,6 +3,8 @@
 import Link from "next/link";
 
 export const SEARCH_TEXT_KEY = "report-text";
+// The assistant's chat, kept for this tab: coming back from an item's page, or a reload, shows it.
+export const CHAT_KEY = "report-chat";
 
 /** Opens the report form with the search text filled in. The text goes through sessionStorage, so
  * the report page's address never holds a description that might name someone. */

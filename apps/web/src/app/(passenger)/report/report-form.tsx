@@ -4,14 +4,16 @@ import Link from "next/link";
 import { useActionState, useEffect, useRef } from "react";
 import { button, input, SignInFields } from "@/components/sign-in-fields";
 import { ReportFields } from "@/components/report-fields";
-import { SEARCH_TEXT_KEY } from "@/components/report-link";
-import { reportAction, type ReportFormState } from "./actions";
+import { CHAT_KEY, SEARCH_TEXT_KEY } from "@/components/report-link";
+import { reportAction, type ReportFields as Fields, type ReportFormState } from "./actions";
 
-export function ReportForm({ networks, today, signedIn }: { networks: [string, string][]; today: string; signedIn: boolean }) {
+type Props = { fields: Fields; networks: [string, string][]; today: string; signedIn: boolean };
+
+export function ReportForm({ fields: initial, networks, today, signedIn }: Props) {
   const [state, action, pending] = useActionState<ReportFormState, FormData>(reportAction, {
     stage: signedIn ? "start" : "email",
     email: "",
-    fields: { transit_operator_id: (networks.length === 1 && networks[0]?.[0]) || "", text: "", lost_on: "", lost_location: "" },
+    fields: initial,
   });
   const { fields } = state;
   const textRef = useRef<HTMLTextAreaElement>(null);
@@ -22,6 +24,12 @@ export function ReportForm({ networks, today, signedIn }: { networks: [string, s
     sessionStorage.removeItem(SEARCH_TEXT_KEY);
     if (searched && textRef.current && !textRef.current.value) textRef.current.value = searched;
   }, []);
+
+  // The chat is done with, so the next loss starts a new one.
+  const sentFromChat = Boolean(state.sentCode && fields.conversation_id);
+  useEffect(() => {
+    if (sentFromChat) sessionStorage.removeItem(CHAT_KEY);
+  }, [sentFromChat]);
 
   if (state.sentCode) {
     return (
@@ -42,12 +50,16 @@ export function ReportForm({ networks, today, signedIn }: { networks: [string, s
 
   return (
     <form action={action} className="mt-6 space-y-4">
-      <p>
-        Not sure what to write?{" "}
-        <Link href="/report/chat" onClick={() => sessionStorage.setItem(SEARCH_TEXT_KEY, textRef.current?.value ?? "")} className="underline">
-          Answer a few questions instead
-        </Link>
-      </p>
+      {fields.conversation_id ? (
+        <input type="hidden" name="conversation_id" value={fields.conversation_id} />
+      ) : (
+        <p>
+          Not sure what to write?{" "}
+          <Link href="/report/chat" onClick={() => sessionStorage.setItem(SEARCH_TEXT_KEY, textRef.current?.value ?? "")} className="underline">
+            Answer a few questions instead
+          </Link>
+        </p>
+      )}
       {state.error && (
         <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-300">
           {state.error}{" "}

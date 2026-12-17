@@ -2175,6 +2175,8 @@ export interface components {
              * Format: uuid
              */
             transit_operator_id: string;
+            /** Conversation Id */
+            conversation_id?: string | null;
         };
         /** ReportMatch */
         ReportMatch: {
@@ -4476,6 +4478,7 @@ export interface operations {
             header?: never;
             path?: never;
             cookie?: {
+                device_id?: string | null;
                 session?: string | null;
             };
         };

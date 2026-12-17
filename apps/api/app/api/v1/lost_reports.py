@@ -1,11 +1,14 @@
 import uuid
+from contextlib import suppress
 from datetime import UTC, datetime
 from typing import Annotated
 
 from arq.connections import ArqRedis
 from fastapi import APIRouter, Depends, HTTPException, Query
+from langgraph.graph.state import CompiledStateGraph
 from redis.asyncio import Redis
 
+from app.assistant import DeviceCookie, own_conversation
 from app.auth import (
     CurrentPassenger,
     CurrentStaff,
@@ -13,7 +16,7 @@ from app.auth import (
     email_code,
     verified_account,
 )
-from app.deps import Session, get_queue, get_redis
+from app.deps import Session, get_assistant, get_queue, get_redis
 from app.schemas.auth import PassengerCodeRequest, PassengerVerify
 from app.schemas.lost_reports import (
     MyReport,
@@ -24,6 +27,7 @@ from app.schemas.lost_reports import (
     WalkInReport,
 )
 from core.lostfound import reports
+from core.lostfound.assistant import ReportDraft, read_chat
 from core.lostfound.codes import show_code
 
 router = APIRouter(prefix="/lost-reports", tags=["lost reports"])
@@ -46,8 +50,16 @@ async def file_report(
     passenger: CurrentPassenger,
     session: Session,
     queue: Annotated[ArqRedis, Depends(get_queue)],
+    assistant: Annotated[CompiledStateGraph, Depends(get_assistant)],
+    device_id: DeviceCookie = None,
 ):
     """Files a lost report. It can't be edited afterwards, only withdrawn."""
+    draft = None
+    if body.conversation_id:
+        # Not their chat, or gone: what they sent is complete, so it's read like any other report.
+        with suppress(HTTPException):
+            chat = await own_conversation(body.conversation_id, passenger, session, device_id)
+            draft = ReportDraft(**(await read_chat(assistant, chat.id))["draft"])
     try:
         report = await reports.file_report(
             session,
@@ -56,14 +68,16 @@ async def file_report(
             text=body.text,
             lost_on=body.lost_on,
             lost_location=body.lost_location or None,
+            draft=draft,
         )
     except LookupError as e:
         raise HTTPException(404, "Choose a network from the list.") from e
     except reports.ReportRefused as e:
         raise HTTPException(409, {"code": e.code, "message": e.message}) from e
     report_id, code = report.id, report.report_code
+    job = "index_and_match_lost_report" if report.status == "open" else "extract_lost_report"
     await session.commit()  # before queueing, so the worker always finds the row
-    await queue.enqueue_job("extract_lost_report", str(report_id))
+    await queue.enqueue_job(job, str(report_id))
     return ReportCreated(report_code=show_code(code))
 
 

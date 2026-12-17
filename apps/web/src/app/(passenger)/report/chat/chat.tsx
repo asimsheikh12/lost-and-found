@@ -1,21 +1,19 @@
 "use client";
 
+import Link from "next/link";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { readEvents, type Schemas } from "@repo/api-client";
 import { ItemCard } from "@/components/item-card";
-import { ReportLink, SEARCH_TEXT_KEY } from "@/components/report-link";
+import { CHAT_KEY, ReportLink, SEARCH_TEXT_KEY } from "@/components/report-link";
 import { button, input } from "@/components/sign-in-fields";
 import { browserApi } from "@/lib/browser-api";
 import { refusal } from "@/lib/refusal";
 
 type Message = { role: "passenger" | "assistant"; text: string; items?: Schemas["ItemSummary"][] };
 
-// Kept for this tab, so coming back from an item's page, or a reload, shows the same chat.
-const CHAT_KEY = "report-chat";
-
 export function Chat() {
   const [messages, setMessages] = useState<Message[]>([]);
-  const [description, setDescription] = useState("");
+  const [chatId, setChatId] = useState("");
   const [finished, setFinished] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -34,7 +32,7 @@ export function Chat() {
         if (response.status === 404) sessionStorage.removeItem(CHAT_KEY);
         if (!data) return;
         setMessages((now) => (now.length > 0 ? now : data.messages));
-        setDescription(data.draft.english_text ?? "");
+        setChatId(id);
         setFinished(data.finished);
       })
       .catch(() => setError("We couldn't load your chat. Reload the page to try again."));
@@ -74,13 +72,13 @@ export function Chat() {
       });
       if (!data) return setError(refusal(error).message);
       if (textRef.current) textRef.current.value = "";
+      setChatId(id);
       setMessages((all) => [...all, { role: "passenger", text: message }, { role: "assistant", text: "" }]);
       let complete = false;
       for await (const e of readEvents<Schemas["ChatEvent"]>(data)) {
         addToReply(e.text, e.items);
         if (e.draft) {
           complete = true;
-          setDescription(e.draft.english_text ?? "");
           setFinished(e.finished);
         }
       }
@@ -95,12 +93,9 @@ export function Chat() {
   function startAgain() {
     sessionStorage.removeItem(CHAT_KEY);
     setMessages([]);
-    setDescription("");
+    setChatId("");
     setFinished(false);
   }
-
-  const said = messages.filter((m) => m.role === "passenger").map((m) => m.text);
-  const forForm = () => (description || [...said, textRef.current?.value].filter(Boolean).join(". ")).slice(0, 1000);
 
   return (
     <>
@@ -156,7 +151,13 @@ export function Chat() {
       )}
 
       <p className="mt-6">
-        <ReportLink text={forForm}>{messages.length > 0 ? "Review and send" : "Use a form instead"}</ReportLink>
+        {chatId && messages.length > 0 ? (
+          <Link href={`/report?chat=${chatId}`} className="font-medium underline">
+            Review and send
+          </Link>
+        ) : (
+          <ReportLink text={() => textRef.current?.value ?? ""}>Use a form instead</ReportLink>
+        )}
       </p>
     </>
   );
