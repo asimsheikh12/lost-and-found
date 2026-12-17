@@ -3,6 +3,7 @@ from httpx import ASGITransport, AsyncClient
 from redis.exceptions import ConnectionError
 
 from app import auth, limits
+from app.seed import seed
 from core.config import get_settings
 from tests.test_claim_flow import sign_in
 
@@ -27,6 +28,7 @@ def small_limits(monkeypatch):
     monkeypatch.setattr(get_settings(), "recovery_assistant_conversations_per_ip_day", 2)
     monkeypatch.setattr(get_settings(), "recovery_anonymous_conversations_per_day_total", 3)
     monkeypatch.setattr(get_settings(), "recovery_login_codes_per_ip_hour", 2)
+    monkeypatch.setattr(get_settings(), "recovery_staff_login_max_tries", 2)
 
 
 async def search(c):
@@ -107,3 +109,43 @@ async def test_one_address_cant_send_codes_to_endless_emails(from_address, monke
     assert [await ask(script, f"{n}@example.com") for n in range(3)] == [204, 204, 429]
     assert await ask(neighbour, "3@example.com") == 204
     assert sent == ["0@example.com", "1@example.com", "3@example.com"]
+
+
+@pytest.fixture
+async def login(db_session):
+    """login(client, username) tries a wrong password, or the right one with right=True."""
+    passwords = await seed(db_session)
+    await db_session.commit()
+
+    async def attempt(c, username="rck.staff", right=False):
+        body = {"username": username, "password": passwords[username] if right else "wrong"}
+        return (await c.post("/auth/staff/login", json=body)).status_code
+
+    return attempt
+
+
+async def test_staff_passwords_cant_be_guessed_without_end(from_address, login, redis):
+    thief, counter = from_address("203.0.113.7"), from_address("203.0.113.8")
+    assert [await login(thief) for _ in range(3)] == [401, 401, 429]
+    assert await login(thief, right=True) == 429  # or a guess would still be told it's right
+    assert [await login(thief, "nobody") for _ in range(3)] == [401, 401, 429]  # looks the same
+
+    assert await login(counter, right=True) == 200  # the real staff member isn't locked out
+    assert await login(thief, "dmrc.supervisor", right=True) == 200
+
+    [key] = await redis.keys("staff_login_tries:*:rck.staff")
+    assert 0 < await redis.ttl(key) <= 15 * 60
+
+
+async def test_signing_in_clears_the_wrong_tries(from_address, login):
+    counter = from_address("203.0.113.8")
+    for _ in range(3):  # a typo before every sign-in, all morning
+        assert await login(counter) == 401
+        assert await login(counter, right=True) == 200
+
+
+async def test_one_address_cant_try_many_usernames(from_address, login, monkeypatch):
+    monkeypatch.setattr(get_settings(), "recovery_staff_logins_per_ip_hour", 3)
+    thief = from_address("203.0.113.7")
+    assert [await login(thief, f"guess{i}") for i in range(4)] == [401, 401, 401, 429]
+    assert await login(from_address("203.0.113.8"), right=True) == 200

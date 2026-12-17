@@ -14,6 +14,7 @@ export async function signInAction(formData: FormData) {
   if (typeof password !== "string") redirect("/staff/sign-in?error=1");
 
   const { data, response } = await (await serverApi()).POST("/auth/staff/login", { body: { username, password } });
+  if (response.status === 429) redirect("/staff/sign-in?error=tries");
   if (!data || !(await keepSession(response, SESSION_HOURS * 60 * 60))) redirect("/staff/sign-in?error=1");
   redirect("/staff");
 }

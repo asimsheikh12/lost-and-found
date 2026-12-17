@@ -1205,6 +1205,7 @@ Every passenger page has the line "This service is free. Staff will never ask yo
 | Two staff acting on one item at once | `custody.py` locks the item row, so the second action sees the new state and fails cleanly |
 | A worker job running twice | Conditional updates and notification dedupe keys (section 6.0) |
 | Sign-in code abuse | Codes are hashed in Redis, expire after 10 minutes, allow 5 tries, and are limited per email, with a high per-IP backstop |
+| Guessing staff passwords | 10 wrong tries per username and IP address in 15 minutes, and 100 sign-ins an hour from one IP address for any username, with the same answer for usernames that don't exist. Not per username alone, or anyone could lock staff out. Passwords are stored as slow hashes |
 | Session theft or a leaving staff member | Sessions live in Redis, so they can be ended at once, and `is_active` is checked on every staff request |
 | Cost runaway, or one abuser using up the shared model quota | Assistant limits per session and per day, a global daily cap on anonymous conversations, image resizing, per-account limits on claims and reports |
 
@@ -1358,6 +1359,8 @@ New settings go in `core.config.Settings` and `.env.example`. Every new setting 
 | `recovery_photo_max_px`, `recovery_photo_max_count`, `recovery_photo_max_mb` | 1600, 3, 10 | Upload limits |
 | `recovery_encryption_keys` | none, required (`SecretStr`) | Comma-separated Fernet keys, stored as one string. `crypto.py` splits it on commas, because pydantic-settings would try to parse a list field as JSON. The first encrypts. All of them are tried when decrypting. Kept in the environment, never in the database. CI sets a dummy key |
 | `recovery_staff_session_hours`, `recovery_public_session_days` | 12, 30 | Session lengths |
+| `recovery_staff_login_max_tries`, `recovery_staff_login_wait_minutes` | 10, 15 | Wrong staff passwords per username and IP address |
+| `recovery_staff_logins_per_ip_hour` | 100 | Staff sign-ins from one IP address, right or wrong, for any username |
 | `recovery_search_top_k`, `recovery_search_candidates` | 10, 20 | Results returned, and candidates fetched from each search method |
 | `recovery_rrf_k` | 60 | RRF constant |
 | `recovery_date_window_days` | 7 | Default days after the lost date for public search. The passenger can widen it |

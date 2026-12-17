@@ -14,7 +14,9 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
       <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">Lost and found counters</p>
       {error && (
         <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-300">
-          That username and password don&apos;t match. Try again, or ask your supervisor if you can&apos;t sign in.
+          {error === "tries"
+            ? "There were too many tries to sign in. Wait a while and try again, or ask your supervisor."
+            : "That username and password don't match. Try again, or ask your supervisor if you can't sign in."}
         </p>
       )}
       <form action={signInAction} className="mt-6 space-y-4">

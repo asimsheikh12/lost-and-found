@@ -2,7 +2,7 @@ import logging
 from datetime import timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,7 +19,7 @@ from app.auth import (
     verified_account,
 )
 from app.deps import Session, get_redis
-from app.limits import limit_codes
+from app.limits import limit_codes, limit_staff_logins, over_limit, visitor
 from app.schemas.auth import (
     PassengerCodeRequest,
     PassengerMe,
@@ -53,15 +53,30 @@ async def _staff_me(session: AsyncSession, staff: StaffAccount) -> StaffMe:
     )
 
 
-@router.post("/staff/login", response_model=StaffMe)
+@router.post(
+    "/staff/login",
+    response_model=StaffMe,
+    dependencies=[Depends(limit_staff_logins)],
+    responses={
+        401: {"description": "Wrong username or password"},
+        429: {"description": "Too many wrong passwords, or too many sign-ins from this address"},
+    },
+)
 async def staff_login(
-    body: StaffLogin, response: Response, session: Session, redis: RedisDep
+    body: StaffLogin, request: Request, response: Response, session: Session, redis: RedisDep
 ) -> StaffMe:
     """Signs a staff member in and sets the session cookie."""
+    settings = get_settings()
+    # Per username and address: by username alone, anyone could lock staff out from afar.
+    tries = f"staff_login_tries:{visitor(request)}:{body.username}"
+    seconds = settings.recovery_staff_login_wait_minutes * 60
+    if await over_limit(redis, tries, settings.recovery_staff_login_max_tries, seconds):
+        raise HTTPException(429, "Too many wrong passwords. Wait a few minutes and try again.")
     staff = await check_staff_password(session, body.username, body.password)
     if staff is None:
         raise HTTPException(401, "That username and password don't match.")
-    lifetime = timedelta(hours=get_settings().recovery_staff_session_hours)
+    await redis.delete(tries)  # only wrong passwords count
+    lifetime = timedelta(hours=settings.recovery_staff_session_hours)
     _set_session_cookie(response, await start_session(redis, staff, lifetime), lifetime)
     return await _staff_me(session, staff)
 

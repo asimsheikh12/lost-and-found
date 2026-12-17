@@ -57,6 +57,12 @@
               }
             }
           },
+          "401": {
+            "description": "Wrong username or password"
+          },
+          "429": {
+            "description": "Too many wrong passwords, or too many sign-ins from this address"
+          },
           "422": {
             "description": "Validation Error",
             "content": {

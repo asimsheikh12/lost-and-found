@@ -60,6 +60,16 @@ async def limit_lookups(request: Request, redis: Annotated[Redis, Depends(get_re
         )
 
 
+async def limit_staff_logins(request: Request, redis: Annotated[Redis, Depends(get_redis)]) -> None:
+    """429 when one address signs in far more often than a station does. The limit per username
+    can't stop one password being tried on many usernames. It also caps the slow hashing."""
+    limit = get_settings().recovery_staff_logins_per_ip_hour
+    if await over_limit(redis, f"staff_logins_from:{visitor(request)}", limit, 3600):
+        raise HTTPException(
+            429, "There are too many sign-ins from your network. Wait a while and try again."
+        )
+
+
 async def limit_codes(request: Request, redis: Annotated[Redis, Depends(get_redis)]) -> None:
     """429 when one address asks for many sign-in codes, so nobody can use us to fill strangers'
     inboxes. The limit per email can't stop that: every email is a new one."""

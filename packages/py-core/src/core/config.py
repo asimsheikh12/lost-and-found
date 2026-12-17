@@ -37,6 +37,9 @@ class Settings(BaseSettings):
     recovery_idempotency_ttl_hours: int = 24  # how long a repeated upload returns the same item
 
     recovery_staff_session_hours: int = 12
+    recovery_staff_login_max_tries: int = 10  # wrong passwords, per username and address
+    recovery_staff_login_wait_minutes: int = 15  # from the first wrong one
+    recovery_staff_logins_per_ip_hour: int = 100  # right or wrong, any username
     recovery_public_session_days: int = 30
     recovery_login_code_ttl_minutes: int = 10
     recovery_login_code_max_tries: int = 5  # wrong codes before the code stops working
