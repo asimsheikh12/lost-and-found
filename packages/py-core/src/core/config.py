@@ -61,6 +61,11 @@ class Settings(BaseSettings):
     recovery_transfer_overdue_hours: int = 72  # then the item leaves search and can't be cancelled
     recovery_transfer_hold_for_collection_hours: int = 48  # a claimant told to come keeps it here
 
+    # Claim limits (section 16)
+    recovery_max_attempts_per_item: int = 2  # rejected, withdrawn or expired claims per account
+    recovery_claims_before_pause: int = 5  # answered online claims since the last resume
+    recovery_flag_claims_in_7_days: int = 3  # failed claims on different items flag the account
+
     # Langfuse tracing turns on when both keys are set.
     langfuse_public_key: str | None = None
     langfuse_secret_key: SecretStr | None = None

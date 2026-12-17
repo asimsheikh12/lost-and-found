@@ -92,6 +92,7 @@ async def staff_item(
         "sent_at": item.transfer_sent_at,
         "overdue": is_overdue(item.transfer_sent_at, now),
         "missing_since": item.missing_from_shelf_at,
+        "claims_paused_since": item.claims_paused_at,
         "status_reason": item.status_reason,
         "disposal_method": item.disposal_method,
         "duplicate_of": survivor,

@@ -107,6 +107,7 @@ class StaffItem(BaseModel):
     sent_at: datetime | None
     overdue: bool
     missing_since: datetime | None
+    claims_paused_since: datetime | None  # online claims refused until a supervisor resumes
     status_reason: str | None  # why it was disposed of or voided, staff only
     disposal_method: str | None
     duplicate_of: str | None  # reference code of the record that stays

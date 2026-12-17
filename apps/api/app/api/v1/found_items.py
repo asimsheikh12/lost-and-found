@@ -49,7 +49,7 @@ from core.db.models import (
     ServiceCounter,
     StaffAccount,
 )
-from core.lostfound import custody, inventory, transfers
+from core.lostfound import custody, inventory, limits, transfers
 from core.lostfound.categories import CATEGORIES
 from core.lostfound.guards import leaking_fields
 from core.lostfound.intake import MAX_ATTEMPTS
@@ -438,3 +438,11 @@ async def dispose(reference_code: str, body: Dispose, staff: CurrentSupervisor, 
         )
     except custody.TransitionRefused as e:
         raise HTTPException(409, str(e)) from e
+
+
+@router.post("/found-items/{reference_code}/resume-claims", status_code=204, responses=REFUSED)
+async def resume_claims(reference_code: str, staff: CurrentSupervisor, session: Session):
+    """Lifts a claims pause after review. Only answers from now on count towards the next one."""
+    item = await _item(session, reference_code, staff)
+    if not await limits.resume_claims(session, item):
+        raise HTTPException(409, "Claims on this item aren't paused.")

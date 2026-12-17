@@ -431,6 +431,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/found-items/{reference_code}/resume-claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume Claims
+         * @description Lifts a claims pause after review. Only answers from now on count towards the next one.
+         */
+        post: operations["staff-resume_claims"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/claims": {
         parameters: {
             query?: never;
@@ -1410,6 +1430,8 @@ export interface components {
             overdue: boolean;
             /** Missing Since */
             missing_since: string | null;
+            /** Claims Paused Since */
+            claims_paused_since: string | null;
             /** Status Reason */
             status_reason: string | null;
             /** Disposal Method */
@@ -2230,6 +2252,44 @@ export interface operations {
                 "application/json": components["schemas"]["Dispose"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The item isn't in a state that allows this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "staff-resume_claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference_code: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             204: {

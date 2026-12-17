@@ -5,7 +5,7 @@ import { serverApi } from "@/lib/api";
 import { formatDay } from "@/lib/format";
 import { requireStaff } from "@/lib/staff-session";
 import { DISPOSAL_METHODS, STATUS_LABELS } from "../labels";
-import { disposeAction, markFoundAction, markMissingAction, startWalkInAction, voidDuplicateAction } from "./actions";
+import { disposeAction, markFoundAction, markMissingAction, resumeClaimsAction, startWalkInAction, voidDuplicateAction } from "./actions";
 
 const button = "rounded-lg border border-neutral-500 px-4 py-2 font-medium";
 const field = "mt-1 w-full rounded-lg border border-neutral-500 px-3 py-2";
@@ -61,6 +61,22 @@ export default async function StaffItemPage({
         <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-red-900 dark:bg-red-950 dark:text-red-100">
           {error}
         </p>
+      )}
+
+      {item.claims_paused_since && (
+        <div className="mt-6 rounded-lg bg-amber-50 p-4 text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+          <p>
+            Online claims paused since {formatDay(item.claims_paused_since)}, after many answered claims. Walk-ins can still
+            claim at the counter.
+          </p>
+          {supervisor && (
+            <form action={resumeClaimsAction.bind(null, item.reference_code)} className="mt-2">
+              <ConfirmButton question="Let passengers claim this item online again?" className={button}>
+                Resume online claims
+              </ConfirmButton>
+            </form>
+          )}
+        </div>
       )}
 
       {onShelf && (

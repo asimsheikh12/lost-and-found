@@ -1121,6 +1121,61 @@
         }
       }
     },
+    "/found-items/{reference_code}/resume-claims": {
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "summary": "Resume Claims",
+        "description": "Lifts a claims pause after review. Only answers from now on count towards the next one.",
+        "operationId": "staff-resume_claims",
+        "parameters": [
+          {
+            "name": "reference_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Reference Code"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "The item isn't in a state that allows this"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/claims": {
       "post": {
         "tags": [
@@ -4217,6 +4272,18 @@
             ],
             "title": "Missing Since"
           },
+          "claims_paused_since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claims Paused Since"
+          },
           "status_reason": {
             "anyOf": [
               {
@@ -4271,6 +4338,7 @@
           "sent_at",
           "overdue",
           "missing_since",
+          "claims_paused_since",
           "status_reason",
           "disposal_method",
           "duplicate_of",

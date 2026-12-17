@@ -27,6 +27,12 @@ export async function markFoundAction(ref: string) {
   done(ref, response, error);
 }
 
+export async function resumeClaimsAction(ref: string) {
+  await requireStaff();
+  const { response, error } = await (await serverApi()).POST("/found-items/{reference_code}/resume-claims", path(ref));
+  done(ref, response, error);
+}
+
 export async function disposeAction(ref: string, formData: FormData) {
   await requireStaff();
   const { response, error } = await (await serverApi()).POST("/found-items/{reference_code}/dispose", {

@@ -25,7 +25,7 @@ from core.db.models import (
     StaffAccount,
     TransitOperator,
 )
-from core.lostfound import custody
+from core.lostfound import custody, limits
 from core.lostfound.categories import CATEGORIES, PROOF_LABELS
 from core.lostfound.guards import id_last4
 from core.lostfound.search import collect_at, searchable, summary, with_counters
@@ -112,10 +112,17 @@ async def start_claim(
         raise ClaimRefused(
             "claims_paused", "Online claims on this item are paused. Please ask at the counter."
         )
-    # shortcut: no attempt limits yet; limits.py adds them (section 16) later in milestone 3.
-    return await _new_claim(
+    if await limits.attempts_used_up(session, claimant.id, item.id):
+        raise ClaimRefused(
+            "attempt_limit_reached",
+            "You can't claim this item online again. If you have physical proof, such as the "
+            "box, a bill or the phone itself to unlock, ask at the counter.",
+        )
+    claim = await _new_claim(
         session, item, claimant_id=claimant.id, nominated_collector_name=collector
     )
+    await limits.pause_if_due(session, item)  # a claim with no questions counts as answered
+    return claim
 
 
 async def start_assisted_claim(
@@ -195,7 +202,17 @@ async def submit_answers(
 ) -> None:
     """Stores one answer per question (None for "Not sure") and moves the claim to judging.
     Raises LookupError for someone else's claim."""
+    # The item first, then the claim: the order approval takes, so the two can't deadlock.
+    item = await session.scalar(
+        select(FoundItem)
+        .join(Claim, Claim.found_item_id == FoundItem.id)
+        .where(Claim.id == claim_id, Claim.claimant_id == claimant.id)
+        .with_for_update(of=FoundItem)
+    )
+    if item is None:
+        raise LookupError(claim_id)
     await _store_answers(session, await _my_claim(session, claim_id, claimant), answers)
+    await limits.pause_if_due(session, item)
 
 
 async def _store_answers(
@@ -258,6 +275,7 @@ async def withdraw_claim(
     claim.status = "withdrawn"
     claim.closed_at = func.now()
     await session.flush()
+    await limits.after_close(session, claim)
 
 
 async def claim_for_claimant(
@@ -434,9 +452,10 @@ async def staff_claim(
     if row is None:
         return None
     claim, item = row
-    flagged = claim.claimant_id is not None and bool(
+    account_id = claim.claimant_id or claim.walk_in_public_account_id  # a walk-in's, once recorded
+    flagged = account_id is not None and bool(
         await session.scalar(
-            select(PublicAccount.is_flagged_for_review).where(PublicAccount.id == claim.claimant_id)
+            select(PublicAccount.is_flagged_for_review).where(PublicAccount.id == account_id)
         )
     )
     answers = []
@@ -605,7 +624,6 @@ async def reject_claim(
     reason_code: str,
     decision_reason: str,
 ) -> None:
-    """shortcut: the account flag rule joins every close path with limits.py (section 16)."""
     claim = await _open_claim(session, claim_id, visible)
     if claim.status != "awaiting_staff_decision":
         raise ClaimRefused("not_awaiting_decision", "This claim isn't waiting for a decision.")
@@ -616,6 +634,7 @@ async def reject_claim(
     claim.nominated_collector_name = None
     claim.closed_at = func.now()
     await session.flush()
+    await limits.after_close(session, claim)
 
 
 async def approve(
