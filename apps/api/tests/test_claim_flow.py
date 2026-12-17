@@ -98,6 +98,20 @@ async def test_a_claim_starts_with_its_code_and_questions(client, item, passenge
     assert claim["item"]["reference_code"] == item.reference_code
 
 
+@pytest.mark.parametrize(("category", "told"), [("bag", True), ("wallet", False)])
+async def test_every_bag_claim_says_to_be_ready_to_unlock_a_device(
+    client, db_session, item, passenger, category, told
+):
+    """This bag holds only a metro card: the line must not depend on what's inside."""
+    item.category_slug = category
+    await db_session.commit()
+    claim_id = (await start(client, item)).json()["id"]
+
+    things = (await client.get(f"/claims/{claim_id}")).json()["what_to_bring"]
+
+    assert ("If it holds a phone or laptop, be ready to unlock it" in things) is told
+
+
 async def test_a_second_claim_points_to_the_open_one(client, item, passenger):
     first = (await start(client, item)).json()["id"]
 

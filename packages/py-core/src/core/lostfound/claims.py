@@ -336,6 +336,7 @@ async def claim_for_claimant(
     }
     questions = (await session.scalars(_questions(item.id, claim.question_set_version))).all()
     category = CATEGORIES[item.category_slug or "other"]
+    is_bag = item.category_slug == "bag"
     is_open = claim.status in OPEN_CLAIM_STATUSES
     reason = None
     if claim.status == "closed_item_unavailable":
@@ -350,7 +351,12 @@ async def claim_for_claimant(
         "claim_code": show_code(claim.claim_code),
         "status": claim.status,
         "item": summary(item, holder, destination, now),
-        "what_to_bring": ["Your photo ID", *(label for _, label in category.proof_checklist)],
+        "what_to_bring": [
+            "Your photo ID",
+            *(label for _, label in category.proof_checklist),
+            # on every bag's claim, so it says nothing about what this one holds (section 10)
+            *(["If it holds a phone or laptop, be ready to unlock it"] if is_bag else []),
+        ],
         "nominated_collector_name": claim.nominated_collector_name,
         "proof_requested": [PROOF_LABELS[key] for key in claim.proof_requested or []],
         "rejection_reason": REJECTION_REASONS.get(claim.rejection_reason_code or ""),
