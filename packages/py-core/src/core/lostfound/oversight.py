@@ -1,0 +1,289 @@
+"""The supervisor page (CAPSTONE_ARCHITECTURE.md section 14, GET /supervisor/overview): lists a
+supervisor reads to spot stuck items and misuse, scoped to their operator. Nothing here decides
+anything by itself; a person reads the lists.
+
+shortcut: staff-filed reports, "This isn't mine" counts and failed notifications join these lists
+with reports and the notifier (milestone 4).
+"""
+
+import uuid
+from collections.abc import Callable
+from datetime import datetime, timedelta
+from typing import Any
+
+from sqlalchemy import ColumnElement, func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
+
+from core.config import get_settings
+from core.db.models import (
+    OPEN_CLAIM_STATUSES,
+    AccessEvent,
+    Claim,
+    FoundItem,
+    PublicAccount,
+    ServiceCounter,
+    StaffAccount,
+)
+from core.lostfound.claims import mask_email, show_code
+
+Visible = Callable[[Any], ColumnElement[bool]]  # scopes a counter column to the supervisor
+
+_here = aliased(ServiceCounter)
+_going = aliased(ServiceCounter)
+
+# A recommendation that didn't back the handover. Approving one isn't wrong, but a pattern is.
+AGAINST_RECOMMENDATION = ("unlikely_owner", "needs_more_proof", "manual_check")
+VIEWS_DAYS = 14  # hidden-detail views outside a claim, per staff member per day
+APPROVALS_DAYS = 30
+
+
+async def overview(
+    session: AsyncSession, visible: Visible, operator_id: uuid.UUID, now: datetime
+) -> dict[str, Any]:
+    on_shelf = visible(FoundItem.current_service_counter_id)
+    return {
+        "overdue_transfers": await _overdue(session, on_shelf, now),
+        "missing": await _items(session, on_shelf, FoundItem.missing_from_shelf_at),
+        "paused": await _items(session, on_shelf, FoundItem.claims_paused_at),
+        "unclaimed": await _items(
+            session, on_shelf, FoundItem.handed_in_at, FoundItem.status == "unclaimed"
+        ),
+        "flagged_accounts": await _flagged(session, on_shelf),
+        "assisted_by_item": await _assisted_by_item(session, on_shelf),
+        "assisted_by_staff": await _assisted_by_staff(session, operator_id),
+        "assisted_by_account": await _assisted_by_account(session, on_shelf),
+        "views_outside_claims": await _views(session, on_shelf, now),
+        "approvals_against_recommendation": await _approvals(session, on_shelf, now),
+        "staff": await _staff(session, operator_id),
+    }
+
+
+async def _items(
+    session: AsyncSession, on_shelf: ColumnElement[bool], since: Any, *where: Any
+) -> list[dict[str, Any]]:
+    """Items where `since` is set (or matching `where`), oldest first."""
+    rows = await session.execute(
+        select(FoundItem.reference_code, FoundItem.public_summary, _here.display_name, since)
+        .join(_here, _here.id == FoundItem.current_service_counter_id)
+        .where(on_shelf, since.is_not(None), *where)
+        .order_by(since)
+    )
+    return [
+        {"reference_code": ref, "summary": summary, "counter_name": counter, "since": at}
+        for ref, summary, counter, at in rows
+    ]
+
+
+async def _overdue(
+    session: AsyncSession, on_shelf: ColumnElement[bool], now: datetime
+) -> list[dict[str, Any]]:
+    """Transfers that haven't arrived in time, with how many claimants are waiting."""
+    cutoff = now - timedelta(hours=get_settings().recovery_transfer_overdue_hours)
+    open_claims = (
+        select(func.count())
+        .where(Claim.found_item_id == FoundItem.id, Claim.status.in_(OPEN_CLAIM_STATUSES))
+        .scalar_subquery()
+    )
+    rows = await session.execute(
+        select(
+            FoundItem.reference_code,
+            FoundItem.public_summary,
+            _here.display_name,
+            _going.display_name,
+            FoundItem.transfer_sent_at,
+            open_claims,
+        )
+        .join(_here, _here.id == FoundItem.current_service_counter_id)
+        .join(_going, _going.id == FoundItem.destination_service_counter_id)
+        .where(on_shelf, FoundItem.status == "in_transit", FoundItem.transfer_sent_at <= cutoff)
+        .order_by(FoundItem.transfer_sent_at)
+    )
+    return [
+        {
+            "reference_code": ref,
+            "summary": summary,
+            "counter_name": source,
+            "destination_name": destination,
+            "sent_at": sent_at,
+            "open_claims": waiting,
+        }
+        for ref, summary, source, destination, sent_at, waiting in rows
+    ]
+
+
+async def _flagged(session: AsyncSession, on_shelf: ColumnElement[bool]) -> list[dict[str, Any]]:
+    """Flagged accounts with claims on this operator's items, and only those claims (section 5.5:
+    a flag belongs to the person, but a supervisor sees just their own operator's side)."""
+    rows = await session.execute(
+        select(PublicAccount.id, PublicAccount.email, Claim, FoundItem.reference_code)
+        .join(
+            Claim,
+            or_(
+                Claim.claimant_id == PublicAccount.id,
+                Claim.walk_in_public_account_id == PublicAccount.id,
+            ),
+        )
+        .join(FoundItem, FoundItem.id == Claim.found_item_id)
+        .where(PublicAccount.is_flagged_for_review, on_shelf)
+        .order_by(PublicAccount.email, Claim.created_at.desc())
+    )
+    accounts: dict[uuid.UUID, dict[str, Any]] = {}
+    for account_id, email, claim, ref in rows:
+        account = accounts.setdefault(
+            account_id, {"id": account_id, "email": mask_email(email), "claims": []}
+        )
+        account["claims"].append(
+            {
+                "id": claim.id,
+                "claim_code": show_code(claim.claim_code),
+                "status": claim.status,
+                "reference_code": ref,
+                "assisted": claim.assisted_by_staff_id is not None,
+                "closed_at": claim.closed_at,
+            }
+        )
+    return list(accounts.values())
+
+
+async def _assisted_by_item(
+    session: AsyncSession, on_shelf: ColumnElement[bool]
+) -> list[dict[str, Any]]:
+    """Items with two or more walk-in claims: one way round the online limits (flow 6.4)."""
+    claims = func.count(Claim.id)
+    rows = await session.execute(
+        select(FoundItem.reference_code, FoundItem.public_summary, claims)
+        .join(Claim, Claim.found_item_id == FoundItem.id)
+        .where(on_shelf, Claim.assisted_by_staff_id.is_not(None))
+        .group_by(FoundItem.id)
+        .having(claims >= 2)
+        .order_by(claims.desc())
+    )
+    return [{"reference_code": r, "summary": s, "claims": n} for r, s, n in rows]
+
+
+async def _assisted_by_staff(session: AsyncSession, operator_id: uuid.UUID) -> list[dict[str, Any]]:
+    claims = func.count(Claim.id)
+    rows = await session.execute(
+        select(StaffAccount.username, claims)
+        .join(Claim, Claim.assisted_by_staff_id == StaffAccount.id)
+        .where(StaffAccount.transit_operator_id == operator_id)
+        .group_by(StaffAccount.id)
+        .order_by(claims.desc())
+    )
+    return [{"username": u, "claims": n} for u, n in rows]
+
+
+async def _assisted_by_account(
+    session: AsyncSession, on_shelf: ColumnElement[bool]
+) -> list[dict[str, Any]]:
+    """Walk-in claims per account recorded by a counter code."""
+    claims = func.count(Claim.id)
+    rows = await session.execute(
+        select(PublicAccount.id, PublicAccount.email, claims)
+        .join(Claim, Claim.walk_in_public_account_id == PublicAccount.id)
+        .join(FoundItem, FoundItem.id == Claim.found_item_id)
+        .where(on_shelf)
+        .group_by(PublicAccount.id)
+        .order_by(claims.desc())
+    )
+    return [{"id": i, "email": mask_email(e), "claims": n} for i, e, n in rows]
+
+
+async def _views(
+    session: AsyncSession, on_shelf: ColumnElement[bool], now: datetime
+) -> list[dict[str, Any]]:
+    """Photo and hidden-detail views outside any claim, per staff member per IST day. Draft review
+    views are left out: reviewing a draft shows its hidden details by design."""
+    day = func.date(func.timezone("Asia/Kolkata", AccessEvent.created_at))
+    views = func.count(AccessEvent.id)
+    rows = await session.execute(
+        select(StaffAccount.username, day, views)
+        .join(StaffAccount, StaffAccount.id == AccessEvent.staff_account_id)
+        .join(FoundItem, FoundItem.id == AccessEvent.found_item_id)
+        .where(
+            on_shelf,
+            AccessEvent.claim_id.is_(None),
+            AccessEvent.action.in_(("viewed_photo", "viewed_hidden_details")),
+            AccessEvent.created_at > now - timedelta(days=VIEWS_DAYS),
+        )
+        .group_by(StaffAccount.username, day)
+        .order_by(day.desc(), views.desc())
+    )
+    return [{"username": u, "day": d, "views": n} for u, d, n in rows]
+
+
+async def _approvals(
+    session: AsyncSession, on_shelf: ColumnElement[bool], now: datetime
+) -> list[dict[str, Any]]:
+    """Handovers the recommendation didn't back, with the reason staff gave, newest first."""
+    rows = await session.execute(
+        select(Claim, StaffAccount.username, FoundItem.reference_code)
+        .join(StaffAccount, StaffAccount.id == Claim.decided_by_staff_id)
+        .join(FoundItem, FoundItem.id == Claim.found_item_id)
+        .where(
+            on_shelf,
+            Claim.status == "approved",
+            Claim.system_recommendation.in_(AGAINST_RECOMMENDATION),
+            Claim.closed_at > now - timedelta(days=APPROVALS_DAYS),
+        )
+        .order_by(Claim.closed_at.desc())
+    )
+    return [
+        {
+            "claim_id": claim.id,
+            "claim_code": show_code(claim.claim_code),
+            "reference_code": ref,
+            "username": username,
+            "recommendation": claim.system_recommendation,
+            "decision_reason": claim.decision_reason,
+            "decided_at": claim.closed_at,
+        }
+        for claim, username, ref in rows
+    ]
+
+
+async def _staff(session: AsyncSession, operator_id: uuid.UUID) -> list[dict[str, Any]]:
+    rows = await session.execute(
+        select(StaffAccount, ServiceCounter.display_name)
+        .outerjoin(ServiceCounter, ServiceCounter.id == StaffAccount.service_counter_id)
+        .where(StaffAccount.transit_operator_id == operator_id)
+        .order_by(StaffAccount.is_active.desc(), StaffAccount.username)
+    )
+    return [
+        {
+            "id": staff.id,
+            "username": staff.username,
+            "role": staff.role,
+            "counter_name": counter,
+            "is_active": staff.is_active,
+        }
+        for staff, counter in rows
+    ]
+
+
+async def deactivate_staff(
+    session: AsyncSession, supervisor: StaffAccount, staff_id: uuid.UUID
+) -> bool:
+    """Turns off a staff account of the supervisor's operator. False if there's no such account.
+    Raises ValueError for the supervisor's own account, so nobody locks themselves out.
+
+    shortcut: the account's Redis sessions stay until they expire (12 hours), but every staff
+    request re-checks is_active, so they stop working at once. Delete them too if accounts can
+    ever be turned back on.
+    """
+    if staff_id == supervisor.id:
+        raise ValueError("You can't deactivate your own account.")
+    staff = await session.scalar(
+        select(StaffAccount)
+        .where(
+            StaffAccount.id == staff_id,
+            StaffAccount.transit_operator_id == supervisor.transit_operator_id,
+        )
+        .with_for_update()
+    )
+    if staff is None:
+        return False
+    staff.is_active = False
+    await session.flush()
+    return True

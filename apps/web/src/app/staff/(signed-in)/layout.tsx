@@ -15,6 +15,11 @@ export default async function StaffLayout({ children }: { children: React.ReactN
           <Link href="/staff/found-items" className="underline">
             Items
           </Link>
+          {staff.role === "supervisor" && (
+            <Link href="/staff/supervisor" className="underline">
+              Supervisor
+            </Link>
+          )}
           <span className="text-neutral-600 dark:text-neutral-400">
             {staff.username} · {staff.counter_name ?? staff.operator_name}
           </span>

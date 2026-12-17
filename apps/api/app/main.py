@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
 
-from app.api.v1 import auth, claims, found_items, health, items, transfers
+from app.api.v1 import auth, claims, found_items, health, items, supervisor, transfers
 from app.deps import lifespan_resources
 from app.middleware.logging import RequestLoggingMiddleware
 from core.config import get_settings
@@ -53,6 +53,7 @@ def create_app() -> FastAPI:
     app.include_router(found_items.router)
     app.include_router(claims.router)
     app.include_router(transfers.router)
+    app.include_router(supervisor.router)
     return app
 
 

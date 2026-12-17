@@ -1,0 +1,90 @@
+import uuid
+from datetime import date, datetime
+
+from pydantic import BaseModel
+
+
+class ItemSince(BaseModel):
+    reference_code: str
+    summary: str | None
+    counter_name: str
+    since: datetime  # missing, paused or handed in, depending on the list
+
+
+class OverdueTransfer(BaseModel):
+    reference_code: str
+    summary: str | None
+    counter_name: str
+    destination_name: str
+    sent_at: datetime
+    open_claims: int  # claimants waiting for it
+
+
+class FlaggedClaim(BaseModel):
+    id: uuid.UUID
+    claim_code: str
+    status: str
+    reference_code: str
+    assisted: bool
+    closed_at: datetime | None
+
+
+class FlaggedAccount(BaseModel):
+    id: uuid.UUID
+    email: str  # masked
+    claims: list[FlaggedClaim]  # only claims on this operator's items
+
+
+class AssistedItem(BaseModel):
+    reference_code: str
+    summary: str | None
+    claims: int
+
+
+class AssistedStaff(BaseModel):
+    username: str
+    claims: int
+
+
+class AssistedAccount(BaseModel):
+    id: uuid.UUID
+    email: str  # masked, so two accounts can look alike
+    claims: int
+
+
+class StaffViews(BaseModel):
+    username: str
+    day: date  # in IST
+    views: int
+
+
+class ApprovalAgainst(BaseModel):
+    claim_id: uuid.UUID
+    claim_code: str
+    reference_code: str
+    username: str
+    recommendation: str
+    decision_reason: str | None
+    decided_at: datetime
+
+
+class StaffMember(BaseModel):
+    id: uuid.UUID
+    username: str
+    role: str
+    counter_name: str | None
+    is_active: bool
+
+
+class Overview(BaseModel):
+    overdue_transfers: list[OverdueTransfer]
+    missing: list[ItemSince]
+    paused: list[ItemSince]
+    unclaimed: list[ItemSince]
+    flagged_accounts: list[FlaggedAccount]
+    assisted_by_item: list[AssistedItem]  # two or more walk-in claims
+    assisted_by_staff: list[AssistedStaff]
+    assisted_by_account: list[AssistedAccount]
+    views_outside_claims: list[StaffViews]  # last 14 days
+    approvals_against_recommendation: list[ApprovalAgainst]  # last 30 days
+    staff: list[StaffMember]

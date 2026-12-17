@@ -2618,6 +2618,168 @@
           }
         }
       }
+    },
+    "/supervisor/overview": {
+      "get": {
+        "tags": [
+          "supervisor"
+        ],
+        "summary": "Overview",
+        "description": "Stuck items and signs of misuse across my operator's counters.",
+        "operationId": "supervisor-overview",
+        "parameters": [
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Overview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/supervisor/staff-accounts/{staff_id}/deactivate": {
+      "post": {
+        "tags": [
+          "supervisor"
+        ],
+        "summary": "Deactivate",
+        "description": "Turns off a staff account at once. There's no route to turn it back on (section 5.5).",
+        "operationId": "supervisor-deactivate",
+        "parameters": [
+          {
+            "name": "staff_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Staff Id"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not found for your operator"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/supervisor/public-accounts/{account_id}/clear-flag": {
+      "post": {
+        "tags": [
+          "supervisor"
+        ],
+        "summary": "Clear Flag",
+        "description": "Clears a flag after review. Claims closed before now no longer count towards a new one.",
+        "operationId": "supervisor-clear_flag",
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Account Id"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not found for your operator"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2666,6 +2828,58 @@
           "answers"
         ],
         "title": "AnswersIn"
+      },
+      "ApprovalAgainst": {
+        "properties": {
+          "claim_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Claim Id"
+          },
+          "claim_code": {
+            "type": "string",
+            "title": "Claim Code"
+          },
+          "reference_code": {
+            "type": "string",
+            "title": "Reference Code"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "recommendation": {
+            "type": "string",
+            "title": "Recommendation"
+          },
+          "decision_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Reason"
+          },
+          "decided_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Decided At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "claim_id",
+          "claim_code",
+          "reference_code",
+          "username",
+          "recommendation",
+          "decision_reason",
+          "decided_at"
+        ],
+        "title": "ApprovalAgainst"
       },
       "Approve": {
         "properties": {
@@ -2722,6 +2936,78 @@
           "proof_items_checked"
         ],
         "title": "Approve"
+      },
+      "AssistedAccount": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "claims": {
+            "type": "integer",
+            "title": "Claims"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "claims"
+        ],
+        "title": "AssistedAccount"
+      },
+      "AssistedItem": {
+        "properties": {
+          "reference_code": {
+            "type": "string",
+            "title": "Reference Code"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "claims": {
+            "type": "integer",
+            "title": "Claims"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reference_code",
+          "summary",
+          "claims"
+        ],
+        "title": "AssistedItem"
+      },
+      "AssistedStaff": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "claims": {
+            "type": "integer",
+            "title": "Claims"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "claims"
+        ],
+        "title": "AssistedStaff"
       },
       "AssistedStart": {
         "properties": {
@@ -3225,6 +3511,80 @@
         "title": "DraftOut",
         "description": "A draft as staff review it. Hidden details are here, so every listing is logged."
       },
+      "FlaggedAccount": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/FlaggedClaim"
+            },
+            "type": "array",
+            "title": "Claims"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "claims"
+        ],
+        "title": "FlaggedAccount"
+      },
+      "FlaggedClaim": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "claim_code": {
+            "type": "string",
+            "title": "Claim Code"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "reference_code": {
+            "type": "string",
+            "title": "Reference Code"
+          },
+          "assisted": {
+            "type": "boolean",
+            "title": "Assisted"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "claim_code",
+          "status",
+          "reference_code",
+          "assisted",
+          "closed_at"
+        ],
+        "title": "FlaggedClaim"
+      },
       "FoundItemCreated": {
         "properties": {
           "reference_code": {
@@ -3398,6 +3758,42 @@
         ],
         "title": "ItemClaim"
       },
+      "ItemSince": {
+        "properties": {
+          "reference_code": {
+            "type": "string",
+            "title": "Reference Code"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "counter_name": {
+            "type": "string",
+            "title": "Counter Name"
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Since"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reference_code",
+          "summary",
+          "counter_name",
+          "since"
+        ],
+        "title": "ItemSince"
+      },
       "ItemSummary": {
         "properties": {
           "reference_code": {
@@ -3513,6 +3909,148 @@
         "type": "object",
         "title": "OnShelf",
         "description": "Where staff put the item, for receiving or cancelling a transfer."
+      },
+      "OverdueTransfer": {
+        "properties": {
+          "reference_code": {
+            "type": "string",
+            "title": "Reference Code"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "counter_name": {
+            "type": "string",
+            "title": "Counter Name"
+          },
+          "destination_name": {
+            "type": "string",
+            "title": "Destination Name"
+          },
+          "sent_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Sent At"
+          },
+          "open_claims": {
+            "type": "integer",
+            "title": "Open Claims"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reference_code",
+          "summary",
+          "counter_name",
+          "destination_name",
+          "sent_at",
+          "open_claims"
+        ],
+        "title": "OverdueTransfer"
+      },
+      "Overview": {
+        "properties": {
+          "overdue_transfers": {
+            "items": {
+              "$ref": "#/components/schemas/OverdueTransfer"
+            },
+            "type": "array",
+            "title": "Overdue Transfers"
+          },
+          "missing": {
+            "items": {
+              "$ref": "#/components/schemas/ItemSince"
+            },
+            "type": "array",
+            "title": "Missing"
+          },
+          "paused": {
+            "items": {
+              "$ref": "#/components/schemas/ItemSince"
+            },
+            "type": "array",
+            "title": "Paused"
+          },
+          "unclaimed": {
+            "items": {
+              "$ref": "#/components/schemas/ItemSince"
+            },
+            "type": "array",
+            "title": "Unclaimed"
+          },
+          "flagged_accounts": {
+            "items": {
+              "$ref": "#/components/schemas/FlaggedAccount"
+            },
+            "type": "array",
+            "title": "Flagged Accounts"
+          },
+          "assisted_by_item": {
+            "items": {
+              "$ref": "#/components/schemas/AssistedItem"
+            },
+            "type": "array",
+            "title": "Assisted By Item"
+          },
+          "assisted_by_staff": {
+            "items": {
+              "$ref": "#/components/schemas/AssistedStaff"
+            },
+            "type": "array",
+            "title": "Assisted By Staff"
+          },
+          "assisted_by_account": {
+            "items": {
+              "$ref": "#/components/schemas/AssistedAccount"
+            },
+            "type": "array",
+            "title": "Assisted By Account"
+          },
+          "views_outside_claims": {
+            "items": {
+              "$ref": "#/components/schemas/StaffViews"
+            },
+            "type": "array",
+            "title": "Views Outside Claims"
+          },
+          "approvals_against_recommendation": {
+            "items": {
+              "$ref": "#/components/schemas/ApprovalAgainst"
+            },
+            "type": "array",
+            "title": "Approvals Against Recommendation"
+          },
+          "staff": {
+            "items": {
+              "$ref": "#/components/schemas/StaffMember"
+            },
+            "type": "array",
+            "title": "Staff"
+          }
+        },
+        "type": "object",
+        "required": [
+          "overdue_transfers",
+          "missing",
+          "paused",
+          "unclaimed",
+          "flagged_accounts",
+          "assisted_by_item",
+          "assisted_by_staff",
+          "assisted_by_account",
+          "views_outside_claims",
+          "approvals_against_recommendation",
+          "staff"
+        ],
+        "title": "Overview"
       },
       "PassengerClaim": {
         "properties": {
@@ -4402,6 +4940,71 @@
           "counter_name"
         ],
         "title": "StaffMe"
+      },
+      "StaffMember": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "counter_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counter Name"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "username",
+          "role",
+          "counter_name",
+          "is_active"
+        ],
+        "title": "StaffMember"
+      },
+      "StaffViews": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "views": {
+            "type": "integer",
+            "title": "Views"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "day",
+          "views"
+        ],
+        "title": "StaffViews"
       },
       "TransferList": {
         "properties": {

@@ -874,6 +874,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/supervisor/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Overview
+         * @description Stuck items and signs of misuse across my operator's counters.
+         */
+        get: operations["supervisor-overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/supervisor/staff-accounts/{staff_id}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deactivate
+         * @description Turns off a staff account at once. There's no route to turn it back on (section 5.5).
+         */
+        post: operations["supervisor-deactivate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/supervisor/public-accounts/{account_id}/clear-flag": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clear Flag
+         * @description Clears a flag after review. Claims closed before now no longer count towards a new one.
+         */
+        post: operations["supervisor-clear_flag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -892,6 +952,29 @@ export interface components {
         AnswersIn: {
             /** Answers */
             answers: components["schemas"]["AnswerIn"][];
+        };
+        /** ApprovalAgainst */
+        ApprovalAgainst: {
+            /**
+             * Claim Id
+             * Format: uuid
+             */
+            claim_id: string;
+            /** Claim Code */
+            claim_code: string;
+            /** Reference Code */
+            reference_code: string;
+            /** Username */
+            username: string;
+            /** Recommendation */
+            recommendation: string;
+            /** Decision Reason */
+            decision_reason: string | null;
+            /**
+             * Decided At
+             * Format: date-time
+             */
+            decided_at: string;
         };
         /** Approve */
         Approve: {
@@ -913,6 +996,34 @@ export interface components {
             collector_id_last4: string;
             /** Proof Items Checked */
             proof_items_checked: string[];
+        };
+        /** AssistedAccount */
+        AssistedAccount: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Email */
+            email: string;
+            /** Claims */
+            claims: number;
+        };
+        /** AssistedItem */
+        AssistedItem: {
+            /** Reference Code */
+            reference_code: string;
+            /** Summary */
+            summary: string | null;
+            /** Claims */
+            claims: number;
+        };
+        /** AssistedStaff */
+        AssistedStaff: {
+            /** Username */
+            username: string;
+            /** Claims */
+            claims: number;
         };
         /** AssistedStart */
         AssistedStart: {
@@ -1062,6 +1173,36 @@ export interface components {
             /** Duplicate Of */
             duplicate_of: string | null;
         };
+        /** FlaggedAccount */
+        FlaggedAccount: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Email */
+            email: string;
+            /** Claims */
+            claims: components["schemas"]["FlaggedClaim"][];
+        };
+        /** FlaggedClaim */
+        FlaggedClaim: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Claim Code */
+            claim_code: string;
+            /** Status */
+            status: string;
+            /** Reference Code */
+            reference_code: string;
+            /** Assisted */
+            assisted: boolean;
+            /** Closed At */
+            closed_at: string | null;
+        };
         /** FoundItemCreated */
         FoundItemCreated: {
             /** Reference Code */
@@ -1128,6 +1269,20 @@ export interface components {
             /** System Recommendation */
             system_recommendation: string | null;
         };
+        /** ItemSince */
+        ItemSince: {
+            /** Reference Code */
+            reference_code: string;
+            /** Summary */
+            summary: string | null;
+            /** Counter Name */
+            counter_name: string;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+        };
         /**
          * ItemSummary
          * @description A found item as passengers see it. Only public fields: never hidden details or photos.
@@ -1183,6 +1338,49 @@ export interface components {
         OnShelf: {
             /** Shelf Location */
             shelf_location?: string | null;
+        };
+        /** OverdueTransfer */
+        OverdueTransfer: {
+            /** Reference Code */
+            reference_code: string;
+            /** Summary */
+            summary: string | null;
+            /** Counter Name */
+            counter_name: string;
+            /** Destination Name */
+            destination_name: string;
+            /**
+             * Sent At
+             * Format: date-time
+             */
+            sent_at: string;
+            /** Open Claims */
+            open_claims: number;
+        };
+        /** Overview */
+        Overview: {
+            /** Overdue Transfers */
+            overdue_transfers: components["schemas"]["OverdueTransfer"][];
+            /** Missing */
+            missing: components["schemas"]["ItemSince"][];
+            /** Paused */
+            paused: components["schemas"]["ItemSince"][];
+            /** Unclaimed */
+            unclaimed: components["schemas"]["ItemSince"][];
+            /** Flagged Accounts */
+            flagged_accounts: components["schemas"]["FlaggedAccount"][];
+            /** Assisted By Item */
+            assisted_by_item: components["schemas"]["AssistedItem"][];
+            /** Assisted By Staff */
+            assisted_by_staff: components["schemas"]["AssistedStaff"][];
+            /** Assisted By Account */
+            assisted_by_account: components["schemas"]["AssistedAccount"][];
+            /** Views Outside Claims */
+            views_outside_claims: components["schemas"]["StaffViews"][];
+            /** Approvals Against Recommendation */
+            approvals_against_recommendation: components["schemas"]["ApprovalAgainst"][];
+            /** Staff */
+            staff: components["schemas"]["StaffMember"][];
         };
         /**
          * PassengerClaim
@@ -1458,6 +1656,34 @@ export interface components {
             operator_name: string;
             /** Counter Name */
             counter_name: string | null;
+        };
+        /** StaffMember */
+        StaffMember: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Username */
+            username: string;
+            /** Role */
+            role: string;
+            /** Counter Name */
+            counter_name: string | null;
+            /** Is Active */
+            is_active: boolean;
+        };
+        /** StaffViews */
+        StaffViews: {
+            /** Username */
+            username: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Views */
+            views: number;
         };
         /** TransferList */
         TransferList: {
@@ -3236,6 +3462,113 @@ export interface operations {
             };
             /** @description The item isn't in a state that allows this */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "supervisor-overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Overview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "supervisor-deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                staff_id: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found for your operator */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "supervisor-clear_flag": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found for your operator */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

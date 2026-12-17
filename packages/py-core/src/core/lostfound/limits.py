@@ -4,7 +4,7 @@ pause on an item, and the review flag on an account. Each rule lives only here."
 import uuid
 from datetime import timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import get_settings
@@ -94,3 +94,31 @@ async def _flag_if_due(session: AsyncSession, account_id: uuid.UUID) -> None:
     if (await session.scalar(failed) or 0) >= get_settings().recovery_flag_claims_in_7_days:
         account.is_flagged_for_review = True
         await session.flush()
+
+
+async def clear_flag(
+    session: AsyncSession, account_id: uuid.UUID, visible_item: ColumnElement[bool]
+) -> bool:
+    """A supervisor clears a flag after review. Only claims closed after this count towards a new
+    one. False unless the account is flagged and has a claim on an item `visible_item` allows:
+    a supervisor only acts on accounts their operator has seen."""
+    seen_here = (
+        select(Claim.id)
+        .join(FoundItem, FoundItem.id == Claim.found_item_id)
+        .where(
+            (Claim.claimant_id == account_id) | (Claim.walk_in_public_account_id == account_id),
+            visible_item,
+        )
+        .exists()
+    )
+    account = await session.scalar(
+        select(PublicAccount)
+        .where(PublicAccount.id == account_id, PublicAccount.is_flagged_for_review, seen_here)
+        .with_for_update()
+    )
+    if account is None:
+        return False
+    account.is_flagged_for_review = False
+    account.flag_cleared_at = func.now()
+    await session.flush()
+    return True

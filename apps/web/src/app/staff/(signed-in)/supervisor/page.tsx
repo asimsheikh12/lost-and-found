@@ -1,0 +1,189 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ConfirmButton } from "@/components/confirm-button";
+import { serverApi } from "@/lib/api";
+import { formatDay } from "@/lib/format";
+import { requireStaff } from "@/lib/staff-session";
+import { RECOMMENDATION } from "../claims/labels";
+import { clearFlagAction, deactivateAction } from "./actions";
+
+const button = "rounded-lg border border-neutral-500 px-3 py-1 text-sm font-medium";
+const muted = "text-sm text-neutral-600 dark:text-neutral-400";
+
+// One list on the page: a heading with its count, then rows, or a line saying it's empty.
+function Section<T>({ title, rows, children }: { title: string; rows: T[]; children: (row: T) => React.ReactNode }) {
+  return (
+    <section className="mt-8">
+      <h2 className="text-lg font-semibold">
+        {title} ({rows.length})
+      </h2>
+      {rows.length === 0 ? (
+        <p className={muted}>Nothing here.</p>
+      ) : (
+        <ul className="divide-y divide-neutral-300 dark:divide-neutral-700">{rows.map(children)}</ul>
+      )}
+    </section>
+  );
+}
+
+function ItemLink({ code }: { code: string }) {
+  return (
+    <Link href={`/staff/found-items/${code}`} className="font-mono underline">
+      {code}
+    </Link>
+  );
+}
+
+export default async function SupervisorPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const staff = await requireStaff();
+  if (staff.role !== "supervisor") notFound();
+  const { error } = await searchParams;
+  const { data, response } = await (await serverApi()).GET("/supervisor/overview");
+  if (!data) throw new Error(`Supervisor overview failed with ${response.status}`);
+  // Masked emails can collide (asha@ and amit@ both show a***@), so tell those rows apart.
+  const seen = data.assisted_by_account.map((row) => row.email);
+  const sharedEmails = new Set(seen.filter((email, i) => seen.indexOf(email) !== i));
+
+  return (
+    <div className="py-6">
+      <h1 className="text-2xl font-semibold">Supervisor</h1>
+      {error && (
+        <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-red-900 dark:bg-red-950 dark:text-red-100">
+          {error}
+        </p>
+      )}
+
+      <Section title="Overdue transfers" rows={data.overdue_transfers}>
+        {(row) => (
+          <li key={row.reference_code} className="py-3">
+            <ItemLink code={row.reference_code} /> {row.summary}
+            <p className={muted}>
+              {row.counter_name} to {row.destination_name}, sent {formatDay(row.sent_at)} · {row.open_claims} open claims
+            </p>
+          </li>
+        )}
+      </Section>
+
+      <Section title="Missing from the shelf" rows={data.missing}>
+        {(row) => (
+          <li key={row.reference_code} className="py-3">
+            <ItemLink code={row.reference_code} /> {row.summary}
+            <p className={muted}>
+              {row.counter_name} · missing since {formatDay(row.since)}
+            </p>
+          </li>
+        )}
+      </Section>
+
+      <Section title="Online claims paused" rows={data.paused}>
+        {(row) => (
+          <li key={row.reference_code} className="py-3">
+            <ItemLink code={row.reference_code} /> {row.summary}
+            <p className={muted}>
+              {row.counter_name} · paused since {formatDay(row.since)} · resume it from the item page
+            </p>
+          </li>
+        )}
+      </Section>
+
+      <Section title="Flagged accounts" rows={data.flagged_accounts}>
+        {(account) => (
+          <li key={account.id} className="py-3">
+            <div className="flex items-center justify-between gap-4">
+              <span>{account.email}</span>
+              <form action={clearFlagAction.bind(null, account.id)}>
+                <ConfirmButton question={`Clear the flag on ${account.email}? Only claims closed after now will count towards a new one.`} className={button}>
+                  Clear flag
+                </ConfirmButton>
+              </form>
+            </div>
+            <ul className={muted}>
+              {account.claims.map((c) => (
+                <li key={c.id}>
+                  <Link href={`/staff/claims/${c.id}`} className="font-mono underline">
+                    {c.claim_code}
+                  </Link>{" "}
+                  on {c.reference_code} · {c.status.replaceAll("_", " ")}
+                  {c.assisted && " · walk-in"}
+                </li>
+              ))}
+            </ul>
+          </li>
+        )}
+      </Section>
+
+      <Section title="Approvals against the recommendation, last 30 days" rows={data.approvals_against_recommendation}>
+        {(row) => (
+          <li key={row.claim_id} className="py-3">
+            <span className="font-mono">{row.claim_code}</span> on <ItemLink code={row.reference_code} /> by {row.username}
+            <p className={muted}>
+              {RECOMMENDATION[row.recommendation] ?? row.recommendation} · {formatDay(row.decided_at)} · &ldquo;{row.decision_reason}&rdquo;
+            </p>
+          </li>
+        )}
+      </Section>
+
+      <Section title="Items with two or more walk-in claims" rows={data.assisted_by_item}>
+        {(row) => (
+          <li key={row.reference_code} className="py-3">
+            <ItemLink code={row.reference_code} /> {row.summary} · {row.claims} walk-in claims
+          </li>
+        )}
+      </Section>
+
+      <Section title="Walk-in claims per staff member" rows={data.assisted_by_staff}>
+        {(row) => (
+          <li key={row.username} className="py-2">
+            {row.username} · {row.claims}
+          </li>
+        )}
+      </Section>
+
+      <Section title="Walk-in claims per recorded account" rows={data.assisted_by_account}>
+        {(row) => (
+          <li key={row.id} className="py-2">
+            {row.email}
+            {sharedEmails.has(row.email) && <span className={muted}> (account {row.id.slice(0, 4)})</span>} · {row.claims}
+          </li>
+        )}
+      </Section>
+
+      <Section title="Photo and hidden-detail views outside a claim, last 14 days" rows={data.views_outside_claims}>
+        {(row) => (
+          <li key={`${row.username}-${row.day}`} className="py-2">
+            {formatDay(row.day)} · {row.username} · {row.views} views
+          </li>
+        )}
+      </Section>
+
+      <Section title="Unclaimed items" rows={data.unclaimed}>
+        {(row) => (
+          <li key={row.reference_code} className="py-3">
+            <ItemLink code={row.reference_code} /> {row.summary}
+            <p className={muted}>
+              {row.counter_name} · handed in {formatDay(row.since)}
+            </p>
+          </li>
+        )}
+      </Section>
+
+      <Section title="Staff accounts" rows={data.staff}>
+        {(member) => (
+          <li key={member.id} className="flex items-center justify-between gap-4 py-2">
+            <span>
+              {member.username} · {member.counter_name ?? "Supervisor"}
+              {!member.is_active && <span className={muted}> · deactivated</span>}
+            </span>
+            {member.is_active && member.username !== staff.username && (
+              <form action={deactivateAction.bind(null, member.id)}>
+                <ConfirmButton question={`Deactivate ${member.username}? They're signed out at once and there's no way to turn the account back on here.`} className={button}>
+                  Deactivate
+                </ConfirmButton>
+              </form>
+            )}
+          </li>
+        )}
+      </Section>
+    </div>
+  );
+}
