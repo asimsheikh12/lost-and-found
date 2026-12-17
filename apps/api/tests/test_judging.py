@@ -26,6 +26,9 @@ def j(*verdicts, kind="contents"):
     return [Judged(kind, v, "") for v in verdicts]
 
 
+NO_SERIAL = [Judged("serial_number", "incorrect", "", is_not_sure=True)]
+
+
 @pytest.mark.parametrize(
     ("judged", "min_correct", "expected"),
     [
@@ -39,6 +42,9 @@ def j(*verdicts, kind="contents"):
         (j("correct", kind="serial_number") + j("incorrect") * 3, 1, (0.4, "needs_more_proof")),
         (j("correct", kind="serial_number") + j("incorrect") * 4, 1, (2 / 6, "unlikely_owner")),
         (j("incorrect"), 2, (0.0, "unlikely_owner")),
+        (j("correct") + j("incorrect", kind="serial_number"), 2, (1 / 3, "unlikely_owner")),
+        (j("correct") + NO_SERIAL, 2, (0.5, "needs_more_proof")),
+        (NO_SERIAL, 2, (0.0, "unlikely_owner")),
     ],
 )
 def test_recommendation_rules(judged, min_correct, expected):
@@ -179,6 +185,21 @@ async def test_failures_retry_then_staff_decide_without_a_recommendation(db_sess
     )
     assert claim.judging_failed_attempts == 3
     assert [v for v, _ in await verdicts(db_session, claim)] == [None, None, None]
+
+
+async def test_not_knowing_the_serial_number_counts_once(db_session, claim, model):
+    serial = select(FoundItemVerificationQuestion.id).where(
+        FoundItemVerificationQuestion.question_text == "What is its serial number?"
+    )
+    await db_session.execute(
+        update(ClaimAnswer)
+        .where(ClaimAnswer.verification_question_id.in_(serial))
+        .values(answer_encrypted=None, is_not_sure=True)
+    )
+    model(json.dumps({"verdicts": [{"reason": "Same name.", "verdict": "correct"}]}))
+    await judging.judge_claim_answers(db_session, claim.id)
+    await db_session.refresh(claim)
+    assert claim.answer_score == pytest.approx(1 / 3)  # only the name, out of 3 questions
 
 
 async def test_a_second_run_changes_nothing(db_session, claim, model):

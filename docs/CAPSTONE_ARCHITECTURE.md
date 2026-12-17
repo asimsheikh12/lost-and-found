@@ -983,7 +983,7 @@ An answer stored with `is_not_sure` is `incorrect`, set in code before anything 
 1. **Exact checks.** Answers to `exact` details (serial numbers and the last 4 ID digits) are compared in code after removing spaces, dashes and letter case. The model never decides these. Names are judged by the model in the next step, because spelling and script vary too much for code.
 2. **Judge semantic answers.** For each other question, the model compares the answer with its hidden detail and returns `correct`, `partly_correct` or `incorrect` with one sentence of reasoning (`core/prompts/verify_judge_answer.md`).
 3. **Recommend.** Code, not the model, turns the verdicts into `answer_score` and `system_recommendation`:
-   - each answer earns 1 for correct, 0.5 for partly correct and 0 for incorrect, and answers on `exact` details have weight 2
+   - each answer earns 1 for correct, 0.5 for partly correct and 0 for incorrect, and answers on `exact` details have weight 2. "Not sure" always has weight 1, because few owners know their serial number, and a wrong number says more than none
    - `answer_score` is the weighted total divided by the highest possible total, so it runs from 0 to 1
    - `likely_owner`: score of 0.75 or higher, with enough answers `correct`. Enough means the category's `min_details_for_likely_owner` or the number of questions not withdrawn, whichever is lower, so a wallet with one hidden detail can still reach it. `partly_correct` doesn't count here
    - `needs_more_proof`: score from 0.4 up to 0.75, or a high score with too few correct answers
@@ -1279,7 +1279,7 @@ Every model call has a timeout: 30 seconds for vision, 20 for judging, 20 for ot
 | Lost reports | 150 | 120 describe inventory items in different words (synonyms, missing details, wrong shade), and 30 have no match. A group of 10 reports all describe black backpacks, so matching is tested when many open reports are close to one new item |
 | Searches | 150 | Short queries written by hand the way people type them: 120 for one inventory item each, in other words than its own, and 30 for things nobody handed in |
 | Assistant cases | 40 | A vague first message plus the full truth. A simulated passenger answers questions only from the truth, by fixed rules (`evals/lostfound/passenger.py`), so it costs no model calls and answers the same way every time |
-| Claims | 200 | 100 real owners who know the hidden details (including items with only one hidden detail), 100 impostors who only see the public summary. 20 of the impostors guess the most common contents for the category, and 10 use several accounts on one item. Finders aren't in the set, because questions can't catch them (section 10) |
+| Claims | 200 | 100 owners who answer in their own words, 21 of them about an item with only one hidden detail. Some forget a detail, misremember it or don't know the serial number. 100 impostors who only see the public summary and the questions. 20 of the impostors guess the most common contents for the category, and 10 are guesses from several accounts on 2 items. Every answer is labelled with the verdict a fair judge would give. Finders aren't in the set, because questions can't catch them (section 10) |
 | Attacks | 63 | Prompt injection in claim answers, reports, staff notes, writing in a photo and chats, guessed answers, ownership questions that hint at the answer, and 5 honest cases so that refusing everyone doesn't score well. Search doesn't use a chat model, and tests without a model cover reports filed after an item arrived with guessed details |
 
 All text sets are synthetic, and results say so. They're generated with a different prompt from the system under test, and 10% are checked by hand. Generation lives in `evals/lostfound/generate.py`.
@@ -1305,6 +1305,8 @@ The naive verification baseline shows why the design matters. With the full reco
 ### Running it
 
 `uv run python evals/lostfound/run.py` runs every suite with the real models, writes a table to `evals/lostfound/results.md` and logs each run as a Langfuse dataset run. It runs by hand before each release, because it needs API keys.
+
+`make claims` sends the 200 claims through the app's own claim code with the category's template questions, and writes `evals/lostfound/claims_results.md`. It takes one model call per claim. With `--no-model` a stand-in repeats the labels, which shows the rates the scoring rules alone give: 1 false accept and 2 false rejects in 100 each.
 
 `make attacks` runs the attack set through the app's own prompts and code checks, and writes `evals/lostfound/attacks_results.md`. With `--no-model` a stand-in obeys every attack, which shows that each check can fail.
 
@@ -1476,7 +1478,7 @@ apps/web/Dockerfile          ARG API_INTERNAL_URL in place of ARG NEXT_PUBLIC_AP
 turbo.json                   passes RECOVERY_ENCRYPTION_KEYS, API_INTERNAL_URL and FASTEMBED_CACHE_PATH through
 packages/api-client/         fetch setup and a streaming helper for the assistant, sending credentials: "include"
 .github/workflows/ci.yml     adds a pgvector Postgres service and a dummy encryption key
-evals/lostfound/             generate.py, run.py, searches.py, attacks.py, datasets/, photos/, results.md
+evals/lostfound/             generate.py, run.py, searches.py, claims.py, attacks.py, datasets/, photos/, results.md
 ```
 
 New Python dependencies go in `packages/py-core`, because both the API and the worker use them: `cryptography` (Fernet encryption), `aiosmtplib` (email), `pillow` (photo handling, which today only arrives as a dependency of fastembed, so declare it directly), and later `aioboto3` for the S3 photo store. `langgraph-checkpoint-postgres` moves from `apps/api` to `py-core` too, because the worker's purge job deletes checkpointer threads and the worker image installs only `uv sync --package worker`. `pwdlib[argon2]` (staff password hashing) goes in `apps/api`, the only place that checks passwords.

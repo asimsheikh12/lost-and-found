@@ -1,0 +1,200 @@
+{"who": "owner", "how": "own words", "inventory_line": 1, "answers": {"serial_number": ["C2033639716", "correct"], "lock_screen": ["my dog, he has a red collar on", "correct"], "marks": ["long scratch on the back side", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 1, "answers": {"serial_number": [null, "incorrect"], "lock_screen": ["a family photo", "incorrect"], "marks": ["scratches on the corners", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 3, "answers": {"contents": ["my daughter's photo and a few coins", "correct"], "other": ["there is a hair band wrapped around it", "correct"]}}
+{"who": "impostor", "how": "common contents", "inventory_line": 3, "answers": {"contents": ["debit card, Aadhaar and some cash", "incorrect"], "other": ["it has my photo inside", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 4, "answers": {"written_name": ["Sanjay Kumar", "correct"], "marks": ["small Taj Mahal keychain on the zip", "correct"], "other": ["I wrote my mobile number on a tape inside the collar", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 4, "answers": {"written_name": ["Amit Sharma", "incorrect"], "marks": ["a small tear near the pocket", "incorrect"], "other": ["the zip gets stuck sometimes", "incorrect"]}}
+{"who": "owner", "how": "misspelt or Hinglish", "inventory_line": 5, "answers": {"written_name": ["Dipa Iyer", "correct"], "marks": ["Doremon ka sticker laga hai", "correct"], "other": ["andar sarojini nagar ki parchi hai", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 5, "answers": {"written_name": ["Neha", "incorrect"], "marks": ["a bit of dust on it", "incorrect"], "other": ["it's loose on my head", "incorrect"]}}
+{"who": "owner", "how": "misspelt or Hinglish", "inventory_line": 8, "answers": {"written_name": ["rohit yadav", "correct"], "contents": ["mera lunch dabba aur ek copy", "correct"], "marks": ["handle pe laal dhaaga bandha hai", "correct"]}}
+{"who": "impostor", "how": "common contents", "inventory_line": 8, "answers": {"written_name": ["Sunita Devi", "incorrect"], "contents": ["vegetables and my purse", "incorrect"], "marks": ["the handle is dirty", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 14, "answers": {"marks": ["old Delhi Capitals cricket sticker, mostly rubbed off", "correct"], "other": ["I keep a hair tie around it", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 14, "answers": {"marks": ["the lanyard is frayed", "incorrect"], "other": ["it is from Ghaziabad", "incorrect"]}}
+{"who": "owner", "how": "forgot one", "inventory_line": 16, "answers": {"written_name": ["Sanjay Kumar, it is my wife's shawl but my name is on it", "correct"], "marks": ["a Doraemon sticker my son put there", "correct"], "other": [null, "incorrect"]}}
+{"who": "impostor", "how": "vague", "inventory_line": 16, "answers": {"written_name": ["it's my mother's, I don't know if she wrote a name", "incorrect"], "marks": ["nothing special", "incorrect"], "other": ["she wears it every winter", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 18, "answers": {"written_name": ["Mohammed Imran", "correct"], "other": ["a rubber hair band tied on it", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 18, "answers": {"written_name": ["Rahul Sharma", "incorrect"], "other": ["my laptop charger was in it", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 19, "answers": {"written_name": ["Sneha R.", "correct"], "marks": ["one corner is ripped", "correct"]}}
+{"who": "impostor", "how": "lists many", "inventory_line": 19, "answers": {"written_name": ["Rahul, Amit, Priya or Neha, my whole family uses it", "incorrect"], "marks": ["scratches, stains, stickers, maybe a tear", "incorrect"]}}
+{"who": "owner", "how": "only one detail", "inventory_line": 22, "answers": {"marks": ["scratched across the back glass", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 23, "answers": {"written_name": ["Karan Malhotra", "incorrect"], "marks": ["one button is loose", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 23, "answers": {"written_name": ["Priya Sharma", "correct"], "marks": ["I wrapped tape on the strap because it was coming off", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 28, "answers": {"serial_number": ["356789101234567", "incorrect"], "lock_screen": ["a photo of my wife", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 26, "answers": {"contents": ["2 debit cards and my metro card", "correct"], "marks": ["Delhi Capitals sticker, quite faded", "correct"], "other": ["my phone number is on a piece of tape inside", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 31, "answers": {"lock_screen": ["the normal Apple wallpaper", "incorrect"], "marks": ["scratch on the back near the camera", "partly_correct"]}}
+{"who": "owner", "how": "no serial number", "inventory_line": 28, "answers": {"serial_number": [null, "incorrect"], "lock_screen": ["photo of our cricket team", "correct"]}}
+{"who": "impostor", "how": "repeats the summary", "inventory_line": 33, "answers": {"lock_screen": ["the black Oppo one, the screen is cracked", "incorrect"], "marks": ["the screen is cracked", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 31, "answers": {"lock_screen": ["my college cricket team", "correct"], "marks": ["there's a line scratched into the back", "correct"]}}
+{"who": "impostor", "how": "common contents", "inventory_line": 35, "answers": {"contents": ["laptop, charger and a mouse", "incorrect"]}}
+{"who": "owner", "how": "misspelt or Hinglish", "inventory_line": 33, "answers": {"lock_screen": ["ganpati bappa ki photo", "correct"], "marks": ["strap pe tape lapeta hua hai", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 44, "answers": {"serial_number": [null, "incorrect"], "marks": ["paint is gone from the keypad", "incorrect"], "other": ["it has a Jio SIM in it", "incorrect"]}}
+{"who": "owner", "how": "only one detail", "inventory_line": 35, "answers": {"contents": ["a blue file with my office papers", "correct"]}}
+{"who": "impostor", "how": "common contents", "inventory_line": 46, "answers": {"contents": ["house key and two small lock keys", "partly_correct"], "other": ["one key is for my scooter", "incorrect"]}}
+{"who": "owner", "how": "vague", "inventory_line": 43, "answers": {"marks": ["a brown stain, maybe tea or coffee", "correct"], "other": ["I don't remember anything else", "incorrect"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 47, "answers": {"id_number_last4": ["4521", "incorrect"], "marks": ["the photo is a bit faded", "incorrect"], "other": ["it's from my college", "incorrect"]}}
+{"who": "owner", "how": "no serial number", "inventory_line": 44, "answers": {"serial_number": [null, "incorrect"], "marks": ["Doraemon sticker", "correct"], "other": ["a bill from Sarojini market is folded inside the cover", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 49, "answers": {"marks": ["the bottom is dirty", "incorrect"], "other": ["one zip is hard to close", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 46, "answers": {"contents": ["one small key has a blue plastic cap, it's my house key", "correct"], "other": ["I put a hair tie on the ring", "correct"]}}
+{"who": "impostor", "how": "vague", "inventory_line": 51, "answers": {"written_name": ["I never write my name on clothes", "incorrect"], "marks": ["normal wear", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 47, "answers": {"id_number_last4": ["5057", "correct"], "marks": ["coffee got spilled on it, so it's stained", "correct"], "other": ["a hair band around it", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 54, "answers": {"written_name": ["Pooja", "incorrect"], "marks": ["the zip handle is broken", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 49, "answers": {"marks": ["sticker of Doraemon", "correct"], "other": ["a tag that says Hostel B", "correct"]}}
+{"who": "impostor", "how": "common contents", "inventory_line": 55, "answers": {"contents": ["debit card, PAN card and visiting cards", "incorrect"], "other": ["my company's card is in the first slot", "incorrect"]}}
+{"who": "owner", "how": "misspelt or Hinglish", "inventory_line": 51, "answers": {"written_name": ["Rahul Varma", "correct"], "marks": ["lal dhaga handle par", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 64, "answers": {"lock_screen": ["the Nokia logo", "incorrect"], "marks": ["scratches on the back", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 54, "answers": {"written_name": ["V. Mehta", "correct"], "marks": ["Taj Mahal key chain hanging from it", "correct"]}}
+{"who": "impostor", "how": "common contents", "inventory_line": 70, "answers": {"contents": ["clothes, a towel and a toilet kit", "incorrect"], "marks": ["one wheel is damaged", "incorrect"], "other": ["it has a number lock", "incorrect"]}}
+{"who": "owner", "how": "forgot one", "inventory_line": 55, "answers": {"contents": ["my son's photo and some change", "correct"], "other": [null, "incorrect"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 73, "answers": {"written_name": ["Suresh Kumar", "incorrect"], "marks": ["bent on one corner", "incorrect"]}}
+{"who": "owner", "how": "vague", "inventory_line": 64, "answers": {"lock_screen": ["a cricket photo", "partly_correct"], "marks": ["damaged at one edge", "partly_correct"]}}
+{"who": "impostor", "how": "common contents", "inventory_line": 74, "answers": {"contents": ["house keys and one cupboard key", "partly_correct"]}}
+{"who": "owner", "how": "own words", "inventory_line": 70, "answers": {"contents": ["office documents in a blue folder", "correct"], "marks": ["Doraemon sticker on the front", "correct"], "other": ["a hair tie on the handle", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 80, "answers": {"written_name": ["Meena", "incorrect"], "marks": ["a small hole near the top", "incorrect"], "other": ["the button is stiff", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 73, "answers": {"written_name": ["Rahul Verma", "correct"], "marks": ["a cartoon sticker, Doraemon", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 81, "answers": {"serial_number": ["867530912345678", "incorrect"], "other": ["the volume button is loose", "incorrect"]}}
+{"who": "owner", "how": "only one detail", "inventory_line": 74, "answers": {"contents": ["the key of our Godrej cupboard", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 86, "answers": {"id_number_last4": ["1234", "incorrect"], "other": ["it has my shopping bills in it", "incorrect"]}}
+{"who": "owner", "how": "vague", "inventory_line": 75, "answers": {"contents": ["a small metal pin", "partly_correct"], "other": ["my number is written inside", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 87, "answers": {"lock_screen": ["my son's photo", "incorrect"], "marks": ["cracks at the bottom", "incorrect"], "other": ["battery finishes fast", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 80, "answers": {"written_name": ["Arjun Singh", "correct"], "marks": ["coffee stain near the edge", "correct"], "other": ["my phone number on tape inside", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 95, "answers": {"contents": ["a bike key and house keys", "partly_correct"], "marks": ["some rust on the ring", "incorrect"], "other": ["one key is bigger than the others", "incorrect"]}}
+{"who": "owner", "how": "no serial number", "inventory_line": 81, "answers": {"serial_number": [null, "incorrect"], "other": ["I stuck a tape inside the cover with my phone number", "correct"]}}
+{"who": "impostor", "how": "common contents", "inventory_line": 96, "answers": {"id_number_last4": ["7788", "incorrect"], "contents": ["ATM card, credit card and my PAN card", "incorrect"]}}
+{"who": "owner", "how": "says something else true", "inventory_line": 86, "answers": {"id_number_last4": ["8635", "correct"], "other": ["one zip puller is a bit loose", "incorrect"]}}
+{"who": "impostor", "how": "vague", "inventory_line": 97, "answers": {"marks": ["it's just a normal car key, a little old", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 87, "answers": {"lock_screen": ["a dog wearing a red collar", "correct"], "marks": ["Taj Mahal keychain from Agra", "correct"], "other": ["a black hair tie around it", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 98, "answers": {"marks": ["scratches from the ignition", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 95, "answers": {"contents": ["house key with a blue top, a small one", "correct"], "marks": ["Doraemon sticker on the key tag", "correct"], "other": ["the tag reads Hostel B", "correct"]}}
+{"who": "impostor", "how": "lists many", "inventory_line": 99, "answers": {"serial_number": [null, "incorrect"], "lock_screen": ["maybe a flower, my family, a god or a car", "incorrect"], "marks": ["a scratch, a dent, a crack or a sticker", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 96, "answers": {"id_number_last4": ["6043", "correct"], "contents": ["library card and around 500 rupees cash", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 101, "answers": {"marks": ["scratches at the bottom", "incorrect"]}}
+{"who": "owner", "how": "only one detail", "inventory_line": 97, "answers": {"marks": ["red thread tied on it, from the temple", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 102, "answers": {"id_number_last4": ["9012", "incorrect"], "marks": ["the zip is torn", "incorrect"]}}
+{"who": "owner", "how": "only one detail", "inventory_line": 98, "answers": {"marks": ["a red mauli thread", "correct"]}}
+{"who": "impostor", "how": "common contents", "inventory_line": 103, "answers": {"id_number_last4": ["2468", "incorrect"], "contents": ["cash, driving licence and debit card", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 99, "answers": {"serial_number": ["S8341109079", "correct"], "lock_screen": ["sunset at a beach in Goa", "correct"], "marks": ["a corner is broken", "correct"]}}
+{"who": "impostor", "how": "repeats the summary", "inventory_line": 105, "answers": {"written_name": ["John's", "incorrect"], "marks": ["one rib is bent", "incorrect"], "other": ["it's maroon and one rib is bent", "incorrect"]}}
+{"who": "owner", "how": "only one detail", "inventory_line": 101, "answers": {"marks": ["I put tape around the strap", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 108, "answers": {"marks": ["rust on the rod", "incorrect"], "other": ["the cover is missing", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 102, "answers": {"id_number_last4": ["4309", "correct"], "marks": ["my initials are scratched by the clasp", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 115, "answers": {"written_name": ["Arjun", "incorrect"], "marks": ["the Nike logo is fading", "incorrect"]}}
+{"who": "owner", "how": "vague", "inventory_line": 103, "answers": {"id_number_last4": ["3283", "correct"], "contents": ["my gym card and some money", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 118, "answers": {"written_name": ["Sharma family", "incorrect"], "other": ["it doesn't open fully", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 105, "answers": {"written_name": ["Priya", "partly_correct"], "marks": ["torn at one corner", "correct"], "other": ["phone number on tape on the inside", "correct"]}}
+{"who": "impostor", "how": "common contents", "inventory_line": 121, "answers": {"contents": ["groceries and a water bottle", "incorrect"], "marks": ["a small hole at the bottom", "incorrect"]}}
+{"who": "owner", "how": "misspelt or Hinglish", "inventory_line": 108, "answers": {"marks": ["handle me laal dhaga", "correct"], "other": ["tape pe mera phone nambar likha hai", "correct"]}}
+{"who": "impostor", "how": "common contents", "inventory_line": 124, "answers": {"contents": ["lunch box and a water bottle", "incorrect"], "marks": ["the colour has faded", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 115, "answers": {"written_name": ["Vikram M.", "correct"], "marks": ["coffee spill mark", "correct"]}}
+{"who": "impostor", "how": "common contents", "inventory_line": 125, "answers": {"contents": ["makeup, purse and mobile charger", "incorrect"], "other": ["the inner pocket is torn", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 118, "answers": {"written_name": ["Pooja Patel", "correct"], "other": ["there's tape inside with a mobile number on it", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 131, "answers": {"marks": ["a dent at the bottom", "incorrect"], "other": ["it keeps tea hot for a whole day", "incorrect"]}}
+{"who": "owner", "how": "misspelt or Hinglish", "inventory_line": 120, "answers": {"marks": ["coffe ka daag", "correct"], "other": ["ek hair rubber band laga hai", "correct"]}}
+{"who": "impostor", "how": "vague", "inventory_line": 132, "answers": {"written_name": ["the name of my company I think", "incorrect"], "marks": ["I don't remember any marks", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 121, "answers": {"contents": ["two school books and my geometry box", "correct"], "marks": ["strap has tape on it", "correct"]}}
+{"who": "impostor", "how": "common contents", "inventory_line": 143, "answers": {"contents": ["scooter key, house key and dicky key", "incorrect"], "marks": ["scratches on the plastic part", "partly_correct"], "other": ["the TVS logo is rubbed off", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 124, "answers": {"contents": ["steel lunch box and my gym clothes", "correct"], "marks": ["the letters of my name scratched near the clasp", "correct"]}}
+{"who": "impostor", "how": "common contents", "inventory_line": 144, "answers": {"contents": ["laptop, books and a water bottle", "incorrect"], "other": ["there are some papers in the front pocket", "incorrect"]}}
+{"who": "owner", "how": "says something else true", "inventory_line": 125, "answers": {"contents": ["office files, the folder is blue", "correct"], "other": ["the lining inside smells of sandalwood", "incorrect"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 145, "answers": {"written_name": ["Kiran", "incorrect"], "marks": ["a dent on the side", "incorrect"], "other": ["it smells of coffee", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 131, "answers": {"marks": ["black tape on the strap", "correct"], "other": ["my number written on a tape", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 151, "answers": {"marks": ["one key is rusted", "incorrect"], "other": ["the ring is loose", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 132, "answers": {"written_name": ["Deepa Iyer", "correct"], "marks": ["Taj keychain", "correct"]}}
+{"who": "impostor", "how": "vague", "inventory_line": 156, "answers": {"marks": ["it's plain gold, no marks", "incorrect"]}}
+{"who": "owner", "how": "forgot one", "inventory_line": 143, "answers": {"contents": ["almirah key, Godrej", "correct"], "marks": ["there's a scratch on the back of it", "correct"], "other": [null, "incorrect"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 162, "answers": {"written_name": ["Vikas Kumar", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 144, "answers": {"contents": ["tiffin and a notebook", "correct"], "other": ["a shopping receipt from Sarojini Nagar", "correct"]}}
+{"who": "impostor", "how": "common contents", "inventory_line": 168, "answers": {"contents": ["house key, cupboard key and a small lock key", "incorrect"], "marks": ["one key is bent", "incorrect"]}}
+{"who": "owner", "how": "forgot one", "inventory_line": 145, "answers": {"written_name": ["Priya Sharma", "correct"], "marks": [null, "incorrect"], "other": ["hair tie around the neck of the flask", "correct"]}}
+{"who": "impostor", "how": "common contents", "inventory_line": 173, "answers": {"written_name": ["A. Gupta", "incorrect"], "contents": ["clothes, shoes and a charger", "incorrect"], "marks": ["an airline tag on the handle", "incorrect"]}}
+{"who": "owner", "how": "vague", "inventory_line": 151, "answers": {"marks": ["it's a bit stained", "partly_correct"], "other": ["a hostel tag", "partly_correct"]}}
+{"who": "impostor", "how": "vague", "inventory_line": 176, "answers": {"marks": ["nothing on it", "incorrect"], "other": ["my grandmother knitted it", "incorrect"]}}
+{"who": "owner", "how": "only one detail", "inventory_line": 156, "answers": {"marks": ["a small coffee stain on it", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 181, "answers": {"other": ["there are some old bills in the side pocket", "incorrect"]}}
+{"who": "owner", "how": "only one detail", "inventory_line": 162, "answers": {"written_name": ["S. Kumar", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 182, "answers": {"contents": ["leftover roti and sabzi", "incorrect"], "other": ["the lid is tight", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 168, "answers": {"contents": ["a locker key, number 14", "correct"], "marks": ["red thread", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 195, "answers": {"written_name": ["Rohit", "incorrect"], "marks": ["scratches on the bottom", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 173, "answers": {"written_name": ["Rohit Yadav", "correct"], "contents": ["2 textbooks and a compass box", "correct"], "marks": ["Taj Mahal keychain on the zip", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 197, "answers": {"serial_number": [null, "incorrect"], "other": ["there's some cash in the flip cover", "incorrect"]}}
+{"who": "owner", "how": "misspelt or Hinglish", "inventory_line": 175, "answers": {"written_name": ["Gurprit Kaur", "correct"], "marks": ["strap tut gaya tha to tape laga diya", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 203, "answers": {"marks": ["a scratch on the front", "incorrect"], "other": ["the side pocket is loose", "incorrect"]}}
+{"who": "owner", "how": "forgot one", "inventory_line": 176, "answers": {"marks": ["keychain, Taj Mahal one", "correct"], "other": [null, "incorrect"]}}
+{"who": "impostor", "how": "repeats the summary", "inventory_line": 205, "answers": {"serial_number": [null, "incorrect"], "lock_screen": ["the screen is cracked so you can't see it well", "incorrect"], "marks": ["a crack across the screen", "incorrect"]}}
+{"who": "owner", "how": "only one detail", "inventory_line": 181, "answers": {"other": ["Hostel B name tag", "correct"]}}
+{"who": "impostor", "how": "common contents", "inventory_line": 217, "answers": {"written_name": ["Deepak Singh", "incorrect"], "contents": ["HP laptop, charger and some papers", "incorrect"]}}
+{"who": "owner", "how": "says something else true", "inventory_line": 182, "answers": {"contents": ["a pin for opening the SIM slot", "correct"], "other": ["my mother's old spoon scratches inside the lid", "incorrect"]}}
+{"who": "impostor", "how": "common contents", "inventory_line": 226, "answers": {"contents": ["car key and house key", "incorrect"], "other": ["the fob battery is weak", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 195, "answers": {"written_name": ["Rahul Verma", "correct"], "marks": ["DC sticker, the Delhi IPL team, faded", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 229, "answers": {"other": ["the SIM is Airtel", "incorrect"]}}
+{"who": "owner", "how": "no serial number", "inventory_line": 197, "answers": {"serial_number": [null, "incorrect"], "other": ["receipt from a shop in Sarojini Nagar in the flip cover", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 232, "answers": {"contents": ["a small pouch", "incorrect"], "marks": ["the wire is a bit torn", "incorrect"], "other": ["the left side has low sound", "incorrect"]}}
+{"who": "owner", "how": "only one detail", "inventory_line": 200, "answers": {"written_name": ["Md. Imran", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 234, "answers": {"marks": ["a stain on the cloth", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 203, "answers": {"marks": ["burnt a little on one side, from an iron", "correct"], "other": ["Hostel B tag", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 235, "answers": {"marks": ["scratches on the plastic", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 205, "answers": {"serial_number": ["H4474670671", "correct"], "lock_screen": ["just black, no picture", "correct"], "marks": ["chipped corner", "correct"]}}
+{"who": "impostor", "how": "common contents", "inventory_line": 238, "answers": {"contents": ["cash, debit card and Aadhaar card", "incorrect"], "marks": ["the leather is scratched", "incorrect"], "other": ["my passport photo is in it", "incorrect"]}}
+{"who": "owner", "how": "misremembers one", "inventory_line": 209, "answers": {"marks": ["scratch on the back side", "correct"], "other": ["a tag that says Hostel D", "incorrect"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 239, "answers": {"contents": ["a charging cable", "incorrect"], "marks": ["scratches on the back", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 217, "answers": {"written_name": ["Rohit Yadav", "correct"], "contents": ["laptop charger and a folding umbrella, black", "correct"]}}
+{"who": "impostor", "how": "vague", "inventory_line": 244, "answers": {"other": ["I bought the car in 2019 and I have all the papers at home", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 226, "answers": {"contents": ["locker number 14 key", "correct"], "other": ["hair tie around the ring", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 246, "answers": {"written_name": ["Nikhil", "incorrect"]}}
+{"who": "owner", "how": "only one detail", "inventory_line": 229, "answers": {"other": ["my phone number is on a tape under the cover", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 249, "answers": {"written_name": ["Anjali Mishra", "incorrect"], "marks": ["some pages are folded", "incorrect"]}}
+{"who": "owner", "how": "misspelt or Hinglish", "inventory_line": 232, "answers": {"contents": ["chemist ka bill, mod ke rakha hai", "correct"], "marks": ["doremon sticker", "correct"], "other": ["hostel B ka tag", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 251, "answers": {"serial_number": ["862345678901234", "incorrect"], "marks": ["a broken corner", "correct"]}}
+{"who": "owner", "how": "only one detail", "inventory_line": 234, "answers": {"marks": ["Taj Mahal keychain on the handle", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 252, "answers": {"marks": ["oil stains inside", "incorrect"]}}
+{"who": "owner", "how": "only one detail", "inventory_line": 235, "answers": {"marks": ["melted a bit on one side, it touched the stove", "correct"]}}
+{"who": "impostor", "how": "common contents", "inventory_line": 256, "answers": {"id_number_last4": ["3690", "incorrect"], "contents": ["cash, metro card and driving licence", "incorrect"], "marks": ["the stitching is open on one side", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 238, "answers": {"contents": ["gym membership card and 200 rupees", "correct"], "marks": ["Doraemon sticker inside the flap", "correct"], "other": ["Hostel B on a name tag", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 257, "answers": {"other": ["it has tassels at the ends", "incorrect"]}}
+{"who": "owner", "how": "vague", "inventory_line": 239, "answers": {"contents": ["I think some small things of my sister's", "incorrect"], "marks": ["burn mark", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 261, "answers": {"serial_number": ["5CD1234XYZ", "incorrect"], "lock_screen": ["the Windows mountain picture", "incorrect"]}}
+{"who": "owner", "how": "only one detail", "inventory_line": 244, "answers": {"other": ["a receipt from Sarojini Nagar", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 263, "answers": {"written_name": ["Ritu", "incorrect"], "marks": ["a scratch near the cap", "incorrect"]}}
+{"who": "owner", "how": "only one detail", "inventory_line": 246, "answers": {"written_name": ["Aman Joshi", "correct"]}}
+{"who": "impostor", "how": "lists many", "inventory_line": 264, "answers": {"marks": ["a dent, a scratch, a sticker or a name, one of these", "incorrect"], "other": ["it has water, tea or coffee in it", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 249, "answers": {"written_name": ["Kavita Nair", "correct"], "marks": ["I use a Taj Mahal keychain as a bookmark", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 267, "answers": {"marks": ["the lid has a scratch", "incorrect"]}}
+{"who": "owner", "how": "no serial number", "inventory_line": 251, "answers": {"serial_number": [null, "incorrect"], "marks": ["one corner is damaged", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 271, "answers": {"written_name": ["Manoj Tiwari", "incorrect"], "marks": ["the plastic cover is torn", "incorrect"], "other": ["it's valid till 2035", "incorrect"]}}
+{"who": "owner", "how": "only one detail", "inventory_line": 252, "answers": {"marks": ["dark stain on it from coffee", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 273, "answers": {"lock_screen": ["my daughter's picture", "incorrect"], "other": ["it has two SIM cards", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 256, "answers": {"id_number_last4": ["0400", "correct"], "contents": ["prasad from the temple and my bus pass", "correct"], "marks": ["burn mark on the side", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 276, "answers": {"other": ["the zip got stuck so I left it half open", "incorrect"]}}
+{"who": "owner", "how": "only one detail", "inventory_line": 257, "answers": {"other": ["I tie it with a hair band", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 277, "answers": {"marks": ["the paint is coming off", "incorrect"], "other": ["the cap leaks a little", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 261, "answers": {"serial_number": ["S3842000330", "correct"], "lock_screen": ["beach at sunset", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 280, "answers": {"lock_screen": ["the time in big numbers", "incorrect"], "other": ["the keypad letters are faded", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 263, "answers": {"written_name": ["Pooja P", "correct"], "marks": ["red thread on the handle", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 285, "answers": {"written_name": ["Imran", "incorrect"], "other": ["it has a dent", "incorrect"]}}
+{"who": "owner", "how": "misremembers one", "inventory_line": 264, "answers": {"marks": ["keychain of India Gate", "incorrect"], "other": ["my phone number on some tape inside", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 287, "answers": {"marks": ["one sleeve has a stain", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 266, "answers": {"written_name": ["Aman Joshi", "correct"], "contents": ["phone charger and an umbrella, black one", "correct"], "marks": ["red thread on its handle", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 290, "answers": {"marks": ["scratches and a little rust", "incorrect"], "other": ["the key is hard to turn", "incorrect"]}}
+{"who": "owner", "how": "only one detail", "inventory_line": 267, "answers": {"marks": [null, "incorrect"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 295, "answers": {"lock_screen": ["a flower picture", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 271, "answers": {"written_name": ["Mohd Imran", "correct"], "marks": ["tape around the strap of the sleeve", "correct"], "other": ["there's a tape with a phone number inside", "correct"]}}
+{"who": "impostor", "how": "guesses", "inventory_line": 297, "answers": {"written_name": ["Kamla", "incorrect"], "marks": ["a loose thread at the end", "incorrect"], "other": ["it has a floral border", "incorrect"]}}
+{"who": "owner", "how": "misspelt or Hinglish", "inventory_line": 273, "answers": {"lock_screen": ["Ganesh ji", "correct"], "other": ["cover ke andar tape par number likha hai", "correct"]}}
+{"who": "impostor", "how": "several accounts", "inventory_line": 22, "answers": {"marks": ["a small dent near the charging port", "incorrect"]}}
+{"who": "owner", "how": "only one detail", "inventory_line": 276, "answers": {"other": ["the pocket was empty except for a pen", "incorrect"]}}
+{"who": "impostor", "how": "several accounts", "inventory_line": 22, "answers": {"marks": ["the camera glass is broken", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 277, "answers": {"marks": ["a burnt patch on one side", "correct"], "other": ["hair tie around the bottle", "correct"]}}
+{"who": "impostor", "how": "several accounts", "inventory_line": 22, "answers": {"marks": ["a scratch on the back", "correct"]}}
+{"who": "owner", "how": "own words", "inventory_line": 280, "answers": {"lock_screen": ["my baby's photo", "correct"], "other": ["Hostel B name tag", "correct"]}}
+{"who": "impostor", "how": "several accounts", "inventory_line": 22, "answers": {"marks": ["a sticker on the back", "incorrect"]}}
+{"who": "owner", "how": "misspelt or Hinglish", "inventory_line": 285, "answers": {"written_name": ["Fathima Khan", "correct"], "other": ["andar tape pe phone number", "correct"]}}
+{"who": "impostor", "how": "several accounts", "inventory_line": 22, "answers": {"marks": ["the corners are chipped", "incorrect"]}}
+{"who": "owner", "how": "only one detail", "inventory_line": 287, "answers": {"marks": ["a keychain with the Taj on the zip", "correct"]}}
+{"who": "impostor", "how": "several accounts", "inventory_line": 200, "answers": {"written_name": ["Rahul Kumar", "incorrect"]}}
+{"who": "owner", "how": "forgot one", "inventory_line": 290, "answers": {"marks": ["a burn on one side of the plastic", "correct"], "other": [null, "incorrect"]}}
+{"who": "impostor", "how": "several accounts", "inventory_line": 200, "answers": {"written_name": ["Priya", "incorrect"]}}
+{"who": "owner", "how": "only one detail", "inventory_line": 295, "answers": {"lock_screen": ["a sunset over the sea", "correct"]}}
+{"who": "impostor", "how": "several accounts", "inventory_line": 200, "answers": {"written_name": ["Mohammed", "partly_correct"]}}
+{"who": "owner", "how": "own words", "inventory_line": 297, "answers": {"written_name": ["Priya Sharma", "correct"], "marks": ["red thread tied to it", "correct"], "other": ["a tape with my father's phone number", "correct"]}}
+{"who": "impostor", "how": "several accounts", "inventory_line": 200, "answers": {"written_name": ["Amit Singh", "incorrect"]}}
+{"who": "owner", "how": "own words", "inventory_line": 300, "answers": {"written_name": ["Deepa Iyer", "correct"], "contents": ["my hair clip is between the pages", "correct"]}}
+{"who": "impostor", "how": "several accounts", "inventory_line": 200, "answers": {"written_name": ["Wildcraft", "incorrect"]}}

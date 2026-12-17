@@ -1,5 +1,5 @@
 .PHONY: setup services migrate seed revision dev test lint gen
-.PHONY: eval searches attacks
+.PHONY: eval searches claims attacks
 
 setup:            ## install all JS and Python deps
 	pnpm install
@@ -34,6 +34,9 @@ eval:             ## score lost reports with the real model; args=--no-model is 
 
 searches:         ## score and time public search; free. args='--items 3000' for a busier network
 	cd apps/api && PYTHONPATH=. uv run python ../../evals/lostfound/searches.py $(args)
+
+claims:           ## judge 200 ownership claims with the real model; args=--no-model is free
+	cd apps/api && PYTHONPATH=. uv run python ../../evals/lostfound/claims.py $(args)
 
 attacks:          ## try to trick the real model; args=--no-model is free
 	cd apps/api && PYTHONPATH=. uv run python ../../evals/lostfound/attacks.py $(args)

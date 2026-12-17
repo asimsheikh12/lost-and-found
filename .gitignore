@@ -25,3 +25,4 @@ __pycache__/
 .tavily/
 evals/lostfound/progress.jsonl
 evals/lostfound/attacks_progress.jsonl
+evals/lostfound/claims_progress.jsonl

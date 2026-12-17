@@ -53,6 +53,7 @@ class Judged:
     detail_kind: str
     verdict: Verdict
     reason: str
+    is_not_sure: bool = False
 
 
 def _plain(text: str) -> str:
@@ -61,11 +62,12 @@ def _plain(text: str) -> str:
 
 def recommend(judged: list[Judged], min_correct: int) -> tuple[float | None, str]:
     """(answer_score, system_recommendation) for the answers to questions not withdrawn.
-    Exact details weigh 2. likely_owner also needs enough fully correct answers: the
+    Exact details weigh 2, or 1 for "Not sure": few owners know their serial number, and a wrong
+    one says more than none. likely_owner also needs enough fully correct answers: the
     category's minimum, or the number of questions if that's lower."""
     if not judged:
         return None, "manual_check"
-    weights = [2 if j.detail_kind in EXACT_KINDS else 1 for j in judged]
+    weights = [2 if j.detail_kind in EXACT_KINDS and not j.is_not_sure else 1 for j in judged]
     score = sum(w * _POINTS[j.verdict] for w, j in zip(weights, judged, strict=True)) / sum(weights)
     correct = sum(j.verdict == "correct" for j in judged)
     if score >= 0.75 and correct >= min(min_correct, len(judged)):
@@ -128,7 +130,9 @@ async def judge_claim_answers(session: AsyncSession, claim_id: uuid.UUID) -> Non
         truth = decrypt(detail.value_encrypted) if detail.value_encrypted else ""
         given = decrypt(answer.answer_encrypted) if answer.answer_encrypted else ""
         if answer.is_not_sure or not given:
-            judged[answer.id] = Judged(detail.detail_kind, "incorrect", "Answered Not sure.")
+            judged[answer.id] = Judged(
+                detail.detail_kind, "incorrect", "Answered Not sure.", is_not_sure=True
+            )
         elif detail.detail_kind in EXACT_KINDS:
             same = _plain(given) == _plain(truth)
             reason = "Matches exactly." if same else "Doesn't match."
