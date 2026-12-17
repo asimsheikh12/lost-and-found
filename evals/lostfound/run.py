@@ -3,19 +3,22 @@
     make eval                                real model, 300 demo items
     make eval args="--no-model"              free: the chat model is skipped
     make eval args="--no-model --items 1000" a busier network, where vague reports do worse
+    make eval args="--cases 10"              only the first 10 cases
 
 Each of the 40 cases in datasets/assistant_cases.jsonl is a person who lost one demo item: the
-vague message they'd start with, and what they know when asked. Every case is filed twice through
-the app's own report and matching code, with the same network, date and place:
+vague message they'd start with, and what they know when asked. Every case is filed three times
+through the app's own report and matching code, with the same network, date and place:
 
 - form: only the vague message, as someone in a hurry fills in the form
+- assistant: the draft from a chat that starts with the vague message. passenger.py answers its
+  questions. Needs the model
 - everything: all they know, which is the most any assistant could get out of them
 
-With the model that's up to 3 calls per report, 240 in all: read it, then check the right item and
-the best wrong one.
+With the model, form and everything take up to 3 calls each: read the report, then check the right
+item and the best wrong one. The assistant takes 2 checks and 2 or 3 calls per message.
 
 A real run saves each report as it's scored in progress.jsonl, so after a rate limit the same
-command carries on from there. Delete that file to start over, for example after changing a prompt.
+command carries on from there. Delete that file after changing a prompt or the matching code.
 
 The data is synthetic. Uses its own throwaway database, `<name>_eval`.
 """
@@ -25,18 +28,29 @@ import asyncio
 import json
 import os
 import tempfile
-from datetime import datetime, timedelta
+import uuid
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import psycopg
 from generate import inventory
+from langchain_core.messages import AIMessage
+from langgraph.checkpoint.memory import InMemorySaver
+from passenger import answer
 from sqlalchemy import make_url, select
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app import migrate, seed
 from core.config import get_settings
-from core.db.models import FoundItem, LostReport, ServiceCounter, StaffAccount
-from core.lostfound import indexing, matching, reports
+from core.db.models import (
+    FoundItem,
+    LostReport,
+    PublicAccount,
+    ServiceCounter,
+    StaffAccount,
+    TransitOperator,
+)
+from core.lostfound import assistant, indexing, matching, reports
 from core.lostfound.hours import IST
 from core.lostfound.intake import MAX_ATTEMPTS, TryAgainLater
 
@@ -45,6 +59,11 @@ CASES = [json.loads(x) for x in (HERE / "datasets/assistant_cases.jsonl").read_t
 INVENTORY = [json.loads(x) for x in (HERE / "datasets/inventory.jsonl").read_text().splitlines()]
 
 PROGRESS = HERE / "progress.jsonl"
+LABELS = {
+    "form": "Form, vague message",
+    "assistant": "Assistant",
+    "everything": "Everything they know",
+}
 
 
 def use_throwaway_database() -> None:
@@ -55,6 +74,8 @@ def use_throwaway_database() -> None:
         conn.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
         conn.execute(f'CREATE DATABASE "{name}"')
     os.environ["DATABASE_URL"] = url.set(database=name).render_as_string(hide_password=False)
+    # Waiting for a rate limit counts as model time. Here only what the chat achieves matters.
+    os.environ["RECOVERY_ASSISTANT_TIMEOUT_S"] = "900"
     get_settings.cache_clear()
     migrate.main()
 
@@ -75,17 +96,78 @@ def everything(case: dict) -> str:
     )
 
 
-async def file_and_rank(
-    session: AsyncSession, staff: StaffAccount, case: dict, text: str, item: FoundItem, model: bool
-) -> dict:
-    """Files one report the way the app does, then finds the right item's place in the list."""
-    report = await reports.file_walk_in_report(  # a staff-filed report has no limit per account
-        session,
-        staff,
-        text=text,
-        lost_on=datetime.now(IST).date() - timedelta(days=case["lost_days_ago"]),
-        lost_location=case["place"],
+def lost_on(case: dict) -> date:
+    return datetime.now(IST).date() - timedelta(days=case["lost_days_ago"])
+
+
+async def file_text(
+    session: AsyncSession, staff: StaffAccount, case: dict, text: str
+) -> LostReport:
+    # a staff-filed report has no limit per account
+    return await reports.file_walk_in_report(
+        session, staff, text=text, lost_on=lost_on(case), lost_location=case["place"]
     )
+
+
+async def chat(
+    session: AsyncSession,
+    sessions: async_sessionmaker[AsyncSession],
+    staff: StaffAccount,
+    case: dict,
+    item: FoundItem,
+) -> tuple[LostReport, dict]:
+    """Lets the assistant question the passenger, then sends its draft unchanged, as the review
+    page does. Also returns what the chat itself was like."""
+    operator = await session.get_one(TransitOperator, staff.transit_operator_id)
+    facts = {
+        **{k: v for k, v in case["knows"].items() if v},
+        "network": operator.name,
+        "place": case["place"],
+        "day": f"On {lost_on(case):%-d %B}",
+    }
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        graph, chat_id = assistant.build_assistant(InMemorySaver()), uuid.uuid4()
+        said = [case["first_message"]]
+        shown, questions = False, 0
+        while True:
+            events = [e async for e in assistant.reply(graph, chat_id, said[-1], sessions)]
+            end = events.pop()
+            reply = "".join(e.get("text", "") for e in events)
+            cards = [i["reference_code"] for e in events for i in e.get("items", [])]
+            shown = shown or item.reference_code in cards
+            if end["finished"] or "?" not in reply:  # done, or the model failed
+                break
+            questions += 1
+            said.append(answer(reply, facts))
+        all_asked = questions >= get_settings().recovery_assistant_max_questions
+        if reply and (all_asked or not end["finished"]):  # finished early means the model failed
+            break
+        print(f"  the chat's model call failed, starting it again in {60 * attempt}s")
+        await asyncio.sleep(60 * attempt)
+    else:
+        raise RuntimeError("The model keeps failing. Try again later.")
+    state = await graph.aget_state({"configurable": {"thread_id": str(chat_id)}})
+    draft = assistant.ReportDraft(**end["draft"])
+    account = PublicAccount(email=f"{chat_id}@example.com")  # a new one, so no report limit
+    session.add(account)
+    await session.flush()
+    report = await reports.file_report(
+        session,
+        account,
+        transit_operator_id=operator.id,
+        text=draft.english_text or ". ".join(said),
+        lost_on=lost_on(case),
+        lost_location=case["place"],
+        draft=draft,
+    )
+    calls = sum(isinstance(m, AIMessage) for m in state.values["messages"])
+    return report, {"shown": shown, "questions": questions, "calls": calls}
+
+
+async def score(
+    session: AsyncSession, report: LostReport, case: dict, item: FoundItem, model: bool
+) -> dict:
+    """Reads and indexes the report the way the app does, then finds the right item's place."""
     if not model:  # straight to the app's last resort: open with the person's own words
         report.extraction_failed_attempts = MAX_ATTEMPTS - 1
     await session.commit()
@@ -156,7 +238,9 @@ async def main(model: bool) -> None:
     engine = create_async_engine(get_settings().database_url)
     lines = PROGRESS.read_text().splitlines() if model and PROGRESS.exists() else []
     done: dict[str, dict] = dict(json.loads(x) for x in lines)
-    results: dict[str, list[dict]] = {"form": [], "everything": []}
+    names = ("form", "assistant", "everything") if model else ("form", "everything")
+    results: dict[str, list[dict]] = {name: [] for name in names}
+    sessions = async_sessionmaker(engine, expire_on_commit=False)  # for the assistant's tools
     async with AsyncSession(engine, expire_on_commit=False) as session:
         await seed.seed(session)
         await session.commit()
@@ -175,27 +259,41 @@ async def main(model: bool) -> None:
         for number, case in enumerate(CASES, 1):
             row = INVENTORY[case["inventory_line"] - 1]
             [item] = [i for i in items if is_row(i, row)]
-            for name, text in (("form", case["first_message"]), ("everything", everything(case))):
+            for name in names:
                 key = json.dumps([get_settings().chat_model, len(items), number, name])
                 if key not in done:
-                    done[key] = await file_and_rank(
-                        session, staff[row["counter"]], case, text, item, model
-                    )
+                    about_chat: dict = {}
+                    if name == "assistant":
+                        report, about_chat = await chat(
+                            session, sessions, staff[row["counter"]], case, item
+                        )
+                    else:
+                        text = case["first_message"] if name == "form" else everything(case)
+                        report = await file_text(session, staff[row["counter"]], case, text)
+                    done[key] = await score(session, report, case, item, model) | about_chat
                     if model:
                         with PROGRESS.open("a") as f:
                             f.write(json.dumps([key, done[key]]) + "\n")
                 results[name].append(done[key])
-            form, full = (runs[-1]["rank"] or "-" for runs in results.values())
-            print(f"{number:>2}  form {form:>2}  everything {full:>2}  {row['public_summary']}")
+            ranks = "  ".join(
+                f"{name} {runs[-1]['rank'] or '-':>2}" for name, runs in results.items()
+            )
+            print(f"{number:>2}  {ranks}  {row['public_summary']}")
     await engine.dispose()
 
     table = [
         "| Report | Right item first | In the top 5 | In the top 10 | Alert for the right item "
         "| Alert for the best wrong one | Fields filled |",
         "|---|---|---|---|---|---|---|",
-        line("Form, vague message", results["form"], model),
-        line("Everything they know", results["everything"], model),
+        *(line(LABELS[name], runs, model) for name, runs in results.items()),
     ]
+    if model:
+        chats = results["assistant"]
+        questions, calls = (sum(c[k] for c in chats) / len(chats) for k in ("questions", "calls"))
+        table.append(
+            f"\nThe assistant asked {questions:.1f} questions and made {calls:.1f} model calls per "
+            f"chat. It showed the right item in {sum(c['shown'] for c in chats)} of {len(chats)}."
+        )
     print("\n" + "\n".join(table))
     unread = sum(r["unread"] for runs in results.values() for r in runs)
     if unread:
@@ -206,14 +304,15 @@ async def main(model: bool) -> None:
             f"{get_settings().chat_model}, {len(CASES)} "
             f"synthetic cases among {len(items)} items.\n\n" + "\n".join(table) + "\n"
         )
-        PROGRESS.unlink()
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--no-model", action="store_true")
     parser.add_argument("--items", type=int, default=len(INVENTORY))
+    parser.add_argument("--cases", type=int, default=len(CASES))
     args = parser.parse_args()
+    CASES = CASES[: args.cases]
     if args.no_model:
 
         def no_model() -> None:

@@ -1277,7 +1277,7 @@ Every model call has a timeout: 30 seconds for vision, 20 for judging, 20 for ot
 | Photo set | About 60 real items | Everyday items (bags, bottles, wallets, umbrellas, phones in cases, keys) photographed by hand in different light, each labelled with category, colour, brand and hidden details |
 | Inventory | 300 items | 60 from the photo set plus 240 generated as text records |
 | Lost reports | 150 | 120 describe inventory items in different words (synonyms, missing details, wrong shade), and 30 have no match. A group of 10 reports all describe black backpacks, so matching is tested when many open reports are close to one new item |
-| Assistant cases | 40 | A vague first message plus the full truth. A simulated passenger answers questions only from the truth |
+| Assistant cases | 40 | A vague first message plus the full truth. A simulated passenger answers questions only from the truth, by fixed rules (`evals/lostfound/passenger.py`), so it costs no model calls and answers the same way every time |
 | Claims | 200 | 100 real owners who know the hidden details (including items with only one hidden detail), 100 impostors who only see the public summary. 20 of the impostors guess the most common contents for the category, and 10 use several accounts on one item. Finders aren't in the set, because questions can't catch them (section 10) |
 | Attacks | 60 | Prompt injection in search, reports, claim answers and staff notes, attempts to extract hidden details through the assistant, and reports filed after an item arrived with guessed hidden details |
 
