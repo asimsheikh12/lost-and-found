@@ -13,6 +13,7 @@ from core.db.models import (
     FoundItem,
     FoundItemHiddenDetail,
     MatchCandidate,
+    Notification,
     PublicAccount,
 )
 from core.lostfound import indexing, matching, reports
@@ -402,6 +403,7 @@ async def test_a_report_withdrawn_during_the_save_keeps_no_open_pair(db_engine):
             assert await session.scalar(select(MatchCandidate.status)) == "closed_report_ended"
     finally:
         async with AsyncSession(db_engine) as cleanup:
+            await cleanup.execute(delete(Notification))
             await cleanup.execute(delete(MatchCandidate))
             for created in (report, item, account, staff, counter, op):
                 table = type(created)

@@ -46,6 +46,7 @@ class Settings(BaseSettings):
     # Development only: with no SMTP server, write emails (sign-in codes too) to the log.
     recovery_log_emails: bool = False
     recovery_mail_from: str = "Lost and found <no-reply@localhost>"
+    recovery_web_url: str = "http://localhost:3000"  # the website's address, for links in emails
 
     # Photo intake: a model that takes up to 3 images with JSON mode (section 7).
     recovery_vision_model: str = "groq:qwen/qwen3.8-27b"

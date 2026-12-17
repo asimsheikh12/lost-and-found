@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ConfirmButton } from "@/components/confirm-button";
 import { serverApi } from "@/lib/api";
 import { getPassenger } from "@/lib/passenger-session";
-import { withdrawReportAction } from "./actions";
+import { openAlertAction, withdrawReportAction } from "./actions";
 
 const STATUS: Record<string, string> = {
   awaiting_answers: "Answer the questions",
@@ -43,13 +43,39 @@ export default async function MePage() {
     );
   }
   const api = await serverApi();
-  const [{ data: claims }, { data: reports }] = await Promise.all([api.GET("/claims/mine"), api.GET("/lost-reports/mine")]);
-  if (!claims || !reports) throw new Error("Couldn't load your claims and reports");
+  const [{ data: alerts }, { data: claims }, { data: reports }] = await Promise.all([
+    api.GET("/notifications"),
+    api.GET("/claims/mine"),
+    api.GET("/lost-reports/mine"),
+  ]);
+  if (!alerts || !claims || !reports) throw new Error("Couldn't load your alerts, claims and reports");
 
   return (
     <article className="py-8">
       <h1 className="text-2xl font-semibold">Your items</h1>
       <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">Signed in as {passenger.email}</p>
+
+      {alerts.length > 0 && (
+        <>
+          <h2 className="mt-8 text-lg font-semibold">Alerts</h2>
+          <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
+            {alerts.map((a) => (
+              <li key={a.id} className="py-3">
+                <form action={openAlertAction.bind(null, a.id, a.link)}>
+                  <button className="w-full text-left">
+                    <span className="flex items-baseline justify-between gap-4">
+                      <span className={a.is_read ? "underline" : "font-semibold underline"}>{a.title}</span>
+                      {!a.is_read && <span className="shrink-0 text-sm font-medium">New</span>}
+                    </span>
+                    <span className="block break-words">{a.body}</span>
+                    <span className="text-sm text-neutral-600 dark:text-neutral-400">{dateFormat.format(new Date(a.created_at))}</span>
+                  </button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
 
       <h2 className="mt-8 text-lg font-semibold">Your reports</h2>
       {reports.length === 0 && (

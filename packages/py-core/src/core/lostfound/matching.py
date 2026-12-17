@@ -31,10 +31,12 @@ from core.db.models import (
     ServiceCounter,
 )
 from core.llm import get_chat_model
+from core.lostfound.codes import show_code
 from core.lostfound.hours import IST
 from core.lostfound.indexing import embed
 from core.lostfound.intake import MAX_ATTEMPTS, TryAgainLater
 from core.lostfound.search import any_word, hybrid, searchable
+from core.notify.alerts import notify
 from core.prompts import load_prompt
 
 log = logging.getLogger(__name__)
@@ -241,8 +243,40 @@ async def _save(session: AsyncSession, rows: list[dict]) -> None:
         r for r in rows if r["found_item_id"] in live_items and r["lost_report_id"] in live_reports
     ]
     if rows:  # the two jobs can reach the same pair; the first one wins
-        await session.execute(
+        saved = await session.execute(
             insert(MatchCandidate)
             .values(rows)
             .on_conflict_do_nothing(index_elements=["found_item_id", "lost_report_id"])
+            .returning(MatchCandidate.id, MatchCandidate.status)
         )
+        for candidate_id, status in saved.all():
+            if status == "released_to_reporter":
+                await tell_reporter(session, candidate_id)
+
+
+async def tell_reporter(session: AsyncSession, candidate_id: uuid.UUID) -> None:
+    """The match_found alert for a pair that was just released. A walk-in's report has no
+    reporter to tell: staff see the match when they look up its code."""
+    row = (
+        await session.execute(
+            select(LostReport, FoundItem)
+            .join(MatchCandidate, MatchCandidate.lost_report_id == LostReport.id)
+            .join(FoundItem, FoundItem.id == MatchCandidate.found_item_id)
+            .where(MatchCandidate.id == candidate_id)
+        )
+    ).one()
+    report, item = row
+    if report.reporter_id is None:
+        return
+    await notify(
+        session,
+        report.reporter_id,
+        "match_found",
+        {
+            "report_code": show_code(report.report_code),
+            "reference_code": item.reference_code,
+            "summary": item.public_summary,
+        },
+        dedupe_key=f"match_found:{candidate_id}",
+        match_candidate_id=candidate_id,
+    )
