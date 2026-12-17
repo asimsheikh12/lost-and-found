@@ -4,7 +4,6 @@ A claim starts on a publicly searchable item, uses the item's current question s
 claim code at once. Staff decide every claim; nothing here approves a handover.
 """
 
-import secrets
 import uuid
 from datetime import datetime
 from typing import Any
@@ -27,11 +26,10 @@ from core.db.models import (
 )
 from core.lostfound import custody, expiry, limits
 from core.lostfound.categories import CATEGORIES, PROOF_LABELS
+from core.lostfound.codes import new_code, normalize_code, show_code
 from core.lostfound.guards import id_last4
 from core.lostfound.search import collect_at, searchable, summary, with_counters
 from core.lostfound.transfers import is_overdue
-
-_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no 0, O, 1, I or L
 
 # What a claimant reads. None of these mention the answers, so a rejection never tells an
 # impostor which answers were wrong (section 16).
@@ -54,18 +52,6 @@ def mask_email(email: str) -> str:
     """asha.verma@example.com -> a***@example.com: enough to tell claimants apart."""
     name, _, domain = email.partition("@")
     return f"{name[:1]}***@{domain}"
-
-
-def show_code(code: str) -> str:
-    """CK7Q3MP -> C-K7Q-3MP."""
-    return f"{code[0]}-{code[1:4]}-{code[4:]}"
-
-
-async def _new_claim_code(session: AsyncSession) -> str:
-    while True:  # about 900 million codes, so a retry is rare
-        code = "C" + "".join(secrets.choice(_CODE_ALPHABET) for _ in range(6))
-        if await session.scalar(select(Claim.id).where(Claim.claim_code == code)) is None:
-            return code
 
 
 def _questions(item_id: uuid.UUID, version: int):
@@ -160,7 +146,7 @@ async def _new_claim(session: AsyncSession, item: FoundItem, **who: Any) -> Clai
     has_questions = (await session.scalars(_questions(item.id, version).limit(1))).first()
     claim = Claim(
         found_item_id=item.id,
-        claim_code=await _new_claim_code(session),
+        claim_code=await new_code(session, "C", Claim.claim_code),
         question_set_version=version,
         status="awaiting_answers",
         **who,
@@ -380,11 +366,6 @@ def _closed_reason(item: FoundItem) -> str:
 
 
 # --- Staff side -------------------------------------------------------------------------------
-
-
-def normalize_code(typed: str) -> str:
-    """What staff type ("c-k7q-3mp ") to how codes are stored ("CK7Q3MP")."""
-    return "".join(ch for ch in typed.upper() if ch.isalnum())
 
 
 async def lookup_claim(

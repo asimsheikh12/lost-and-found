@@ -25,7 +25,8 @@ from core.db.models import (
     ServiceCounter,
     StaffAccount,
 )
-from core.lostfound.claims import mask_email, show_code
+from core.lostfound.claims import mask_email
+from core.lostfound.codes import show_code
 
 Visible = Callable[[Any], ColumnElement[bool]]  # scopes a counter column to the supervisor
 

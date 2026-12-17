@@ -1,3 +1,4 @@
+import uuid
 from datetime import datetime
 
 from pydantic import BaseModel
@@ -18,6 +19,7 @@ class ItemSummary(BaseModel):
 
 
 class ServiceCounterOut(BaseModel):
+    operator_id: uuid.UUID
     short_code: str
     display_name: str
     station_name: str

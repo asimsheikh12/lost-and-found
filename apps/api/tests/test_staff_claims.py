@@ -14,6 +14,7 @@ from core.db.models import (
     TransitOperator,
 )
 from core.lostfound import claims, custody
+from core.lostfound.codes import show_code
 from tests import factories
 
 APPROVE = {
@@ -86,7 +87,7 @@ async def test_lookup_ignores_case_and_dashes_and_stays_in_the_operator(
 ):
     item = await make_item(db_session, counter_staff.service_counter_id, counter_staff)
     claim = await make_claim(db_session, item, "a@example.com")
-    typed = claims.show_code(claim.claim_code).lower() + " "
+    typed = show_code(claim.claim_code).lower() + " "
 
     assert (await client.get("/claims/lookup", params={"code": typed})).json() == {
         "claim_id": str(claim.id),

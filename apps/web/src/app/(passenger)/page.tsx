@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ReportLink } from "@/components/report-link";
 import { serverApi } from "@/lib/api";
 import { formatDay } from "@/lib/format";
 
@@ -66,7 +67,10 @@ export default async function Home({
       </form>
 
       {q && results.length === 0 && (
-        <p>Nothing like that has been handed in yet. Items often arrive later, so check again soon.</p>
+        <p>
+          Nothing like that has been handed in yet. Items often arrive later. <ReportLink text={q} /> and we&apos;ll check every
+          new item against it.
+        </p>
       )}
 
       {results.length > 0 && (
@@ -89,6 +93,9 @@ export default async function Home({
           {results.some((item) => !item.in_transit) && (
             <p className="mt-3 text-sm text-neutral-600 dark:text-neutral-400">Hours may differ on public holidays.</p>
           )}
+          <p className="mt-6">
+            None of these yours? <ReportLink text={q} /> and we&apos;ll check every new item against it.
+          </p>
         </>
       )}
     </>

@@ -8,7 +8,7 @@ export default function PassengerLayout({ children }: { children: React.ReactNod
           Lost and found
         </Link>
         <Link href="/me" className="underline">
-          Your claims
+          Your items
         </Link>
       </header>
       <main className="flex-1">{children}</main>

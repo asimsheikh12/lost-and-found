@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { ConfirmButton } from "@/components/confirm-button";
 import { serverApi } from "@/lib/api";
 import { getPassenger } from "@/lib/passenger-session";
+import { withdrawReportAction } from "./actions";
 
 const STATUS: Record<string, string> = {
   awaiting_answers: "Answer the questions",
@@ -14,6 +16,14 @@ const STATUS: Record<string, string> = {
   closed_item_unavailable: "Closed, handed over at the counter",
 };
 
+const REPORT_STATUS: Record<string, string> = {
+  processing: "Being read",
+  open: "Open",
+  resolved: "Found",
+  withdrawn: "Withdrawn",
+  expired: "Expired",
+};
+
 const dateFormat = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", timeZone: "Asia/Kolkata" });
 
 export default async function MePage() {
@@ -21,9 +31,9 @@ export default async function MePage() {
   if (!passenger) {
     return (
       <article className="py-8">
-        <h1 className="text-2xl font-semibold">Your claims</h1>
+        <h1 className="text-2xl font-semibold">Your items</h1>
         <p className="mt-2">
-          You&apos;ll sign in with your email when you claim an item.{" "}
+          You&apos;ll sign in with your email when you claim an item or report one lost.{" "}
           <Link href="/" className="underline">
             Search for what you lost
           </Link>
@@ -32,13 +42,48 @@ export default async function MePage() {
       </article>
     );
   }
-  const { data: claims, response } = await (await serverApi()).GET("/claims/mine");
-  if (!claims) throw new Error(`Claims lookup failed with ${response.status}`);
+  const api = await serverApi();
+  const [{ data: claims }, { data: reports }] = await Promise.all([api.GET("/claims/mine"), api.GET("/lost-reports/mine")]);
+  if (!claims || !reports) throw new Error("Couldn't load your claims and reports");
 
   return (
     <article className="py-8">
-      <h1 className="text-2xl font-semibold">Your claims</h1>
+      <h1 className="text-2xl font-semibold">Your items</h1>
       <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">Signed in as {passenger.email}</p>
+
+      <h2 className="mt-8 text-lg font-semibold">Your reports</h2>
+      {reports.length === 0 && (
+        <p className="mt-2">
+          No reports yet.{" "}
+          <Link href="/report" className="underline">
+            Tell us what you lost
+          </Link>
+          .
+        </p>
+      )}
+      <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
+        {reports.map((r) => (
+          <li key={r.id} className="py-3">
+            <div className="flex items-baseline justify-between gap-4">
+              <span className="min-w-0 break-words">{r.text}</span>
+              <span className="shrink-0 text-sm font-medium">{REPORT_STATUS[r.status] ?? r.status}</span>
+            </div>
+            <p className="text-sm text-neutral-600 dark:text-neutral-400">
+              <span className="font-mono">{r.report_code}</span> · {r.operator_name} · sent {dateFormat.format(new Date(r.filed_at))}
+              {r.status === "open" && r.expires_at && <> · open until {dateFormat.format(new Date(r.expires_at))}</>}
+            </p>
+            {(r.status === "open" || r.status === "processing") && (
+              <form action={withdrawReportAction.bind(null, r.id)} className="mt-1">
+                <ConfirmButton question={`Withdraw report ${r.report_code}? We'll stop checking new items against it.`} className="text-sm underline">
+                  Withdraw
+                </ConfirmButton>
+              </form>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      <h2 className="mt-8 text-lg font-semibold">Your claims</h2>
       {claims.length === 0 ? (
         <p className="mt-4">
           No claims yet.{" "}

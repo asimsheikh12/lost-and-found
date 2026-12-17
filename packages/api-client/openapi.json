@@ -2780,6 +2780,188 @@
           }
         }
       }
+    },
+    "/lost-reports": {
+      "post": {
+        "tags": [
+          "lost reports"
+        ],
+        "summary": "File Report",
+        "description": "Files a lost report. It can't be edited afterwards, only withdrawn.",
+        "operationId": "lost reports-file_report",
+        "parameters": [
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportCreated"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such network"
+          },
+          "409": {
+            "description": "Over a limit, with a typed code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/lost-reports/mine": {
+      "get": {
+        "tags": [
+          "lost reports"
+        ],
+        "summary": "My Reports",
+        "description": "The passenger's reports for /me, newest first.",
+        "operationId": "lost reports-my_reports",
+        "parameters": [
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MyReport"
+                  },
+                  "title": "Response Lost Reports-My Reports"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/lost-reports/{report_id}/withdraw": {
+      "post": {
+        "tags": [
+          "lost reports"
+        ],
+        "summary": "Withdraw",
+        "operationId": "lost reports-withdraw",
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Report Id"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such open report of yours"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3891,6 +4073,80 @@
         "title": "MyClaim",
         "description": "One line on /me."
       },
+      "MyReport": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "report_code": {
+            "type": "string",
+            "title": "Report Code"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "operator_name": {
+            "type": "string",
+            "title": "Operator Name"
+          },
+          "lost_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lost On"
+          },
+          "filed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Filed At"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "report_code",
+          "status",
+          "text",
+          "operator_name",
+          "lost_on",
+          "filed_at",
+          "expires_at"
+        ],
+        "title": "MyReport",
+        "description": "One of the passenger's reports on /me."
+      },
       "OnShelf": {
         "properties": {
           "shelf_location": {
@@ -4374,6 +4630,82 @@
         ],
         "title": "Reject"
       },
+      "ReportCreated": {
+        "properties": {
+          "report_code": {
+            "type": "string",
+            "title": "Report Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "report_code"
+        ],
+        "title": "ReportCreated"
+      },
+      "ReportError": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ReportError"
+      },
+      "ReportErrorResponse": {
+        "properties": {
+          "detail": {
+            "$ref": "#/components/schemas/ReportError"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "ReportErrorResponse"
+      },
+      "ReportIn": {
+        "properties": {
+          "transit_operator_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Transit Operator Id"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 10,
+            "title": "Text"
+          },
+          "lost_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Lost On"
+          },
+          "lost_location": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Lost Location",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "transit_operator_id",
+          "text",
+          "lost_on"
+        ],
+        "title": "ReportIn"
+      },
       "RequestProof": {
         "properties": {
           "proof_requested": {
@@ -4408,6 +4740,11 @@
       },
       "ServiceCounterOut": {
         "properties": {
+          "operator_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Operator Id"
+          },
           "short_code": {
             "type": "string",
             "title": "Short Code"
@@ -4431,6 +4768,7 @@
         },
         "type": "object",
         "required": [
+          "operator_id",
           "short_code",
           "display_name",
           "station_name",

@@ -8,7 +8,7 @@ from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import get_settings
-from core.db.models import Claim, FoundItem
+from core.db.models import Claim, FoundItem, LostReport
 from core.llm import get_embeddings
 from core.lostfound.search import searchable
 
@@ -56,6 +56,9 @@ async def stale_jobs(session: AsyncSession, now: datetime) -> list[tuple[str, tu
         searchable(),
         FoundItem.current_question_set_version.is_(None),
     )
+    reading = select(LostReport.id).where(
+        LostReport.updated_at < cutoff, LostReport.status == "processing"
+    )
     judging = select(Claim.id).where(Claim.updated_at < cutoff, Claim.status == "judging_answers")
     return (
         [("describe_found_item", (str(i),)) for i in await session.scalars(describe)]
@@ -64,5 +67,6 @@ async def stale_jobs(session: AsyncSession, now: datetime) -> list[tuple[str, tu
             ("prepare_verification_questions", (str(i), version))
             for i, version in await session.execute(questions)
         ]
+        + [("extract_lost_report", (str(i),)) for i in await session.scalars(reading)]
         + [("judge_claim_answers", (str(i),)) for i in await session.scalars(judging)]
     )

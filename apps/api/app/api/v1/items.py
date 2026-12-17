@@ -43,6 +43,7 @@ async def service_counters(session: Session):
     )
     return [
         ServiceCounterOut(
+            operator_id=counter.transit_operator_id,
             short_code=counter.short_code,
             display_name=counter.display_name,
             station_name=counter.station_name,

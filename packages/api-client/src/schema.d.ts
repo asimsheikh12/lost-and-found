@@ -934,6 +934,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/lost-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * File Report
+         * @description Files a lost report. It can't be edited afterwards, only withdrawn.
+         */
+        post: operations["lost reports-file_report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lost-reports/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Reports
+         * @description The passenger's reports for /me, newest first.
+         */
+        get: operations["lost reports-my_reports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lost-reports/{report_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraw */
+        post: operations["lost reports-withdraw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1332,6 +1389,34 @@ export interface components {
             item: components["schemas"]["ItemSummary"];
         };
         /**
+         * MyReport
+         * @description One of the passenger's reports on /me.
+         */
+        MyReport: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Report Code */
+            report_code: string;
+            /** Status */
+            status: string;
+            /** Text */
+            text: string | null;
+            /** Operator Name */
+            operator_name: string;
+            /** Lost On */
+            lost_on: string | null;
+            /**
+             * Filed At
+             * Format: date-time
+             */
+            filed_at: string;
+            /** Expires At */
+            expires_at: string | null;
+        };
+        /**
          * OnShelf
          * @description Where staff put the item, for receiving or cancelling a transfer.
          */
@@ -1497,6 +1582,42 @@ export interface components {
             /** Decision Reason */
             decision_reason: string;
         };
+        /** ReportCreated */
+        ReportCreated: {
+            /** Report Code */
+            report_code: string;
+        };
+        /** ReportError */
+        ReportError: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+        };
+        /** ReportErrorResponse */
+        ReportErrorResponse: {
+            detail: components["schemas"]["ReportError"];
+        };
+        /** ReportIn */
+        ReportIn: {
+            /**
+             * Transit Operator Id
+             * Format: uuid
+             */
+            transit_operator_id: string;
+            /** Text */
+            text: string;
+            /**
+             * Lost On
+             * Format: date
+             */
+            lost_on: string;
+            /**
+             * Lost Location
+             * @default
+             */
+            lost_location: string;
+        };
         /** RequestProof */
         RequestProof: {
             /** Proof Requested */
@@ -1512,6 +1633,11 @@ export interface components {
         };
         /** ServiceCounterOut */
         ServiceCounterOut: {
+            /**
+             * Operator Id
+             * Format: uuid
+             */
+            operator_id: string;
             /** Short Code */
             short_code: string;
             /** Display Name */
@@ -3574,6 +3700,126 @@ export interface operations {
                 content?: never;
             };
             /** @description Not found for your operator */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "lost reports-file_report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportCreated"];
+                };
+            };
+            /** @description No such network */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Over a limit, with a typed code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "lost reports-my_reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyReport"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "lost reports-withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such open report of yours */
             404: {
                 headers: {
                     [name: string]: unknown;
