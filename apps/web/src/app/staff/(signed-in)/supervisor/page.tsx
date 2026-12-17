@@ -128,7 +128,7 @@ export default async function SupervisorPage({ searchParams }: { searchParams: P
           <li key={row.claim_id} className="py-3">
             <span className="font-mono">{row.claim_code}</span> on <ItemLink code={row.reference_code} /> by {row.username}
             <p className={muted}>
-              {RECOMMENDATION[row.recommendation] ?? row.recommendation} · {formatDay(row.decided_at)} · &ldquo;{row.decision_reason}&rdquo;
+              {RECOMMENDATION[row.recommendation] ?? row.recommendation} · {formatDay(row.decided_at)} · {row.decision_reason ? `“${row.decision_reason}”` : "reason removed"}
             </p>
           </li>
         )}

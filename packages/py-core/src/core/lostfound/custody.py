@@ -29,6 +29,7 @@ from core.db.models import (
     found_item_reference_seq,
 )
 from core.lostfound import messages
+from core.lostfound.categories import CATEGORIES
 from core.lostfound.hours import IST
 from core.lostfound.indexing import match_again
 from core.lostfound.transfers import is_overdue
@@ -408,8 +409,8 @@ async def cancel_transfer(
 async def _leave(session: AsyncSession, item: FoundItem) -> None:
     """The item reached returned_to_owner, disposed or voided (section 5.7): its other open
     claims and its open matches close, a claims pause lifts, the missing mark clears (a CHECK
-    allows it only on a shelf), and its photos are deleted after the operator's retention period.
-    The claimants and the alerted reporters are told."""
+    allows it only on a shelf), and its photos are deleted after the operator's retention period
+    or the category's, whichever is shorter. The claimants and the alerted reporters are told."""
     item.claims_paused_at = None
     item.missing_from_shelf_at = None
     claims = await session.scalars(
@@ -430,16 +431,18 @@ async def _leave(session: AsyncSession, item: FoundItem) -> None:
             .returning(MatchCandidate.id)
         )
         closed_matches[status] = list(matches)
-    retention_days = (
+    days = (
         select(TransitOperator.photo_retention_days)
         .join(ServiceCounter, ServiceCounter.transit_operator_id == TransitOperator.id)
         .where(ServiceCounter.id == item.current_service_counter_id)
         .scalar_subquery()
     )
+    if (shorter := CATEGORIES[item.category_slug or "other"].photo_retention_days) is not None:
+        days = func.least(days, shorter)
     await session.execute(
         update(FoundItemPhoto)
         .where(FoundItemPhoto.found_item_id == item.id)
-        .values(delete_at=func.now() + func.make_interval(0, 0, 0, retention_days))
+        .values(delete_at=func.now() + func.make_interval(0, 0, 0, days))
     )
     await session.flush()
     # A reporter was only ever alerted about a released match.

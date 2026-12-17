@@ -13,7 +13,17 @@ from arq.connections import RedisSettings
 
 from core.config import get_settings
 from core.db import dispose_engine, session_scope
-from core.lostfound import custody, expiry, indexing, intake, judging, matching, questions, reports
+from core.lostfound import (
+    custody,
+    expiry,
+    indexing,
+    intake,
+    judging,
+    matching,
+    purge,
+    questions,
+    reports,
+)
 from core.lostfound.hours import IST
 from core.notify import alerts
 
@@ -108,6 +118,12 @@ async def mark_unclaimed_items(ctx: dict) -> None:
     log.info("marked %d items unclaimed", marked)
 
 
+async def purge_expired_personal_data(ctx: dict) -> None:
+    async for session in session_scope():
+        counts = await purge.purge_expired_personal_data(session)
+    log.info("deleted expired personal data: %s", counts)
+
+
 async def shutdown(ctx: dict) -> None:
     await dispose_engine()
 
@@ -129,6 +145,7 @@ class WorkerSettings:
         cron(expire_claims, hour=3, minute=0, run_at_startup=True),
         cron(expire_lost_reports, hour=3, minute=10, run_at_startup=True),
         cron(mark_unclaimed_items, hour=3, minute=20, run_at_startup=True),
+        cron(purge_expired_personal_data, hour=3, minute=30, run_at_startup=True),
     ]
     timezone = IST  # cron hours are Indian time
     on_shutdown = shutdown

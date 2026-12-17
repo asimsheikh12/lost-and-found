@@ -106,7 +106,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
         {reports.map((r) => (
           <li key={r.id} className="py-3">
             <div className="flex items-baseline justify-between gap-4">
-              <span className="min-w-0 break-words">{r.text}</span>
+              <span className="min-w-0 break-words">{r.text ?? "Description deleted to protect your privacy"}</span>
               <span className="shrink-0 text-sm font-medium">{REPORT_STATUS[r.status] ?? r.status}</span>
             </div>
             <p className="text-sm text-neutral-600 dark:text-neutral-400">

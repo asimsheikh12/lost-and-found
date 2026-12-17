@@ -127,7 +127,7 @@ export default async function StaffClaimPage({
           <h2 className="mt-5 text-lg font-semibold">Their lost report (optional)</h2>
           <p className="mt-1 text-sm">
             {claim.report_code
-              ? `Linked to ${claim.report_code}: "${claim.report_text}". Handing the item over closes it as found.`
+              ? `Linked to ${claim.report_code}${claim.report_text ? `: "${claim.report_text}"` : ""}. Handing the item over closes it as found.`
               : "If they reported it lost, type the report code so handing the item over closes the report."}
           </p>
           <form action={staffReportAction.bind(null, claim.id)} className="mt-2 flex gap-2">
@@ -186,7 +186,7 @@ export default async function StaffClaimPage({
               <div key={a.question}>
                 <dt className="font-medium">{a.question}</dt>
                 <dd>
-                  Answer: {a.not_sure ? <em>Not sure</em> : a.answer}
+                  Answer: {a.not_sure ? <em>Not sure</em> : (a.answer ?? "removed")}
                   <span className="block text-sm text-neutral-600 dark:text-neutral-400">
                     Hidden detail: {a.hidden_detail ?? "removed"}
                     {a.withdrawn

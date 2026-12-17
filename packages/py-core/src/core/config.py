@@ -97,6 +97,14 @@ class Settings(BaseSettings):
     recovery_match_check_top_n: int = 10  # candidates sent to the model, one call each
     recovery_match_days_before_lost: int = 1  # the date lost is only a best guess
 
+    # Days personal data is kept (section 16). At least 1, so a typo can't delete it all tonight.
+    # Photos and collector details have their periods on each operator, in transit_operators.
+    recovery_closed_report_retention_days: int = Field(90, ge=1)  # a closed report's text
+    recovery_unconfirmed_note_days: int = Field(7, ge=1)  # the staff note on a draft
+    recovery_assistant_retention_days: int = Field(30, ge=1)  # a chat, from its last message
+    recovery_notification_retention_days: int = Field(180, ge=1)
+    recovery_access_ip_retention_days: int = Field(180, ge=1)  # in the log of staff views
+
     # Langfuse tracing turns on when both keys are set.
     langfuse_public_key: str | None = None
     langfuse_secret_key: SecretStr | None = None

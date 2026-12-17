@@ -23,7 +23,7 @@ export default async function ReportSlipPage({ params }: { params: Promise<{ cod
       <h1 className="mt-4 text-xl font-semibold">Lost item report</h1>
       <p className="mt-4 text-sm">Your report code</p>
       <p className="font-mono text-4xl font-semibold tracking-wider">{report.report_code}</p>
-      <p className="mt-4 break-words">You told us: {report.text}</p>
+      {report.text && <p className="mt-4 break-words">You told us: {report.text}</p>}
       <p className="mt-4 font-semibold">Check back from {formatDay(checkBack.toISOString())}.</p>
       <p className="mt-1">
         Show this code at any of our lost and found counters, or call {report.counter_phone ? `${report.counter_name}: ${report.counter_phone}` : report.help_contact}

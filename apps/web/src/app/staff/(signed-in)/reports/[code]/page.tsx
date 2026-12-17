@@ -47,7 +47,7 @@ export default async function StaffReportPage({
           {error}
         </p>
       )}
-      <p className="mt-4 break-words">{report.text}</p>
+      <p className="mt-4 break-words">{report.text ?? "The description was deleted some time after this report closed."}</p>
       <p className="text-sm text-neutral-600 dark:text-neutral-400">
         {report.lost_on && <>Lost {formatDay(report.lost_on)}</>}
         {report.lost_location && <> · {report.lost_location}</>} · sent {formatDay(report.filed_at)}
