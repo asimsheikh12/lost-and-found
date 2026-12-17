@@ -330,7 +330,7 @@ async def confirm(
     except custody.TransitionRefused as e:
         raise HTTPException(409, str(e)) from e
     await session.commit()  # before queueing, or the jobs could find it still a draft
-    await queue.enqueue_job("index_found_item", str(item.id))
+    await queue.enqueue_job("index_and_match_found_item", str(item.id))
     await queue.enqueue_job(
         "prepare_verification_questions", str(item.id), item.latest_question_set_version
     )
@@ -419,13 +419,20 @@ async def mark_missing(reference_code: str, staff: CurrentStaff, session: Sessio
 
 
 @router.post("/found-items/{reference_code}/mark-found", status_code=204, responses=REFUSED)
-async def mark_found(reference_code: str, staff: CurrentStaff, session: Session):
+async def mark_found(
+    reference_code: str,
+    staff: CurrentStaff,
+    session: Session,
+    queue: Annotated[ArqRedis, Depends(get_queue)],
+):
     """It turned up: back in search, and claimants told to come get a fresh deadline."""
     item = await _item(session, reference_code, staff)
     try:
         await custody.mark_found(session, item, staff)
     except custody.TransitionRefused as e:
         raise HTTPException(409, str(e)) from e
+    await session.commit()  # before queueing, or the job could still find it missing
+    await queue.enqueue_job("index_and_match_found_item", str(item.id))
 
 
 @router.post("/found-items/{reference_code}/dispose", status_code=204, responses=REFUSED)

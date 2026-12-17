@@ -150,6 +150,7 @@ async def test_sweeper_requeues_items_whose_questions_never_arrived(db_session):
         latest_question_set_version=3,
         public_embedding=[0.1] * 384,
         embedding_model=get_settings().embedding_model,
+        matched_at=old,
     )
 
     ready = factories.held_item(
@@ -158,6 +159,7 @@ async def test_sweeper_requeues_items_whose_questions_never_arrived(db_session):
         updated_at=old,
         public_embedding=[0.1] * 384,
         embedding_model=get_settings().embedding_model,
+        matched_at=old,
     )
     await factories.add(db_session, ready)  # has its questions, so it's left alone
 

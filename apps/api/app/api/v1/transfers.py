@@ -1,10 +1,12 @@
 from datetime import UTC, datetime
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException
+from arq.connections import ArqRedis
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import CurrentStaff, on_my_counters
-from app.deps import Session
+from app.deps import Session, get_queue
 from app.schemas.transfers import OnShelf, SendTransfer, TransferList
 from core.db.models import FoundItem, StaffAccount
 from core.lostfound import custody, transfers
@@ -48,13 +50,21 @@ async def send(reference_code: str, body: SendTransfer, staff: CurrentStaff, ses
 
 
 @router.post("/found-items/{reference_code}/receive", status_code=204, responses=REFUSED)
-async def receive(reference_code: str, body: OnShelf, staff: CurrentStaff, session: Session):
+async def receive(
+    reference_code: str,
+    body: OnShelf,
+    staff: CurrentStaff,
+    session: Session,
+    queue: Annotated[ArqRedis, Depends(get_queue)],
+):
     """Receives an item on its way to my counter, overdue or not."""
     item = await _locked(session, reference_code, FoundItem.destination_service_counter_id, staff)
     try:
         await custody.receive_transfer(session, item, staff, body.shelf_location, datetime.now(UTC))
     except custody.TransitionRefused as e:
         raise HTTPException(409, str(e)) from e
+    await session.commit()  # before queueing, or the job could find it still overdue
+    await queue.enqueue_job("index_and_match_found_item", str(item.id))
 
 
 @router.post("/found-items/{reference_code}/transfer/cancel", status_code=204, responses=REFUSED)

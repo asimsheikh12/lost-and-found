@@ -64,6 +64,7 @@ MATCH_CANDIDATE_STATUSES = (
     "closed_report_ended",
     "closed_item_unavailable",
 )
+OPEN_MATCH_STATUSES = ("awaiting_staff_check", "released_to_reporter")
 OPEN_CLAIM_STATUSES = ("awaiting_answers", "judging_answers", "awaiting_staff_decision")
 CLAIM_STATUSES = (
     *OPEN_CLAIM_STATUSES,

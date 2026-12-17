@@ -84,7 +84,7 @@ async def test_confirm_puts_the_item_on_the_shelf(client, db_session, draft, cou
     )
     assert row.staff_note_encrypted is None and row.latest_question_set_version == 1
     assert queue.jobs[-2:] == [
-        ("index_found_item", (str(row.id),), {}),
+        ("index_and_match_found_item", (str(row.id),), {}),
         ("prepare_verification_questions", (str(row.id), 1), {}),
     ]
     current = (

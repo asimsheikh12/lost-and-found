@@ -72,6 +72,10 @@ class Settings(BaseSettings):
     recovery_max_open_reports: int = 3
     recovery_max_new_reports_7_days: int = 5  # withdrawn and expired ones count too
 
+    # Matching found items with lost reports (section 8)
+    recovery_match_check_top_n: int = 10  # candidates sent to the model, one call each
+    recovery_match_days_before_lost: int = 1  # the date lost is only a best guess
+
     # Langfuse tracing turns on when both keys are set.
     langfuse_public_key: str | None = None
     langfuse_secret_key: SecretStr | None = None

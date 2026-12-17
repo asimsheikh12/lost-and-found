@@ -10,6 +10,7 @@ from core.db.models import (
     FoundItem,
     FoundItemCustodyEvent,
     FoundItemPhoto,
+    MatchCandidate,
     PublicAccount,
     ServiceCounter,
     TransitOperator,
@@ -72,17 +73,24 @@ async def test_a_missing_item_leaves_search_and_cant_be_handed_over(
         await claims.start_claim(db_session, ref, newcomer)
 
 
-async def test_found_again_restarts_the_collection_clock(client, db_session, counter_staff):
+async def test_found_again_restarts_the_collection_clock(client, db_session, queue, counter_staff):
     ref, claim_id = await wallet_with_claim(db_session, counter_staff)
     await client.post(f"/found-items/{ref}/mark-missing")
     await db_session.execute(
         update(Claim).where(Claim.id == claim_id).values(ready_for_collection_at=None)
     )
+    await db_session.execute(
+        update(FoundItem).values(matched_at=func.now(), match_failed_attempts=3)
+    )
     await db_session.commit()
 
     assert (await client.post(f"/found-items/{ref}/mark-found")).status_code == 204
 
-    assert (await row(db_session, ref)).missing_from_shelf_at is None
+    item = await row(db_session, ref)
+    assert item.missing_from_shelf_at is None
+    # reports filed while it was missing are still to be checked
+    assert item.matched_at is None and item.match_failed_attempts == 0
+    assert queue.jobs == [("index_and_match_found_item", (str(item.id),), {})]
     assert (await db_session.get(Claim, claim_id)).ready_for_collection_at is not None
     assert (await client.get(f"/items/{ref}")).status_code == 200
     events = list(await db_session.scalars(select(FoundItemCustodyEvent.event_type)))
@@ -102,6 +110,15 @@ async def test_a_supervisor_disposes_and_claimants_see_why(
     client, db_session, redis, counter_staff, supervisor
 ):
     ref, claim_id = await wallet_with_claim(db_session, counter_staff)
+    found_id = await db_session.scalar(select(FoundItem.id).where(FoundItem.reference_code == ref))
+    op = await db_session.get(TransitOperator, counter_staff.transit_operator_id)
+    for status in ("released_to_reporter", "dismissed_by_staff"):
+        report = await factories.add(
+            db_session, factories.open_report(op, filed_by_staff_id=counter_staff.id)
+        )
+        pair = MatchCandidate(found_item_id=found_id, lost_report_id=report.id, status=status)
+        await factories.add(db_session, pair)
+    await db_session.commit()
     body = {"reason": "Unclaimed for 3 months", "method": "auction"}
     assert (await client.post(f"/found-items/{ref}/dispose", json=body)).status_code == 403
 
@@ -118,6 +135,8 @@ async def test_a_supervisor_disposes_and_claimants_see_why(
     assert await photo_delete_at(db_session, ref) is not None
     view = await claimant_view(db_session, claim_id)
     assert view["status"] == "closed_item_unavailable"
+    pairs = await db_session.scalars(select(MatchCandidate.status))
+    assert sorted(pairs) == ["closed_item_unavailable", "dismissed_by_staff"]
     assert view["closed_reason"].startswith("This item was passed on under the operator's process")
     assert "3 months" not in str(view)  # staff's reason stays with staff
     assert view["help_contact"] == "155370"

@@ -13,18 +13,21 @@ from core.crypto import encrypt
 from core.db.models import (
     DRAFT_STATUSES,
     OPEN_CLAIM_STATUSES,
+    OPEN_MATCH_STATUSES,
     Claim,
     FoundItem,
     FoundItemCustodyEvent,
     FoundItemHiddenDetail,
     FoundItemPhoto,
     FoundItemVerificationQuestion,
+    MatchCandidate,
     ServiceCounter,
     StaffAccount,
     TransitOperator,
     found_item_reference_seq,
 )
 from core.lostfound.hours import IST
+from core.lostfound.indexing import match_again
 from core.lostfound.transfers import is_overdue
 
 
@@ -244,8 +247,8 @@ async def approve_claim(
     in one transaction. `item` must be locked (lock_item). Every other open claim on the item
     closes as closed_item_unavailable.
 
-    shortcut: linked lost reports and match candidates resolve with reports (milestone 4), and
-    the other claimants are told with the notifier (milestone 4).
+    shortcut: a claim isn't linked to its lost report yet, so the report stays open; the link and
+    telling the other claimants come with the notifier (milestone 4).
     """
     _require(item, ("held", "unclaimed"), "Only an item on the shelf can be handed over.")
     if item.missing_from_shelf_at is not None:
@@ -351,14 +354,16 @@ async def receive_transfer(
     """in_transit -> held or unclaimed at the destination, overdue or not. `item` must be locked.
     Leaving search while overdue keeps the item's embedding, so it's searchable again at once.
 
-    shortcut: resetting matched_at and queueing matching after the commit, so reports filed while
-    the item was overdue are checked, come with matching (milestone 4), and item_ready with the
-    notifier.
+    Reports filed while it was overdue weren't compared with it, so the caller commits and queues
+    index_and_match_found_item.
+
+    shortcut: item_ready comes with the notifier (milestone 4).
     """
     _require(item, ("in_transit",), "This item isn't on its way to a counter.")
     sender, destination = item.current_service_counter_id, item.destination_service_counter_id
     assert destination is not None  # a CHECK ties it to in_transit
     await _back_on_a_shelf(session, item, destination, shelf_location, now)
+    match_again(item)
     session.add(
         FoundItemCustodyEvent(
             found_item_id=item.id,
@@ -401,11 +406,11 @@ async def cancel_transfer(
 
 async def _leave(session: AsyncSession, item: FoundItem) -> None:
     """The item reached returned_to_owner, disposed or voided (section 5.7): its other open
-    claims close, a claims pause lifts, the missing mark clears (a CHECK allows it only on a
-    shelf), and its photos are deleted after the operator's retention period.
+    claims and its open matches close, a claims pause lifts, the missing mark clears (a CHECK
+    allows it only on a shelf), and its photos are deleted after the operator's retention period.
 
-    shortcut: open match candidates close, and claimants hear why, with reports and the notifier
-    (milestone 4). The claim page already explains it from the item's status.
+    shortcut: claimants and alerted reporters hear why with the notifier (milestone 4). The claim
+    page already explains it from the item's status.
     """
     item.claims_paused_at = None
     item.missing_from_shelf_at = None
@@ -415,6 +420,13 @@ async def _leave(session: AsyncSession, item: FoundItem) -> None:
         .values(
             status="closed_item_unavailable", closed_at=func.now(), nominated_collector_name=None
         )
+    )
+    await session.execute(
+        update(MatchCandidate)
+        .where(
+            MatchCandidate.found_item_id == item.id, MatchCandidate.status.in_(OPEN_MATCH_STATUSES)
+        )
+        .values(status="closed_item_unavailable")
     )
     retention_days = (
         select(TransitOperator.photo_retention_days)
@@ -452,13 +464,15 @@ async def mark_missing(session: AsyncSession, item: FoundItem, staff: StaffAccou
 
 async def mark_found(session: AsyncSession, item: FoundItem, staff: StaffAccount) -> None:
     """It turned up. Claimants told to come get a fresh collection clock. `item` must be locked.
+    Reports filed while it was missing weren't compared with it, so the caller commits and queues
+    index_and_match_found_item.
 
-    shortcut: resetting matched_at and queueing matching come with matching, and item_ready with
-    the notifier (milestone 4).
+    shortcut: item_ready comes with the notifier (milestone 4).
     """
     if item.missing_from_shelf_at is None:
         raise TransitionRefused("This item isn't marked missing.")
     item.missing_from_shelf_at = None
+    match_again(item)
     await session.execute(
         update(Claim)
         .where(Claim.found_item_id == item.id, Claim.status == "awaiting_staff_decision")
@@ -507,7 +521,8 @@ async def void_duplicate(
     checks the role. `item` must be locked. Its claims close, and the claim page points to the
     record that stays.
 
-    shortcut: copying released alerts to the surviving record comes with matching (milestone 4).
+    shortcut: released matches close here; copying them to the surviving record comes with the
+    notifier (milestone 4).
     """
     _require(item, ("held", "unclaimed"), "Only an item on a shelf can be voided as a duplicate.")
     if survivor.id == item.id or survivor.status not in ("held", "unclaimed", "in_transit"):

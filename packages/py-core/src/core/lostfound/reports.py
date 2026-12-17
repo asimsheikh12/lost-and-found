@@ -16,7 +16,13 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import get_settings
-from core.db.models import LostReport, PublicAccount, TransitOperator
+from core.db.models import (
+    OPEN_MATCH_STATUSES,
+    LostReport,
+    MatchCandidate,
+    PublicAccount,
+    TransitOperator,
+)
 from core.llm import get_chat_model
 from core.lostfound.categories import CATEGORIES, DETAIL_KINDS
 from core.lostfound.codes import new_code, show_code
@@ -138,6 +144,14 @@ async def withdraw_report(
     )
     if withdrawn is None:
         raise LookupError(report_id)
+    await session.execute(
+        update(MatchCandidate)
+        .where(
+            MatchCandidate.lost_report_id == report_id,
+            MatchCandidate.status.in_(OPEN_MATCH_STATUSES),
+        )
+        .values(status="closed_report_ended")
+    )
 
 
 class _Extracted(BaseModel):
@@ -168,9 +182,10 @@ async def _ask_model(text: str) -> _Extracted:
 
 
 async def extract_lost_report(session: AsyncSession, report_id: uuid.UUID) -> None:
-    """Puts the report into English fields and opens it. Raises TryAgainLater after a failed model
-    call with attempts left; after the last one the report opens with the passenger's own words,
-    which search can still match. Does nothing unless the report is `processing`."""
+    """Puts the report into English fields and opens it, ready for index_and_match_lost_report.
+    Raises TryAgainLater after a failed model call with attempts left; after the last one the
+    report opens with the passenger's own words, which search can still match. Does nothing
+    unless the report is `processing`."""
     report = await session.get(LostReport, report_id)
     if report is None or report.status != "processing":
         return

@@ -19,7 +19,7 @@ async def setup(db_session):
 
 
 def test_rrf_ranks_items_in_both_lists_first():
-    assert rrf([["a", "b"], ["c", "b"]], k=60) == ["b", "a", "c"]
+    assert list(rrf([["a", "b"], ["c", "b"]], k=60)) == ["b", "a", "c"]
 
 
 async def test_search_finds_items_by_meaning_and_by_keyword(client, db_session):
@@ -95,20 +95,37 @@ async def test_sweeper_requeues_work_that_waited_too_long(db_session):
     old_model = await factories.add(
         db_session,
         factories.held_item(
-            counter, staff, updated_at=old, public_embedding=[0.1] * 384, embedding_model="old"
+            counter,
+            staff,
+            updated_at=old,
+            public_embedding=[0.1] * 384,
+            embedding_model="old",
+            matched_at=old,
+        ),
+    )
+    unmatched = await factories.add(
+        db_session,
+        factories.held_item(
+            counter, staff, updated_at=old, public_embedding=[0.1] * 384, embedding_model=model
         ),
     )
     await factories.add(
         db_session,
         factories.held_item(
-            counter, staff, updated_at=old, public_embedding=[0.1] * 384, embedding_model=model
+            counter,
+            staff,
+            updated_at=old,
+            public_embedding=[0.1] * 384,
+            embedding_model=model,
+            matched_at=old,
         ),
     )
 
     assert sorted(await indexing.stale_jobs(db_session, now)) == sorted(
         [
             ("describe_found_item", (str(stuck_draft.id),)),
-            ("index_found_item", (str(unindexed.id),)),
-            ("index_found_item", (str(old_model.id),)),
+            ("index_and_match_found_item", (str(unindexed.id),)),
+            ("index_and_match_found_item", (str(old_model.id),)),
+            ("index_and_match_found_item", (str(unmatched.id),)),
         ]
     )

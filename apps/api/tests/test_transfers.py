@@ -88,7 +88,7 @@ async def test_sending_is_refused_off_the_rules(client, db_session, counter_staf
 
 
 async def test_receiving_puts_it_on_the_destination_shelf(
-    client, db_session, redis, counter_staff, central
+    client, db_session, redis, queue, counter_staff, central
 ):
     ref, claim_id = await sent_item(client, db_session, counter_staff, central)
     await db_session.execute(
@@ -98,6 +98,8 @@ async def test_receiving_puts_it_on_the_destination_shelf(
     assert (await client.post(f"/found-items/{ref}/receive", json={})).status_code == 404  # sender
 
     await act_as(client, db_session, redis, central)
+    await db_session.execute(update(FoundItem).values(matched_at=func.now()))
+    await db_session.commit()
     shelf = {"shelf_location": " Rack C, bin 1 "}
     assert (await client.post(f"/found-items/{ref}/receive", json=shelf)).status_code == 204
 
@@ -105,6 +107,8 @@ async def test_receiving_puts_it_on_the_destination_shelf(
     assert item.status == "held" and item.current_service_counter_id == central.service_counter_id
     assert item.destination_service_counter_id is None and item.transfer_sent_at is None
     assert item.shelf_location == "Rack C, bin 1"
+    assert item.matched_at is None  # reports filed while it was overdue are still to be checked
+    assert queue.jobs == [("index_and_match_found_item", (str(item.id),), {})]
     claim = await db_session.get(Claim, claim_id)
     assert claim.ready_for_collection_at is not None  # the collection clock restarts
     assert (await client.post(f"/found-items/{ref}/receive", json={})).status_code == 404

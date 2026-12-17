@@ -13,7 +13,7 @@ from arq.connections import RedisSettings
 
 from core.config import get_settings
 from core.db import dispose_engine, session_scope
-from core.lostfound import expiry, indexing, intake, judging, questions, reports
+from core.lostfound import expiry, indexing, intake, judging, matching, questions, reports
 from core.lostfound.hours import IST
 
 log = logging.getLogger("worker")
@@ -27,9 +27,28 @@ async def describe_found_item(ctx: dict, item_id: str) -> None:
         raise Retry(defer=e.seconds) from e
 
 
-async def index_found_item(ctx: dict, item_id: str) -> None:
-    async for session in session_scope():
-        await indexing.index_found_item(session, uuid.UUID(item_id))
+async def index_and_match_found_item(ctx: dict, item_id: str) -> None:
+    # Two transactions: the vector is committed first, so a report that opens meanwhile finds it.
+    try:
+        async for session in session_scope():
+            indexed = await indexing.index_found_item(session, uuid.UUID(item_id))
+        if indexed:
+            async for session in session_scope():
+                await matching.match_found_item(session, uuid.UUID(item_id))
+    except intake.TryAgainLater as e:
+        raise Retry(defer=e.seconds) from e
+
+
+async def index_and_match_lost_report(ctx: dict, report_id: str) -> None:
+    try:
+        async for session in session_scope():
+            items = await indexing.index_lost_report(session, uuid.UUID(report_id))
+        for item_id in items:
+            await ctx["redis"].enqueue_job("index_and_match_found_item", str(item_id))
+        async for session in session_scope():
+            await matching.match_lost_report(session, uuid.UUID(report_id))
+    except intake.TryAgainLater as e:
+        raise Retry(defer=e.seconds) from e
 
 
 async def prepare_verification_questions(ctx: dict, item_id: str, version: int) -> None:
@@ -51,6 +70,7 @@ async def extract_lost_report(ctx: dict, report_id: str) -> None:
             await reports.extract_lost_report(session, uuid.UUID(report_id))
     except intake.TryAgainLater as e:
         raise Retry(defer=e.seconds) from e
+    await ctx["redis"].enqueue_job("index_and_match_lost_report", report_id)
 
 
 async def sweep(ctx: dict) -> None:
@@ -76,10 +96,11 @@ async def shutdown(ctx: dict) -> None:
 class WorkerSettings:
     functions = [
         describe_found_item,
-        index_found_item,
+        index_and_match_found_item,
         prepare_verification_questions,
         judge_claim_answers,
         extract_lost_report,
+        index_and_match_lost_report,
     ]
     # run_at_startup also indexes seeded items the first time the worker starts
     cron_jobs = [
