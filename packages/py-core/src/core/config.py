@@ -56,6 +56,9 @@ class Settings(BaseSettings):
     recovery_rrf_k: int = 60  # reciprocal rank fusion constant
     # shortcut: picked from a handful of real-model scores; tune it with the search evaluation.
     recovery_search_min_similarity: float = 0.6  # vector hits below this aren't shown
+    # Searches and item pages together, per internet address. Many phones can share one.
+    recovery_search_per_ip_minute: int = 200
+    recovery_search_per_ip_hour: int = 2000
     recovery_sweeper_stale_minutes: int = 10  # how long a record waits before it's re-queued
 
     # Transfers between counters (flow 6.5)

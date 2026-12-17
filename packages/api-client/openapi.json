@@ -332,6 +332,9 @@
               }
             }
           },
+          "429": {
+            "description": "Too many lookups from this address"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -393,6 +396,9 @@
           },
           "404": {
             "description": "No longer available, or never existed"
+          },
+          "429": {
+            "description": "Too many lookups from this address"
           },
           "422": {
             "description": "Validation Error",

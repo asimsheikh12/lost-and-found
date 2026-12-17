@@ -1,11 +1,12 @@
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 
 from app.auth import OptionalPassenger
 from app.deps import Session
+from app.limits import limit_lookups
 from app.schemas.items import ItemPage, ItemSummary, ServiceCounterOut
 from core.db.models import ServiceCounter, TransitOperator
 from core.lostfound.hours import open_status
@@ -14,7 +15,12 @@ from core.lostfound.search import get_public_item, search_items
 router = APIRouter(tags=["items"])
 
 
-@router.get("/search", response_model=list[ItemSummary])
+@router.get(
+    "/search",
+    response_model=list[ItemSummary],
+    responses={429: {"description": "Too many lookups from this address"}},
+    dependencies=[Depends(limit_lookups)],
+)
 async def search(session: Session, q: Annotated[str, Query(min_length=1, max_length=200)]):
     """Publicly searchable items matching a description, best first, at most 10."""
     return await search_items(session, q, datetime.now(UTC))
@@ -23,7 +29,11 @@ async def search(session: Session, q: Annotated[str, Query(min_length=1, max_len
 @router.get(
     "/items/{reference_code}",
     response_model=ItemPage,
-    responses={404: {"description": "No longer available, or never existed"}},
+    responses={
+        404: {"description": "No longer available, or never existed"},
+        429: {"description": "Too many lookups from this address"},
+    },
+    dependencies=[Depends(limit_lookups)],
 )
 async def get_item(session: Session, reference_code: str, viewer: OptionalPassenger):
     """One publicly searchable item and where to collect it. A passenger who was alerted about it

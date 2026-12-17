@@ -35,8 +35,11 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/app
       REDIS_URL: redis://redis:6379
+      # Take the visitor's address from the web server. Only safe while nobody outside can reach
+      # this port, so it's published to this machine only.
+      FORWARDED_ALLOW_IPS: "*"
     volumes: [photos:/repo/data/photos]
-    ports: ["8000:8000"]
+    ports: ["127.0.0.1:8000:8000"]
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_started }

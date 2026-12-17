@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import OptionalPassenger
 from app.deps import Session
+from app.limits import over_limit
 from core.config import get_settings
 from core.db.models import AssistantConversation, PublicAccount
 from core.lostfound.hours import IST
@@ -31,12 +32,9 @@ def _hash(device_id: str) -> str:
 
 
 async def _over(redis: Redis, who: str, limit: int) -> bool:
-    """Counts one more chat today for `who`. Counting before comparing means chats started at the
-    same moment can't all slip under the limit."""
+    """Counts one more chat today for `who`."""
     key = f"assistant_chats:{datetime.now(IST).date()}:{who}"
-    async with redis.pipeline(transaction=True) as pipe:
-        count, _ = await pipe.incr(key).expire(key, 86400, nx=True).execute()
-    return count > limit
+    return await over_limit(redis, key, limit, 86400)
 
 
 async def start_conversation(

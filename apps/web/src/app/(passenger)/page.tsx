@@ -1,6 +1,7 @@
 import { ItemCard } from "@/components/item-card";
 import { ReportLink } from "@/components/report-link";
 import { serverApi } from "@/lib/api";
+import { refusal } from "@/lib/refusal";
 
 const CHIP_WORDS = ["bag", "wallet", "phone", "umbrella", "keys", "bottle", "black", "blue", "red", "brown"];
 
@@ -18,7 +19,8 @@ export default async function Home({
     q ? api.GET("/search", { params: { query: { q } } }) : null,
     api.GET("/service-counters"),
   ]);
-  if (search && !search.data) throw new Error(`Search failed with ${search.response.status}`);
+  const tooMany = search?.response.status === 429;
+  if (search && !search.data && !tooMany) throw new Error(`Search failed with ${search.response.status}`);
   const results = search?.data ?? [];
   const stations = (counters.data ?? []).map((c) => c.station_name);
 
@@ -65,7 +67,13 @@ export default async function Home({
         )}
       </form>
 
-      {q && results.length === 0 && (
+      {tooMany && (
+        <p role="alert">
+          {refusal(search.error).message} Or <ReportLink text={q}>tell us about it</ReportLink>, and we&apos;ll check every item against it.
+        </p>
+      )}
+
+      {q && !tooMany && results.length === 0 && (
         <p>
           Nothing like that has been handed in yet. Items often arrive later. <ReportLink text={q} /> and we&apos;ll check every
           new item against it.

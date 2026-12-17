@@ -1,0 +1,60 @@
+"""Request limits counted in Redis (CAPSTONE_ARCHITECTURE.md section 14)."""
+
+import logging
+from ipaddress import IPv6Address, ip_address, ip_network
+from typing import Annotated
+
+from fastapi import Depends, HTTPException, Request
+from redis.asyncio import Redis
+from redis.exceptions import RedisError
+
+from app.deps import get_redis
+from core.config import get_settings
+
+log = logging.getLogger(__name__)
+
+
+async def over_limit(redis: Redis, key: str, limit: int, seconds: int) -> bool:
+    """Counts one more for `key`. The count starts again `seconds` after its first. Counting
+    before comparing means requests at the same moment can't all slip under the limit."""
+    async with redis.pipeline(transaction=True) as pipe:
+        count, _ = await pipe.incr(key).expire(key, seconds, nx=True).execute()
+    return count > limit
+
+
+def visitor(request: Request) -> str:
+    """The visitor's internet address. uvicorn takes it from X-Forwarded-For when the request
+    comes from a server in FORWARDED_ALLOW_IPS, which is our web server."""
+    host = request.client.host if request.client else ""
+    try:
+        address = ip_address(host)
+    except ValueError:  # a made-up header: those all share one limit
+        return "unknown"
+    if isinstance(address, IPv6Address):
+        if address.ipv4_mapped:
+            return str(address.ipv4_mapped)
+        # One home or phone gets a whole /64 and could use a new address for every request.
+        return str(ip_network((address, 64), strict=False))
+    return host
+
+
+async def limit_lookups(request: Request, redis: Annotated[Redis, Depends(get_redis)]) -> None:
+    """429 when one address searches or opens items much faster than people do. There's no limit
+    per browser: a script drops its cookies. Many phones can share an address, so it's high."""
+    settings = get_settings()
+    who = visitor(request)
+    try:
+        # One after the other: a refused burst must not use up the hour as well.
+        over = await over_limit(
+            redis, f"lookups_minute:{who}", settings.recovery_search_per_ip_minute, 60
+        ) or await over_limit(
+            redis, f"lookups_hour:{who}", settings.recovery_search_per_ip_hour, 3600
+        )
+    except RedisError as e:  # search must work without it
+        log.warning("lookup limit skipped: %s", type(e).__name__)
+        return
+    if over:
+        raise HTTPException(
+            429,
+            "There are too many searches from your network right now. Try again in a few minutes.",
+        )

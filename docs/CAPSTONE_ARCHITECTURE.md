@@ -1071,7 +1071,7 @@ All routes are under `/api/v1`, stay thin and return schemas from `app/schemas/`
 
 Both kinds of account get a random session id in an HTTP-only, `Secure`, `SameSite=Lax` cookie. The session itself is stored in Redis, so logging out, or a supervisor deactivating a staff account, ends it at once. Every request re-checks `is_active` for staff. Staff sessions last 12 hours, and passenger sessions last 30 days.
 
-Anonymous visitors get a random device id in a long-lived HTTP-only cookie. Rate limits use the account first, then this device id, and only then the IP address. Mobile networks in India put many phones behind one IP address, and so does station Wi-Fi, so a tight per-IP limit would lock out a whole platform. Per-IP limits are set high and only stop floods.
+Anonymous visitors get a random device id in a long-lived HTTP-only cookie. Chat limits use the account first, then this device id. Search and item pages are limited by IP address only, because a script drops its cookies and would never reach a limit per device. Mobile networks in India put many phones behind one IP address, and so does station Wi-Fi, so a tight per-IP limit would lock out a whole platform. Per-IP limits are set high and only stop floods. The web server passes the visitor's address on in `X-Forwarded-For`, and the API believes it only from the servers in `FORWARDED_ALLOW_IPS`. An IPv6 visitor is counted by their /64 range. If Redis is down, search works without the limit.
 
 The session cookie only works if the browser sees the web app and the API on one domain. The repo doesn't do that yet: `apps/web/src/lib/config.ts` calls the API at `NEXT_PUBLIC_API_URL` (default `localhost:8000`), a different origin, and `next.config.ts` has no rewrites. This product adds `rewrites()` to `next.config.ts` so Next.js forwards `/api/*` to FastAPI, drops `NEXT_PUBLIC_API_URL`, and makes `@repo/api-client` send requests with `credentials: "include"`. That includes `streamChat`, which uses raw `fetch` today.
 
@@ -1192,7 +1192,7 @@ Every passenger page has the line "This service is free. Staff will never ask yo
 | One account trying an item repeatedly | 2 attempts per account per item, where rejected, withdrawn and expired claims all count |
 | Many accounts trying one item | When the item's pause count (section 5.3) reaches 5, `claims_paused_at` is set. New online claims are refused with a typed error until a supervisor resumes them. Staff-assisted claims at the counter stay open, so a burst of fake accounts can't lock the real owner out |
 | One account claiming many items | 3 claims on different items that ended rejected, withdrawn or expired within 7 days set `is_flagged_for_review`. Rejected staff-assisted claims with a recorded `walk_in_public_account_id` count too. One function in `limits.py` applies the rule, and every close path calls it. Staff see the flag on every claim from the account. A supervisor clears it |
-| Search scraping and ranking probes | Rate limits per account, then per device, with a high per-IP backstop, on search and on the item page. Hidden text is kept out of the public search path |
+| Search scraping and ranking probes | A rate limit per IP address, shared by search and the item page. Hidden text is kept out of the public search path |
 | Guessed details added to a report after the item arrived | Reports can't be edited after submit (section 5.8) |
 | Someone uses a claim code they saw over a shoulder or in a screenshot | The claim code is never proof. Staff check photo ID and the physical proof for whoever collects, and a collector must carry ID with the name the claimant nominated |
 | Someone steps through report codes to see other people's reports | Report codes are random, like claim codes, and the only lookup by report code is a staff route scoped to one operator. The public status page by code waits until after the capstone (section 2) |
@@ -1379,7 +1379,7 @@ New settings go in `core.config.Settings` and `.env.example`. Every new setting 
 | `recovery_sweeper_stale_minutes` | 10 | How long a record can wait before the sweeper re-queues it |
 | `recovery_assistant_max_questions`, `recovery_assistant_max_tool_calls`, `recovery_assistant_timeout_s` | 5, 6, 60 | Assistant limits per conversation |
 | `recovery_assistant_conversations_per_day`, `recovery_assistant_retention_days` | 3, 30 | Assistant limits per passenger or device, and chat retention |
-| `recovery_search_per_device_minute`, `recovery_search_per_ip_hour` | 30, 2000 | Search limits. The IP limit only stops floods |
+| `recovery_search_per_ip_minute`, `recovery_search_per_ip_hour` | 200, 2000 | Searches and item pages together, per internet address. High, because many phones can share one |
 | `recovery_assistant_conversations_per_ip_day` | 300 | Backstop for anonymous chats. Not built yet: it needs a trusted proxy header to know the visitor's address |
 | `recovery_anonymous_conversations_per_day_total` | 200 | Global daily cap, counted in Redis, that keeps the shared model quota for matching, questions and judging. Past it, anonymous visitors get the form |
 | `recovery_closed_report_retention_days` | 90 | Days after a report closes before its text is blanked |
@@ -1397,7 +1397,7 @@ One variable lives outside `Settings` because only the web app reads it: `API_IN
 
 ## 22. Deployment
 
-Everything runs with the existing `docker-compose.yml` (web, api, worker, Postgres with pgvector, Redis), plus a volume for photos that the API and worker share. Next.js serves the web app and forwards `/api/*` to FastAPI at `API_INTERNAL_URL` (`http://api:8000` inside compose), so passengers and staff only ever talk to one domain. The `migrate` service runs `python -m app.migrate`, which applies the Alembic migrations and then sets up the checkpointer tables.
+Everything runs with the existing `docker-compose.yml` (web, api, worker, Postgres with pgvector, Redis), plus a volume for photos that the API and worker share. Next.js serves the web app and forwards `/api/*` to FastAPI at `API_INTERNAL_URL` (`http://api:8000` inside compose), so passengers and staff only ever talk to one domain. In production a reverse proxy such as Caddy or nginx goes in front of the web server. It adds HTTPS, which the sign-in cookies need, and it must replace any `X-Forwarded-For` header a visitor sends, or a script could invent a new address for every request and avoid the limits. Keep the API's port closed to the outside for the same reason. The `migrate` service runs `python -m app.migrate`, which applies the Alembic migrations and then sets up the checkpointer tables.
 
 A low-cost hosted setup:
 - a managed Postgres with pgvector 0.5 or later (Neon or Supabase)

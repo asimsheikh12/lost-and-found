@@ -95,7 +95,7 @@ flowchart TD
 |---|---|---|
 | Nothing matches | "Nothing like that has been handed in yet. Items often arrive later. Tell us about it and we'll email you if it turns up." | Open the report (journey 2). Their search text goes with them |
 | Too many loose results | The results, with the category and colour chips | Tap a chip to add its word, or add the date they lost it |
-| Too many searches from their device | "You've searched a lot in the last minute. Try again in a moment." | Wait, or open the report |
+| Too many searches from their network | "There are too many searches from your network right now. Try again in a few minutes." | Wait, or open the report |
 | The item is at a counter that's closed now | "Closed now, opens at 9 am" on the card and the item page | Start the claim now and answer from home, then go when it opens |
 | The item is being moved to the central office | "On its way to Kashmere Gate. You can start a claim now and collect it there once it arrives." | Start the claim and answer the questions. Once they've answered, they're told when it arrives |
 | An old link opens an item that was returned, disposed of or voided | "This item is no longer available." Nothing else, the same as a code that never existed | Search again or file a report. A reporter who had an alert for it got `match_closed`, and their report stays open. If it was a duplicate record, the alert moves to the record that stays |
