@@ -1286,6 +1286,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assistant/conversations/{conversation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read
+         * @description The chat and its draft so far, for a passenger who comes back to the page.
+         */
+        get: operations["assistant-read"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant/conversations/{conversation_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Message
+         * @description Answers a message as server-sent events, while the reply is being written.
+         */
+        post: operations["assistant-send_message"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1430,6 +1470,43 @@ export interface components {
             /** Display Name */
             display_name: string;
         };
+        /**
+         * ChatEvent
+         * @description One piece of a streamed reply: some text, the cards of a search, or last, the draft.
+         */
+        ChatEvent: {
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["ItemSummary"][];
+            draft?: components["schemas"]["ReportDraft"] | null;
+            /**
+             * Finished
+             * @default false
+             */
+            finished: boolean;
+        };
+        /** ChatMessage */
+        ChatMessage: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "passenger" | "assistant";
+            /** Text */
+            text: string;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["ItemSummary"][];
+        };
         /** ClaimCreated */
         ClaimCreated: {
             /**
@@ -1507,6 +1584,14 @@ export interface components {
             shelf_location?: string | null;
             /** Hidden Details */
             hidden_details: components["schemas"]["HiddenDetailIn"][];
+        };
+        /** Conversation */
+        Conversation: {
+            /** Messages */
+            messages: components["schemas"]["ChatMessage"][];
+            draft: components["schemas"]["ReportDraft"];
+            /** Finished */
+            finished: boolean;
         };
         /** ConversationStarted */
         ConversationStarted: {
@@ -1932,6 +2017,11 @@ export interface components {
             /** Email */
             email: string;
         };
+        /** PassengerMessage */
+        PassengerMessage: {
+            /** Text */
+            text: string;
+        };
         /** PassengerVerify */
         PassengerVerify: {
             /**
@@ -2027,6 +2117,30 @@ export interface components {
         ReportCreated: {
             /** Report Code */
             report_code: string;
+        };
+        /**
+         * ReportDraft
+         * @description What the passenger has said so far. Every field can still be missing.
+         */
+        ReportDraft: {
+            /** English Text */
+            english_text?: string | null;
+            /** Category Slug */
+            category_slug?: ("phone" | "wallet" | "bag" | "keys" | "id_document" | "laptop" | "bottle" | "umbrella" | "clothing" | "jewellery" | "other") | null;
+            /** Colour */
+            colour?: string | null;
+            /** Brand */
+            brand?: string | null;
+            /** Specific Details */
+            specific_details?: {
+                [key: string]: string;
+            };
+            /** Network */
+            network?: string | null;
+            /** Lost On */
+            lost_on?: string | null;
+            /** Lost Location */
+            lost_location?: string | null;
         };
         /** ReportError */
         ReportError: {
@@ -5029,6 +5143,99 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    "assistant-read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: {
+                device_id?: string | null;
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Conversation"];
+                };
+            };
+            /** @description Not your chat, or it never existed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "assistant-send_message": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: {
+                device_id?: string | null;
+                session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PassengerMessage"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description Not your chat, or it never existed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Still replying to the last message */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

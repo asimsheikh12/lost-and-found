@@ -28,11 +28,17 @@ from langgraph.prebuilt import ToolNode, ToolRuntime
 from langgraph.runtime import Runtime
 from langgraph.types import Command
 from pydantic import Field, field_validator
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import get_settings
-from core.db.models import FoundItem, LostReport, ServiceCounter, TransitOperator
+from core.db.models import (
+    AssistantConversation,
+    FoundItem,
+    LostReport,
+    ServiceCounter,
+    TransitOperator,
+)
 from core.llm import get_chat_model
 from core.lostfound.categories import CATEGORIES, DETAIL_KINDS
 from core.lostfound.guards import id_last4
@@ -266,6 +272,12 @@ async def reply(
         async with sessions() as session:
             names = await session.scalars(select(TransitOperator.name).order_by("name"))
             context = Context(sessions, list(names))
+            await session.execute(
+                update(AssistantConversation)
+                .where(AssistantConversation.id == conversation_id)
+                .values(last_message_at=func.now())
+            )
+        said_in = None
         async for mode, data in graph.astream(
             {"messages": [HumanMessage(text)]},
             config,
@@ -275,6 +287,31 @@ async def reply(
             if mode == "custom":
                 yield data
             elif data[1]["langgraph_node"] == "model" and data[0].text:
-                yield {"text": data[0].text}
+                # What it says before and after using a tool are separate messages.
+                gap = "\n\n" if said_in not in (None, data[0].id) else ""
+                said_in = data[0].id
+                yield {"text": gap + data[0].text}
     state = (await graph.aget_state(config)).values
     yield {"draft": state.get("report_draft", {}), "finished": state.get("finished", False)}
+
+
+async def read_chat(graph: CompiledStateGraph, conversation_id: uuid.UUID) -> dict[str, Any]:
+    """The whole chat as the passenger saw it, with the cards under the reply they came with."""
+    state = (await graph.aget_state({"configurable": {"thread_id": str(conversation_id)}})).values
+    messages: list[dict[str, Any]] = []
+    items: list[dict[str, Any]] = []
+    for m in state.get("messages", []):
+        if isinstance(m, HumanMessage):
+            messages.append({"role": "passenger", "text": m.text})
+            items = []
+        elif isinstance(m, ToolMessage) and m.name == search_found_items.name:
+            if m.text.startswith("["):  # not "nothing like that" or an error
+                items = json.loads(m.text)
+        elif isinstance(m, AIMessage) and m.text:
+            messages.append({"role": "assistant", "text": m.text, "items": items})
+            items = []
+    return {
+        "messages": messages,
+        "draft": state.get("report_draft", {}),
+        "finished": state.get("finished", False),
+    }

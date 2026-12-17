@@ -1,5 +1,7 @@
 import asyncio
+import json
 import uuid
+from datetime import timedelta
 
 import pytest
 from fastapi import HTTPException, Response
@@ -7,7 +9,11 @@ from fastapi import HTTPException, Response
 from app.assistant import own_conversation, start_conversation
 from core.config import get_settings
 from core.db.models import AssistantConversation
+from core.lostfound import assistant
+from tests.test_assistant import Script, save, use
 from tests.test_claim_flow import sign_in
+from tests.test_search import PUBLIC_FIELDS
+from tests.test_search import setup as make_items
 
 
 async def start(client):
@@ -100,3 +106,93 @@ async def test_an_odd_device_cookie_is_harmless(client, cookie):
         "/assistant/conversations", headers={"cookie": f"device_id={cookie}"}
     )
     assert response.status_code == 201
+
+
+def events(response):
+    lines = response.text.splitlines()
+    return [json.loads(line[5:]) for line in lines if line.startswith("data:")]
+
+
+@pytest.fixture
+def model(monkeypatch):
+    script = Script(answers=[], sent=[], choices=[])
+    monkeypatch.setattr(assistant, "get_chat_model", lambda: script)
+    return script
+
+
+async def test_a_reply_is_streamed_and_the_chat_can_be_read_again(client, db_session, model):
+    held, *_ = await make_items(db_session)
+    code = held.reference_code
+    chat_id = (await start(client)).json()["id"]
+    url = f"/assistant/conversations/{chat_id}"
+    look = use("search_found_items", query="purple zorbex")
+    look.content = "Let me look."
+    model.answers[:] = [save(colour="purple"), look, "Is this yours?"]
+
+    response = await client.post(f"{url}/messages", json={"text": "my purple umbrella"})
+
+    assert response.headers["content-type"].startswith("text/event-stream")
+    assert "no-transform" in response.headers["cache-control"]  # or Next.js holds it back
+    first, cards, last, end = events(response)
+    assert (first["text"], last["text"]) == ("Let me look.", "\n\nIs this yours?")
+    assert [i["reference_code"] for i in cards["items"]] == [code]
+    assert set(cards["items"][0]) == PUBLIC_FIELDS
+    assert end["draft"]["colour"] == "purple" and not end["finished"]
+
+    chat = (await client.get(url)).json()
+    assert [(m["role"], m["text"], len(m["items"])) for m in chat["messages"]] == [
+        ("passenger", "my purple umbrella", 0),
+        ("assistant", "Let me look.", 0),
+        ("assistant", "Is this yours?", 1),
+    ]
+    assert chat["draft"]["colour"] == "purple"
+
+
+async def test_nobody_else_can_read_or_continue_a_chat(client, model):
+    url = f"/assistant/conversations/{(await start(client)).json()['id']}"
+    client.cookies.clear()
+
+    assert (await client.get(url)).status_code == 404
+    assert (await client.post(f"{url}/messages", json={"text": "hi"})).status_code == 404
+    assert model.sent == []
+
+
+async def test_one_message_at_a_time(client, redis, model):
+    chat_id = (await start(client)).json()["id"]
+    url = f"/assistant/conversations/{chat_id}/messages"
+    model.answers[:] = ["Which network?", "Which day?"]
+
+    await redis.set(f"assistant_replying:{chat_id}", 1)  # as while a reply is being written
+    assert (await client.post(url, json={"text": "my bag"})).status_code == 409
+    await redis.delete(f"assistant_replying:{chat_id}")
+
+    for _ in range(2):  # the second shows that the first let go
+        assert (await client.post(url, json={"text": "my bag"})).status_code == 200
+
+
+@pytest.mark.parametrize("text", ["  ", "x" * 1001])
+async def test_an_empty_or_huge_message_is_refused(client, model, text):
+    chat_id = (await start(client)).json()["id"]
+    response = await client.post(
+        f"/assistant/conversations/{chat_id}/messages", json={"text": text}
+    )
+    assert response.status_code == 422 and model.sent == []
+
+
+async def test_a_new_chat_is_empty(client):
+    chat_id = (await start(client)).json()["id"]
+    chat = (await client.get(f"/assistant/conversations/{chat_id}")).json()
+    assert chat["messages"] == [] and not chat["finished"]
+
+
+async def test_a_message_moves_the_date_the_chat_is_deleted_from(client, db_session, model):
+    chat_id = (await start(client)).json()["id"]
+    chat = await db_session.get_one(AssistantConversation, uuid.UUID(chat_id))
+    chat.last_message_at = long_ago = chat.created_at - timedelta(days=29)
+    await db_session.commit()
+    model.answers[:] = ["Which network?"]
+
+    await client.post(f"/assistant/conversations/{chat_id}/messages", json={"text": "my bag"})
+
+    await db_session.refresh(chat)
+    assert chat.last_message_at > long_ago

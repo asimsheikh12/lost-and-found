@@ -42,6 +42,12 @@ export function ReportForm({ networks, today, signedIn }: { networks: [string, s
 
   return (
     <form action={action} className="mt-6 space-y-4">
+      <p>
+        Not sure what to write?{" "}
+        <Link href="/report/chat" onClick={() => sessionStorage.setItem(SEARCH_TEXT_KEY, textRef.current?.value ?? "")} className="underline">
+          Answer a few questions instead
+        </Link>
+      </p>
       {state.error && (
         <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-300">
           {state.error}{" "}

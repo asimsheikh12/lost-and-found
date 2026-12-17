@@ -1,7 +1,6 @@
-import Link from "next/link";
+import { ItemCard } from "@/components/item-card";
 import { ReportLink } from "@/components/report-link";
 import { serverApi } from "@/lib/api";
-import { formatDay } from "@/lib/format";
 
 const CHIP_WORDS = ["bag", "wallet", "phone", "umbrella", "keys", "bottle", "black", "blue", "red", "brown"];
 
@@ -77,17 +76,7 @@ export default async function Home({
         <>
           <ul className="space-y-3">
             {results.map((item) => (
-              <li key={item.reference_code} className="rounded-lg border border-neutral-300 p-4 dark:border-neutral-700">
-                <Link href={`/items/${item.reference_code}`} className="font-medium underline">
-                  {item.summary}
-                </Link>
-                <p className="mt-1 text-sm">
-                  {item.in_transit ? `On its way to ${item.counter_name}` : `${item.counter_name} · ${item.open_status}`}
-                </p>
-                <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
-                  Handed in {formatDay(item.handed_in_at)} · Ref {item.reference_code}
-                </p>
-              </li>
+              <ItemCard key={item.reference_code} item={item} />
             ))}
           </ul>
           {results.some((item) => !item.in_transit) && (

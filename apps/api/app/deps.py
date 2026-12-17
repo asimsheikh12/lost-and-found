@@ -8,12 +8,18 @@ from typing import Annotated
 from arq import create_pool
 from arq.connections import ArqRedis, RedisSettings
 from fastapi import Depends, FastAPI, Request
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from langgraph.graph.state import CompiledStateGraph
+from psycopg.rows import dict_row
+from psycopg_pool import AsyncConnectionPool
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import get_settings
 from core.db import dispose_engine, session_scope
 from core.llm import get_embeddings
+from core.lostfound.assistant import Sessions, build_assistant
 from core.tracing import shutdown_tracing
 
 
@@ -27,9 +33,36 @@ async def lifespan_resources(app: FastAPI):
         stack.push_async_callback(app.state.queue.aclose)
         app.state.redis = Redis.from_url(settings.redis_url)  # sessions
         stack.push_async_callback(app.state.redis.aclose)
+        app.state.assistant = build_assistant(
+            AsyncPostgresSaver(await stack.enter_async_context(_chat_pool()))
+            if settings.checkpointer == "postgres"
+            else InMemorySaver()
+        )
         # Load the search model now, not inside the first passenger's request (it can download).
         await asyncio.to_thread(get_embeddings)
         yield
+
+
+def _chat_pool() -> AsyncConnectionPool:
+    """Where chats are stored. `app.migrate` makes the tables. The settings are the ones
+    AsyncPostgresSaver needs; a pool lets several chats go on at once."""
+    return AsyncConnectionPool(
+        get_settings().psycopg_url,
+        kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row},
+        min_size=1,
+        max_size=5,
+        check=AsyncConnectionPool.check_connection,  # replaces one the database has closed
+        open=False,
+    )
+
+
+def get_assistant(request: Request) -> CompiledStateGraph:
+    return request.app.state.assistant
+
+
+def get_sessions() -> Sessions:
+    """For a streamed reply, which outlives the request's own session."""
+    return asynccontextmanager(session_scope)
 
 
 def get_queue(request: Request) -> ArqRedis:

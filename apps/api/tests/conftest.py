@@ -1,8 +1,10 @@
+import asyncio
 import os
 from contextlib import asynccontextmanager
 
 from cryptography.fernet import Fernet
 from langchain_core.embeddings import DeterministicFakeEmbedding
+from langgraph.checkpoint.memory import InMemorySaver
 
 # Settings require an encryption key. Tests get a throwaway one unless the shell set it.
 os.environ.setdefault("RECOVERY_ENCRYPTION_KEYS", Fernet.generate_key().decode())
@@ -21,10 +23,11 @@ from sqlalchemy.pool import NullPool
 from app import main
 from app import migrate as migrate_module
 from app.auth import start_session
-from app.deps import get_session
+from app.deps import get_session, get_sessions
 from core.config import get_settings
 from core.db.models import EMBEDDING_DIM
 from core.lostfound import search
+from core.lostfound.assistant import build_assistant
 
 
 @pytest.fixture(scope="session")
@@ -110,21 +113,26 @@ async def client(monkeypatch, db_session, queue, redis):
     async def fake_resources(app):
         app.state.queue = queue
         app.state.redis = redis
+        app.state.assistant = build_assistant(InMemorySaver())
         yield
+
+    one_at_a_time = asyncio.Lock()  # a streamed reply starts while its request is still closing
 
     async def test_session():
         # Same commit/rollback contract as core.db.session_scope, on the test's session.
-        try:
-            yield db_session
-            await db_session.commit()
-        except Exception:
-            await db_session.rollback()
-            raise
+        async with one_at_a_time:
+            try:
+                yield db_session
+                await db_session.commit()
+            except Exception:
+                await db_session.rollback()
+                raise
 
     monkeypatch.setattr(main, "lifespan_resources", fake_resources)
     monkeypatch.setattr(search, "get_embeddings", lambda: FAKE_EMBEDDINGS)
     app = main.create_app()
     app.dependency_overrides[get_session] = test_session
+    app.dependency_overrides[get_sessions] = lambda: asynccontextmanager(test_session)
     async with (
         LifespanManager(app),
         AsyncClient(transport=ASGITransport(app=app), base_url="https://test") as c,
