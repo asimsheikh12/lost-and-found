@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import type { Schemas } from "@repo/api-client";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { serverApi } from "@/lib/api";
+import { formatDay } from "@/lib/format";
 import { requireStaff } from "@/lib/staff-session";
 import { ID_TYPES, RECOMMENDATION, REJECTION_REASONS, VERDICT } from "../labels";
 import { AnswersForm } from "@/components/answers-form";
@@ -80,6 +81,7 @@ export default async function StaffClaimPage({
           {claim.walk_in_account && <> · account {claim.walk_in_account}</>}
         </p>
       )}
+      {claim.collect_by && <p className="mt-2 text-sm">Collect by {formatDay(claim.collect_by)}, or the claim closes.</p>}
       {from === "item" && !claim.assisted && (
         <p className="mt-3 rounded-lg bg-amber-50 p-3 text-amber-900 dark:bg-amber-950 dark:text-amber-200">
           This person hasn&apos;t shown they own this account. The recommendation reflects the account holder&apos;s answers.

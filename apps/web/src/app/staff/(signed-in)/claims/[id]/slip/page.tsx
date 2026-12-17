@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { serverApi } from "@/lib/api";
+import { formatDay } from "@/lib/format";
 import { requireStaff } from "@/lib/staff-session";
 import { PrintButton } from "./print-button";
 
@@ -24,6 +25,9 @@ export default async function SlipPage({ params }: { params: Promise<{ id: strin
       <p className="mt-1">
         Collect at: {claim.counter_name} · phone {claim.counter_phone}
       </p>
+      {claim.collect_by && (
+        <p className="mt-1 font-semibold">Come back by {formatDay(claim.collect_by)}. After that the claim closes.</p>
+      )}
       {claim.nominated_collector_name && <p className="mt-1">Collected by: {claim.nominated_collector_name}, with their own photo ID</p>}
       <h2 className="mt-4 font-semibold">Bring</h2>
       <ul className="list-disc pl-5">

@@ -25,7 +25,7 @@ from core.db.models import (
     StaffAccount,
     TransitOperator,
 )
-from core.lostfound import custody, limits
+from core.lostfound import custody, expiry, limits
 from core.lostfound.categories import CATEGORIES, PROOF_LABELS
 from core.lostfound.guards import id_last4
 from core.lostfound.search import collect_at, searchable, summary, with_counters
@@ -323,6 +323,8 @@ async def claim_for_claimant(
         "same_item_reference_code": same_item,  # the record that stays, for a voided duplicate
         "staff_locating": is_open and item.missing_from_shelf_at is not None,
         "delayed": is_open and is_overdue(item.transfer_sent_at, now),
+        "answer_by": expiry.answer_by(claim),
+        "collect_by": expiry.collect_by(claim, item),
         # for a dispute, or an item handed over to someone else
         "help_contact": help_contact
         if claim.status in ("rejected", "closed_item_unavailable")
@@ -513,6 +515,7 @@ async def staff_claim(
         "questions_to_ask": to_answer,
         "counter_name": counter.display_name,  # where to collect, for the walk-in's slip
         "counter_phone": counter.phone,
+        "collect_by": expiry.collect_by(claim, item),  # a walk-in has no page that shows it
         "claim_code": show_code(claim.claim_code),
         "status": claim.status,
         "system_recommendation": claim.system_recommendation,

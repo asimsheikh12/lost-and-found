@@ -13,7 +13,8 @@ from arq.connections import RedisSettings
 
 from core.config import get_settings
 from core.db import dispose_engine, session_scope
-from core.lostfound import indexing, intake, judging, questions
+from core.lostfound import expiry, indexing, intake, judging, questions
+from core.lostfound.hours import IST
 
 log = logging.getLogger("worker")
 
@@ -54,6 +55,12 @@ async def sweep(ctx: dict) -> None:
         log.info("sweeper re-queued %d jobs", len(jobs))
 
 
+async def expire_claims(ctx: dict) -> None:
+    async for session in session_scope():
+        closed = await expiry.expire_claims(session)
+    log.info("closed %d claims past their deadline", closed)
+
+
 async def shutdown(ctx: dict) -> None:
     await dispose_engine()
 
@@ -66,7 +73,12 @@ class WorkerSettings:
         judge_claim_answers,
     ]
     # run_at_startup also indexes seeded items the first time the worker starts
-    cron_jobs = [cron(sweep, minute=set(range(0, 60, 5)), run_at_startup=True)]
+    cron_jobs = [
+        cron(sweep, minute=set(range(0, 60, 5)), run_at_startup=True),
+        # Daily, when counters are closed. A missed run catches up the next night.
+        cron(expire_claims, hour=3, minute=0),
+    ]
+    timezone = IST  # cron hours are Indian time
     on_shutdown = shutdown
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url)
     max_tries = intake.MAX_ATTEMPTS + 1  # Retry counts as a try; core gives up after 3 failures

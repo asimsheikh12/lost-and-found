@@ -1417,6 +1417,10 @@ export interface components {
             staff_locating: boolean;
             /** Delayed */
             delayed: boolean;
+            /** Answer By */
+            answer_by: string | null;
+            /** Collect By */
+            collect_by: string | null;
         };
         /** PassengerCodeRequest */
         PassengerCodeRequest: {
@@ -1553,6 +1557,8 @@ export interface components {
             counter_name: string;
             /** Counter Phone */
             counter_phone: string;
+            /** Collect By */
+            collect_by: string | null;
             /** Claim Code */
             claim_code: string;
             /** Status */

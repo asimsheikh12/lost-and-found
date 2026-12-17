@@ -65,6 +65,8 @@ class Settings(BaseSettings):
     recovery_max_attempts_per_item: int = 2  # rejected, withdrawn or expired claims per account
     recovery_claims_before_pause: int = 5  # answered online claims since the last resume
     recovery_flag_claims_in_7_days: int = 3  # failed claims on different items flag the account
+    recovery_claim_answer_days: int = 7  # then an unanswered claim closes as expired_unanswered
+    recovery_claim_collect_days: int = 14  # from ready_for_collection_at, then expired_no_show
 
     # Langfuse tracing turns on when both keys are set.
     langfuse_public_key: str | None = None

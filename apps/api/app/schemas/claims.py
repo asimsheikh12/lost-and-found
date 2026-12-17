@@ -95,6 +95,8 @@ class PassengerClaim(BaseModel):
     same_item_reference_code: str | None  # a voided duplicate: the record that stays
     staff_locating: bool  # the item is marked missing from its shelf
     delayed: bool  # the item's transfer is overdue
+    answer_by: datetime | None  # then an unanswered claim closes
+    collect_by: datetime | None  # then a claim nobody collected closes; None while they can't
 
 
 class MyClaim(BaseModel):
@@ -155,6 +157,7 @@ class StaffClaim(BaseModel):
     questions_to_ask: list[QuestionToAsk]  # an assisted claim waiting for answers: read them out
     counter_name: str  # where to collect: the destination while in transit
     counter_phone: str
+    collect_by: datetime | None  # then the claim closes if nobody came; None while they can't
     claim_code: str
     status: str
     system_recommendation: str | None

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import type { Schemas } from "@repo/api-client";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { serverApi } from "@/lib/api";
+import { formatDay } from "@/lib/format";
 import { answersAction, collectorAction, withdrawAction } from "./actions";
 import { AnswersForm } from "@/components/answers-form";
 
@@ -91,7 +92,10 @@ export default async function ClaimPage({ params }: { params: Promise<{ id: stri
       {claim.status === "awaiting_answers" && (
         <section className="mt-8">
           <h1 className="text-2xl font-semibold">Answer these questions</h1>
-          <p className="mb-4 mt-1">Everyone who claims this item answers the same questions.</p>
+          <p className="mb-4 mt-1">
+            Everyone who claims this item answers the same questions.
+            {claim.answer_by && <> Answer by {formatDay(claim.answer_by)}, or the claim closes and counts as one of your tries.</>}
+          </p>
           <AnswersForm
             questions={claim.questions}
             send={answersAction.bind(null, claim.id)}
@@ -117,6 +121,12 @@ export default async function ClaimPage({ params }: { params: Promise<{ id: stri
         <section className="mt-8">
           <h1 className="text-2xl font-semibold">Go to the counter</h1>
           <p className="mt-1">Show staff your claim code. They&apos;ll check your proof and decide.</p>
+          {claim.collect_by && (
+            <p className="mt-1">
+              <strong>Collect by {formatDay(claim.collect_by)}.</strong> If nobody comes by then, the claim closes and counts as
+              one of your tries.
+            </p>
+          )}
           <GoToCounter item={claim.item} claim={claim} />
         </section>
       )}

@@ -4153,6 +4153,30 @@
           "delayed": {
             "type": "boolean",
             "title": "Delayed"
+          },
+          "answer_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer By"
+          },
+          "collect_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collect By"
           }
         },
         "type": "object",
@@ -4170,7 +4194,9 @@
           "closed_reason",
           "same_item_reference_code",
           "staff_locating",
-          "delayed"
+          "delayed",
+          "answer_by",
+          "collect_by"
         ],
         "title": "PassengerClaim",
         "description": "Everything a claimant may see. Never verdicts, reasons, scores or the recommendation."
@@ -4521,6 +4547,18 @@
             "type": "string",
             "title": "Counter Phone"
           },
+          "collect_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collect By"
+          },
           "claim_code": {
             "type": "string",
             "title": "Claim Code"
@@ -4659,6 +4697,7 @@
           "questions_to_ask",
           "counter_name",
           "counter_phone",
+          "collect_by",
           "claim_code",
           "status",
           "system_recommendation",
