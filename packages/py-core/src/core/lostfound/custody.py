@@ -446,13 +446,36 @@ async def _leave(session: AsyncSession, item: FoundItem) -> None:
     await messages.item_left(session, item, closed_claims, closed_matches["released_to_reporter"])
 
 
-def _event(item: FoundItem, staff: StaffAccount, event_type: str) -> FoundItemCustodyEvent:
+def _event(item: FoundItem, staff: StaffAccount | None, event_type: str) -> FoundItemCustodyEvent:
     return FoundItemCustodyEvent(
         found_item_id=item.id,
         event_type=event_type,
         from_service_counter_id=item.current_service_counter_id,
-        recorded_by_staff_id=staff.id,
+        recorded_by_staff_id=staff.id if staff else None,
     )
+
+
+async def mark_unclaimed_items(session: AsyncSession) -> int:
+    """held -> unclaimed for every item kept past its operator's unclaimed_after_days (flow 6.6).
+    It stays searchable and claimable; a supervisor decides what happens next. Items on their way
+    somewhere are worked out when they arrive. Returns how many were marked."""
+    days = func.make_interval(0, 0, 0, TransitOperator.unclaimed_after_days)
+    due = await session.scalars(
+        select(FoundItem)
+        .join(ServiceCounter, ServiceCounter.id == FoundItem.current_service_counter_id)
+        .join(TransitOperator, TransitOperator.id == ServiceCounter.transit_operator_id)
+        .where(FoundItem.status == "held", FoundItem.handed_in_at <= func.now() - days)
+        # Items staff are changing right now wait for the next run: no deadlock with a void, which
+        # locks two.
+        .with_for_update(of=FoundItem, skip_locked=True)
+        .execution_options(populate_existing=True)
+    )
+    items = due.all()
+    for item in items:
+        item.status = "unclaimed"
+        session.add(_event(item, None, "marked_unclaimed"))
+    await session.flush()
+    return len(items)
 
 
 async def mark_missing(session: AsyncSession, item: FoundItem, staff: StaffAccount) -> None:

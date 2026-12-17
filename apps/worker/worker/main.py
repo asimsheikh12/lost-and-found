@@ -13,7 +13,7 @@ from arq.connections import RedisSettings
 
 from core.config import get_settings
 from core.db import dispose_engine, session_scope
-from core.lostfound import expiry, indexing, intake, judging, matching, questions, reports
+from core.lostfound import custody, expiry, indexing, intake, judging, matching, questions, reports
 from core.lostfound.hours import IST
 from core.notify import alerts
 
@@ -102,6 +102,12 @@ async def expire_lost_reports(ctx: dict) -> None:
     log.info("closed %d lost reports past their date", closed)
 
 
+async def mark_unclaimed_items(ctx: dict) -> None:
+    async for session in session_scope():
+        marked = await custody.mark_unclaimed_items(session)
+    log.info("marked %d items unclaimed", marked)
+
+
 async def shutdown(ctx: dict) -> None:
     await dispose_engine()
 
@@ -122,6 +128,7 @@ class WorkerSettings:
         # Daily, when counters are closed, and at startup in case the worker was off at 3 am.
         cron(expire_claims, hour=3, minute=0, run_at_startup=True),
         cron(expire_lost_reports, hour=3, minute=10, run_at_startup=True),
+        cron(mark_unclaimed_items, hour=3, minute=20, run_at_startup=True),
     ]
     timezone = IST  # cron hours are Indian time
     on_shutdown = shutdown
