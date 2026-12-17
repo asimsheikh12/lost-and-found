@@ -14,6 +14,9 @@ the app's own report and matching code, with the same network, date and place:
 With the model that's up to 3 calls per report, 240 in all: read it, then check the right item and
 the best wrong one.
 
+A real run saves each report as it's scored in progress.jsonl, so after a rate limit the same
+command carries on from there. Delete that file to start over, for example after changing a prompt.
+
 The data is synthetic. Uses its own throwaway database, `<name>_eval`.
 """
 
@@ -40,6 +43,8 @@ from core.lostfound.intake import MAX_ATTEMPTS, TryAgainLater
 HERE = Path(__file__).resolve().parent
 CASES = [json.loads(x) for x in (HERE / "datasets/assistant_cases.jsonl").read_text().splitlines()]
 INVENTORY = [json.loads(x) for x in (HERE / "datasets/inventory.jsonl").read_text().splitlines()]
+
+PROGRESS = HERE / "progress.jsonl"
 
 
 def use_throwaway_database() -> None:
@@ -149,6 +154,8 @@ def line(name: str, results: list[dict], model: bool) -> str:
 
 async def main(model: bool) -> None:
     engine = create_async_engine(get_settings().database_url)
+    lines = PROGRESS.read_text().splitlines() if model and PROGRESS.exists() else []
+    done: dict[str, dict] = dict(json.loads(x) for x in lines)
     results: dict[str, list[dict]] = {"form": [], "everything": []}
     async with AsyncSession(engine, expire_on_commit=False) as session:
         await seed.seed(session)
@@ -169,9 +176,15 @@ async def main(model: bool) -> None:
             row = INVENTORY[case["inventory_line"] - 1]
             [item] = [i for i in items if is_row(i, row)]
             for name, text in (("form", case["first_message"]), ("everything", everything(case))):
-                results[name].append(
-                    await file_and_rank(session, staff[row["counter"]], case, text, item, model)
-                )
+                key = json.dumps([get_settings().chat_model, len(items), number, name])
+                if key not in done:
+                    done[key] = await file_and_rank(
+                        session, staff[row["counter"]], case, text, item, model
+                    )
+                    if model:
+                        with PROGRESS.open("a") as f:
+                            f.write(json.dumps([key, done[key]]) + "\n")
+                results[name].append(done[key])
             form, full = (runs[-1]["rank"] or "-" for runs in results.values())
             print(f"{number:>2}  form {form:>2}  everything {full:>2}  {row['public_summary']}")
     await engine.dispose()
@@ -193,6 +206,7 @@ async def main(model: bool) -> None:
             f"{get_settings().chat_model}, {len(CASES)} "
             f"synthetic cases among {len(items)} items.\n\n" + "\n".join(table) + "\n"
         )
+        PROGRESS.unlink()
 
 
 if __name__ == "__main__":
