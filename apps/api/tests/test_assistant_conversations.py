@@ -94,7 +94,8 @@ async def test_chats_started_at_the_same_moment_share_the_limit(redis):
         async def flush(self): ...
 
     tries = [
-        start_conversation(NoDatabase(), redis, Response(), None, "one browser") for _ in range(10)
+        start_conversation(NoDatabase(), redis, Response(), None, "one browser", "203.0.113.7")
+        for _ in range(10)
     ]
     results = await asyncio.gather(*tries, return_exceptions=True)
 

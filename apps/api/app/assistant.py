@@ -43,12 +43,10 @@ async def start_conversation(
     response: Response,
     account: PublicAccount | None,
     device_id: str | None,
+    address: str,
 ) -> AssistantConversation:
     """A new chat, or 429 past a daily limit. Gives a browser its device cookie the first time.
-
-    shortcut: no per-IP limit, for the reason in auth.issue_login_code. Someone clearing cookies
-    can use up the day's anonymous chats, and then anonymous visitors get the form.
-    """
+    `address` is the visitor's: clearing cookies gives a new browser id, but not a new address."""
     settings = get_settings()
     if account is None and not device_id:
         device_id = secrets.token_urlsafe(32)
@@ -65,8 +63,12 @@ async def start_conversation(
     owner = f"account:{account.id}" if account else f"device:{device}"
     if await _over(redis, owner, settings.recovery_assistant_conversations_per_day):
         raise HTTPException(429, "You've used today's chats. You can still fill in the form.")
-    if account is None and await _over(
-        redis, "anonymous", settings.recovery_anonymous_conversations_per_day_total
+    # The address first, so one visitor's refused chats don't count towards everyone's total.
+    if account is None and (
+        await _over(
+            redis, f"address:{address}", settings.recovery_assistant_conversations_per_ip_day
+        )
+        or await _over(redis, "anonymous", settings.recovery_anonymous_conversations_per_day_total)
     ):
         raise HTTPException(429, "The chat is busy today. You can still fill in the form.")
     chat = AssistantConversation(

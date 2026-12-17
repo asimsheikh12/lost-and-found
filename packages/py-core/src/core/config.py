@@ -41,6 +41,7 @@ class Settings(BaseSettings):
     recovery_login_code_ttl_minutes: int = 10
     recovery_login_code_max_tries: int = 5  # wrong codes before the code stops working
     recovery_login_codes_per_email_hour: int = 3
+    recovery_login_codes_per_ip_hour: int = 100  # many phones can share one address
     # smtp://user:password@host:587 or smtps://...:465. Unset: emails go to the log.
     recovery_smtp_url: SecretStr = SecretStr("")
     # Development only: with no SMTP server, write emails (sign-in codes too) to the log.
@@ -81,6 +82,7 @@ class Settings(BaseSettings):
 
     # Report assistant chats started per day, in Indian time (section 9)
     recovery_assistant_conversations_per_day: int = 3  # per account, or per browser if signed out
+    recovery_assistant_conversations_per_ip_day: int = 50  # signed out; below the total
     recovery_anonymous_conversations_per_day_total: int = 200  # all signed-out visitors together
 
     # Per chat. Saving to the draft doesn't count as a tool call; searches and counter lookups do

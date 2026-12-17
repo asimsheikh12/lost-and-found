@@ -126,11 +126,7 @@ def _code_hash(email: str, code: str) -> str:
 
 async def issue_login_code(redis: Redis, email: str) -> str | None:
     """A new 6-digit code for a lowercased email, replacing any earlier one. None once the email
-    has had its codes for this hour.
-
-    shortcut: no per-IP limit yet. Behind the web app's rewrite every request comes from the web
-    server's address, so it would be one limit for everyone. Add it with a trusted proxy header.
-    """
+    has had its codes for this hour."""
     settings = get_settings()
     sent = f"login_codes_sent:{email}"
     async with redis.pipeline(transaction=True) as pipe:

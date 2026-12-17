@@ -3,7 +3,7 @@ from collections.abc import AsyncIterable, AsyncIterator
 from typing import Annotated
 
 import anyio
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.sse import EventSourceResponse
 from langgraph.graph.state import CompiledStateGraph
 from redis.asyncio import Redis
@@ -11,6 +11,7 @@ from redis.asyncio import Redis
 from app.assistant import DeviceCookie, OwnConversation, start_conversation
 from app.auth import OptionalPassenger
 from app.deps import Session, get_assistant, get_redis, get_sessions
+from app.limits import visitor
 from app.schemas.assistant import ChatEvent, Conversation, ConversationStarted, PassengerMessage
 from core.lostfound.assistant import Sessions, read_chat, reply
 
@@ -28,6 +29,7 @@ NOT_YOURS = {404: {"description": "Not your chat, or it never existed"}}
     responses={429: {"description": "Over a daily limit. The form still works"}},
 )
 async def start(
+    request: Request,
     response: Response,
     account: OptionalPassenger,
     session: Session,
@@ -35,9 +37,8 @@ async def start(
     device_id: DeviceCookie = None,
 ):
     """Starts a chat with the report assistant. No sign-in needed."""
-    return ConversationStarted(
-        id=(await start_conversation(session, redis, response, account, device_id)).id
-    )
+    chat = await start_conversation(session, redis, response, account, device_id, visitor(request))
+    return ConversationStarted(id=chat.id)
 
 
 @router.get(

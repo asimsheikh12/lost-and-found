@@ -2679,7 +2679,7 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description Three codes were already sent to this email this hour */
+            /** @description Too many codes this hour, to this email or from this address */
             429: {
                 headers: {
                     [name: string]: unknown;

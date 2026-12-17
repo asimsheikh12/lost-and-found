@@ -19,6 +19,7 @@ from app.auth import (
     verified_account,
 )
 from app.deps import Session, get_redis
+from app.limits import limit_codes
 from app.schemas.auth import (
     PassengerCodeRequest,
     PassengerMe,
@@ -79,8 +80,9 @@ def _set_session_cookie(response: Response, session_id: str, lifetime: timedelta
 @router.post(
     "/public/code",
     status_code=204,
+    dependencies=[Depends(limit_codes)],
     responses={
-        429: {"description": "Three codes were already sent to this email this hour"},
+        429: {"description": "Too many codes this hour, to this email or from this address"},
         503: {"description": "The email couldn't be sent"},
     },
 )

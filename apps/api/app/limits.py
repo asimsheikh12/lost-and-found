@@ -58,3 +58,13 @@ async def limit_lookups(request: Request, redis: Annotated[Redis, Depends(get_re
             429,
             "There are too many searches from your network right now. Try again in a few minutes.",
         )
+
+
+async def limit_codes(request: Request, redis: Annotated[Redis, Depends(get_redis)]) -> None:
+    """429 when one address asks for many sign-in codes, so nobody can use us to fill strangers'
+    inboxes. The limit per email can't stop that: every email is a new one."""
+    limit = get_settings().recovery_login_codes_per_ip_hour
+    if await over_limit(redis, f"login_codes_from:{visitor(request)}", limit, 3600):
+        raise HTTPException(
+            429, "Too many codes were asked for from your network. Try again in an hour."
+        )

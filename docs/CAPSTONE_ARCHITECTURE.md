@@ -1091,7 +1091,7 @@ The rewrite needs an absolute address for FastAPI that only the Next.js server u
 
 | Method and path | Who | What |
 |---|---|---|
-| `POST /auth/public/code`, `POST /auth/public/verify` | Passenger | Email one-time code. At most 3 codes per email per hour, plus a high per-IP limit |
+| `POST /auth/public/code`, `POST /auth/public/verify` | Passenger | Email one-time code. At most 3 codes per email per hour, and 100 per IP address per hour |
 | `POST /auth/staff/login`, `POST /auth/logout` | Staff, passenger | Sessions |
 | `GET /search?q=&operator=&from=&to=&line=&category=` | Anyone | Safe summaries of publicly searchable items, each with "open now" or the next opening time. The category and colour chips on the page add words to `q`, and the `category` filter is only used when the passenger picks it from the advanced options |
 | `GET /items/{reference_code}` | Anyone, rate limited | One item's safe summary with its current counter, location note, map link and "open now". An item that isn't publicly searchable returns only "no longer available", the same answer as a code that never existed, with two exceptions for a signed-in viewer who has an open claim or a released match on the item: on an overdue transfer they get "delayed", and on an item marked missing they get "being located". A viewer with a released match (`released_to_reporter`) also gets that pair's id, so the page can show "This isn't mine", but only while the item is searchable, delayed or being located. Shares the search rate limits, because reference codes are sequential and could otherwise be stepped through |
@@ -1380,7 +1380,7 @@ New settings go in `core.config.Settings` and `.env.example`. Every new setting 
 | `recovery_assistant_max_questions`, `recovery_assistant_max_tool_calls`, `recovery_assistant_timeout_s` | 5, 6, 60 | Assistant limits per conversation |
 | `recovery_assistant_conversations_per_day`, `recovery_assistant_retention_days` | 3, 30 | Assistant limits per passenger or device, and chat retention |
 | `recovery_search_per_ip_minute`, `recovery_search_per_ip_hour` | 200, 2000 | Searches and item pages together, per internet address. High, because many phones can share one |
-| `recovery_assistant_conversations_per_ip_day` | 300 | Backstop for anonymous chats. Not built yet: it needs a trusted proxy header to know the visitor's address |
+| `recovery_assistant_conversations_per_ip_day` | 50 | Anonymous chats per internet address, below the total so that one visitor clearing cookies can't use it up |
 | `recovery_anonymous_conversations_per_day_total` | 200 | Global daily cap, counted in Redis, that keeps the shared model quota for matching, questions and judging. Past it, anonymous visitors get the form |
 | `recovery_closed_report_retention_days` | 90 | Days after a report closes before its text is blanked |
 | `recovery_unconfirmed_note_days` | 7 | Days before `staff_note_encrypted` is blanked on a draft never confirmed |
