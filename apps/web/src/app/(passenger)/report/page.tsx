@@ -4,9 +4,10 @@ import { todayInIndia } from "@/lib/format";
 import { getPassenger } from "@/lib/passenger-session";
 import { ReportForm } from "./report-form";
 
-/** The report form, empty or, with ?chat=, filled in from the assistant's draft for a last check. */
-export default async function ReportPage({ searchParams }: { searchParams: Promise<{ chat?: string | string[] }> }) {
-  const { chat: id } = await searchParams;
+/** The report form, with the network and day from a search if there were any or, with ?chat=, filled
+ * in from the assistant's draft for a last check. */
+export default async function ReportPage({ searchParams }: { searchParams: Promise<Partial<Record<"chat" | "network" | "lost_on", string | string[]>>> }) {
+  const { chat: id, network, lost_on } = await searchParams;
   const api = await serverApi();
   const [passenger, { data: counters, response }, chat] = await Promise.all([
     getPassenger(),
@@ -22,9 +23,9 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   // If the assistant stopped before answering, its draft doesn't have their last message.
   const unread = chat?.messages.at(-1)?.role === "passenger" ? chat.messages.at(-1)?.text : undefined;
   const fields = {
-    transit_operator_id: networks.find(([, name]) => name === draft?.network)?.[0] ?? (networks.length === 1 ? networks[0]?.[0] : "") ?? "",
+    transit_operator_id: networks.find(([id, name]) => (draft ? name === draft.network : id === network))?.[0] ?? (networks.length === 1 ? networks[0]?.[0] : "") ?? "",
     text: [draft?.english_text, unread].filter(Boolean).join(" ").slice(0, 1000),
-    lost_on: draft?.lost_on ?? "",
+    lost_on: draft ? (draft.lost_on ?? "") : typeof lost_on === "string" ? lost_on : "",
     lost_location: draft?.lost_location ?? "",
     conversation_id: chat && typeof id === "string" ? id : "",
   };

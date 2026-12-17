@@ -12,7 +12,7 @@ A match only says where to look. It's never evidence in a claim.
 import logging
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, time, timedelta
+from datetime import datetime, timedelta
 from typing import Literal
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -36,7 +36,7 @@ from core.lostfound.hours import IST
 from core.lostfound.indexing import embed
 from core.lostfound.intake import MAX_ATTEMPTS, TryAgainLater
 from core.lostfound.messages import tell_reporter
-from core.lostfound.search import any_word, hybrid, searchable
+from core.lostfound.search import any_word, first_day, hybrid, searchable
 from core.prompts import load_prompt
 
 log = logging.getLogger(__name__)
@@ -124,8 +124,7 @@ def compared_from(report: LostReport) -> datetime:
     """The start of the first day whose items are compared with a report. The date lost is only a
     best guess, and the day it was filed stands in when there is none."""
     lost_on = report.lost_on or report.created_at.astimezone(IST).date()
-    first_day = lost_on - timedelta(days=get_settings().recovery_match_days_before_lost)
-    return datetime.combine(first_day, time(), IST)
+    return first_day(lost_on)
 
 
 async def match_lost_report(session: AsyncSession, report_id: uuid.UUID) -> None:

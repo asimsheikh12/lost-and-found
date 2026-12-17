@@ -1,4 +1,5 @@
-from datetime import UTC, datetime
+import uuid
+from datetime import UTC, date, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -10,7 +11,7 @@ from app.limits import limit_lookups
 from app.schemas.items import ItemPage, ItemSummary, ServiceCounterOut
 from core.db.models import ServiceCounter, TransitOperator
 from core.lostfound.hours import open_status
-from core.lostfound.search import get_public_item, search_items
+from core.lostfound.search import get_public_item, narrowed, search_items
 
 router = APIRouter(tags=["items"])
 
@@ -21,9 +22,16 @@ router = APIRouter(tags=["items"])
     responses={429: {"description": "Too many lookups from this address"}},
     dependencies=[Depends(limit_lookups)],
 )
-async def search(session: Session, q: Annotated[str, Query(min_length=1, max_length=200)]):
-    """Publicly searchable items matching a description, best first, at most 10."""
-    return await search_items(session, q, datetime.now(UTC))
+async def search(
+    session: Session,
+    q: Annotated[str, Query(min_length=1, max_length=200)],
+    operator_id: uuid.UUID | None = None,
+    lost_on: Annotated[date | None, Query(ge=date(2000, 1, 1))] = None,
+):
+    """Publicly searchable items matching a description, best first, at most 10. They can be
+    narrowed to one network, and to items handed in since the day before `lost_on`."""
+    network = TransitOperator.id == operator_id if operator_id else None
+    return await search_items(session, q, datetime.now(UTC), 10, *narrowed(network, lost_on))
 
 
 @router.get(

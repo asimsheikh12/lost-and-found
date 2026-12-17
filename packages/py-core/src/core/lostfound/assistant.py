@@ -34,8 +34,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.config import get_settings
 from core.db.models import (
     AssistantConversation,
-    FoundItem,
-    LostReport,
     ServiceCounter,
     TransitOperator,
 )
@@ -43,9 +41,8 @@ from core.llm import get_chat_model
 from core.lostfound.categories import CATEGORIES, DETAIL_KINDS
 from core.lostfound.guards import id_last4
 from core.lostfound.hours import IST, open_status
-from core.lostfound.matching import compared_from
 from core.lostfound.reports import ExtractedReport
-from core.lostfound.search import search_items
+from core.lostfound.search import narrowed, search_items
 from core.prompts import load_prompt
 
 log = logging.getLogger(__name__)
@@ -101,17 +98,8 @@ async def search_found_items(
     """Items handed in at the counters. Keeps to the network and day already in the draft."""
     _use_a_lookup(runtime)
     draft = ReportDraft(**runtime.state.get("report_draft", {}))
-    where = []
-    if draft.network:
-        where.append(
-            FoundItem.current_service_counter_id.in_(
-                select(ServiceCounter.id)
-                .join(TransitOperator)
-                .where(TransitOperator.name == draft.network)
-            )
-        )
-    if draft.lost_on:
-        where.append(FoundItem.handed_in_at >= compared_from(LostReport(lost_on=draft.lost_on)))
+    network = TransitOperator.name == draft.network if draft.network else None
+    where = narrowed(network, draft.lost_on)
     async with runtime.context.sessions() as session:
         items = await search_items(session, query[:200], datetime.now(UTC), 5, *where)
     if items:

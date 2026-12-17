@@ -153,7 +153,8 @@ export interface paths {
         };
         /**
          * Search
-         * @description Publicly searchable items matching a description, best first, at most 10.
+         * @description Publicly searchable items matching a description, best first, at most 10. They can be
+         *     narrowed to one network, and to items handed in since the day before `lost_on`.
          */
         get: operations["items-search"];
         put?: never;
@@ -2837,6 +2838,8 @@ export interface operations {
         parameters: {
             query: {
                 q: string;
+                operator_id?: string | null;
+                lost_on?: string | null;
             };
             header?: never;
             path?: never;

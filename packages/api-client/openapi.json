@@ -308,7 +308,7 @@
           "items"
         ],
         "summary": "Search",
-        "description": "Publicly searchable items matching a description, best first, at most 10.",
+        "description": "Publicly searchable items matching a description, best first, at most 10. They can be\nnarrowed to one network, and to items handed in since the day before `lost_on`.",
         "operationId": "items-search",
         "parameters": [
           {
@@ -320,6 +320,40 @@
               "minLength": 1,
               "maxLength": 200,
               "title": "Q"
+            }
+          },
+          {
+            "name": "operator_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Operator Id"
+            }
+          },
+          {
+            "name": "lost_on",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lost On"
             }
           }
         ],

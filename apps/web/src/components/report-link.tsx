@@ -6,11 +6,14 @@ export const SEARCH_TEXT_KEY = "report-text";
 // The assistant's chat, kept for this tab: coming back from an item's page, or a reload, shows it.
 export const CHAT_KEY = "report-chat";
 
-/** Opens the report form with the search text filled in. The text goes through sessionStorage, so
- * the report page's address never holds a description that might name someone. */
-export function ReportLink({ text, children = "Tell us about it" }: { text: string | (() => string); children?: React.ReactNode }) {
+type Props = { text: string | (() => string); network?: string; lostOn?: string; children?: React.ReactNode };
+
+/** Opens the report form with the search text, network and day filled in. The text goes through
+ * sessionStorage, so the report page's address never holds a description that might name someone. */
+export function ReportLink({ text, network = "", lostOn = "", children = "Tell us about it" }: Props) {
+  const picked = network || lostOn ? `?${new URLSearchParams({ network, lost_on: lostOn })}` : "";
   return (
-    <Link href="/report" onClick={() => sessionStorage.setItem(SEARCH_TEXT_KEY, typeof text === "string" ? text : text())} className="font-medium underline">
+    <Link href={`/report${picked}`} onClick={() => sessionStorage.setItem(SEARCH_TEXT_KEY, typeof text === "string" ? text : text())} className="font-medium underline">
       {children}
     </Link>
   );

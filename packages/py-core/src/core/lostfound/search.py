@@ -7,7 +7,7 @@ passenger never receives hidden details, photos, staff notes or internal ids.
 import asyncio
 import uuid
 from collections.abc import Hashable
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any
 
 from sqlalchemy import ColumnElement, Select, and_, cast, func, or_, select, text
@@ -16,9 +16,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from core.config import get_settings
-from core.db.models import FoundItem, LostReport, MatchCandidate, PublicAccount, ServiceCounter
+from core.db.models import (
+    FoundItem,
+    LostReport,
+    MatchCandidate,
+    PublicAccount,
+    ServiceCounter,
+    TransitOperator,
+)
 from core.llm import get_embeddings
-from core.lostfound.hours import open_status
+from core.lostfound.hours import IST, open_status
 from core.lostfound.transfers import is_overdue
 
 
@@ -132,6 +139,26 @@ async def any_word(session: AsyncSession, description: str) -> ColumnElement:
         {"description": description},
     )
     return cast(words, TSQUERY)
+
+
+def first_day(lost_on: date) -> datetime:
+    """The start of the first day whose items could be the lost one. The date is only a best guess,
+    so it reaches back a little. There's no last day: items are sometimes handed in late."""
+    earlier = timedelta(days=get_settings().recovery_match_days_before_lost)
+    return datetime.combine(lost_on - earlier, time(), IST)
+
+
+def narrowed(
+    network: ColumnElement[bool] | None, lost_on: date | None
+) -> list[ColumnElement[bool]]:
+    """Conditions for search_items. `network` picks the transit operator, by id or by name."""
+    where = []
+    if network is not None:
+        counters = select(ServiceCounter.id).join(TransitOperator).where(network)
+        where.append(FoundItem.current_service_counter_id.in_(counters))
+    if lost_on:
+        where.append(FoundItem.handed_in_at >= first_day(lost_on))
+    return where
 
 
 async def search_items(
