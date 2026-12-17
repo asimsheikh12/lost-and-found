@@ -21,3 +21,13 @@ export async function claimAction(referenceCode: string, state: SignInState, for
   // Signed in by now, so a retry doesn't ask for the used code again.
   return { stage: "start", email: state.email, error: refused.message };
 }
+
+/** "This isn't mine", from a passenger who was alerted. Ends on /me, because an item
+ * that's missing or delayed is no longer shown to someone who said it isn't theirs. */
+export async function notMineAction(referenceCode: string) {
+  const { response } = await (await serverApi()).POST("/items/{reference_code}/not-mine", {
+    params: { path: { reference_code: referenceCode } },
+  });
+  if (!response.ok && response.status !== 404) throw new Error(`"Not mine" failed with ${response.status}`);
+  redirect("/me?not_mine=1");
+}

@@ -4,8 +4,9 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import select
 
+from app.auth import OptionalPassenger
 from app.deps import Session
-from app.schemas.items import ItemSummary, ServiceCounterOut
+from app.schemas.items import ItemPage, ItemSummary, ServiceCounterOut
 from core.db.models import ServiceCounter, TransitOperator
 from core.lostfound.hours import open_status
 from core.lostfound.search import get_public_item, search_items
@@ -21,12 +22,13 @@ async def search(session: Session, q: Annotated[str, Query(min_length=1, max_len
 
 @router.get(
     "/items/{reference_code}",
-    response_model=ItemSummary,
+    response_model=ItemPage,
     responses={404: {"description": "No longer available, or never existed"}},
 )
-async def get_item(session: Session, reference_code: str):
-    """One publicly searchable item and where to collect it."""
-    item = await get_public_item(session, reference_code, datetime.now(UTC))
+async def get_item(session: Session, reference_code: str, viewer: OptionalPassenger):
+    """One publicly searchable item and where to collect it. A passenger who was alerted about it
+    also sees it while it's missing from its shelf or delayed."""
+    item = await get_public_item(session, reference_code, datetime.now(UTC), viewer)
     if item is None:
         raise HTTPException(404, "This item is no longer available.")
     return item

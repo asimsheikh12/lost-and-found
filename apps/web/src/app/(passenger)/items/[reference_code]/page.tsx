@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { serverApi } from "@/lib/api";
 import { formatDay } from "@/lib/format";
 import { getPassenger } from "@/lib/passenger-session";
+import { ConfirmButton } from "@/components/confirm-button";
+import { notMineAction } from "./actions";
 import { ClaimForm } from "./claim-form";
 
 export default async function ItemPage({ params }: { params: Promise<{ reference_code: string }> }) {
@@ -12,12 +14,21 @@ export default async function ItemPage({ params }: { params: Promise<{ reference
   if (response.status === 404) notFound();
   if (!item) throw new Error(`Item lookup failed with ${response.status}`);
   const passenger = await getPassenger();
+  const unavailable = item.staff_locating || item.delayed;
 
   return (
     <article className="py-8">
       <p className="text-sm text-neutral-600 dark:text-neutral-400">Ref {item.reference_code}</p>
       <h1 className="mt-1 text-3xl font-semibold">{item.summary}</h1>
       <p className="mt-2">Handed in {formatDay(item.handed_in_at)}</p>
+
+      {unavailable && (
+        <p role="status" className="mt-6 rounded-lg bg-amber-50 p-4 text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+          {item.staff_locating
+            ? "Staff are locating this item. Please don't travel to the counter yet. Check back here."
+            : `Delayed on its way to ${item.counter_name}. Staff are following it up. Check back here before you travel.`}
+        </p>
+      )}
 
       <section className="mt-8 rounded-lg border border-neutral-300 p-4 dark:border-neutral-700">
         <h2 className="text-lg font-semibold">Where to collect it</h2>
@@ -39,7 +50,17 @@ export default async function ItemPage({ params }: { params: Promise<{ reference
         )}
       </section>
 
-      <ClaimForm referenceCode={item.reference_code} signedIn={passenger !== null} />
+      {!unavailable && <ClaimForm referenceCode={item.reference_code} signedIn={passenger !== null} />}
+      {item.your_match === "possible" && (
+        <form action={notMineAction.bind(null, item.reference_code)} className="mt-4">
+          <ConfirmButton question="Not yours? We won't match this item with your report again." className="underline">
+            This isn&apos;t mine
+          </ConfirmButton>
+        </form>
+      )}
+      {item.your_match === "not_mine" && (
+        <p className="mt-4">You told us this isn&apos;t yours. We&apos;re still checking new items against your report.</p>
+      )}
     </article>
   );
 }

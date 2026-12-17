@@ -78,6 +78,7 @@ async def test_staff_home_counts_drafts_on_my_counter(
         "drafts_to_review": 0,
         "oldest_draft_waiting_minutes": None,
         "claims_to_decide": 0,
+        "suggested_matches": 0,
         "transfers_due": 0,
         "transfers_arriving": 0,
     }

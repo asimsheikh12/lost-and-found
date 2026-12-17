@@ -49,7 +49,7 @@ from core.db.models import (
     ServiceCounter,
     StaffAccount,
 )
-from core.lostfound import custody, inventory, limits, transfers
+from core.lostfound import custody, inventory, limits, suggestions, transfers
 from core.lostfound.categories import CATEGORIES
 from core.lostfound.guards import leaking_fields
 from core.lostfound.intake import MAX_ATTEMPTS
@@ -155,6 +155,7 @@ async def staff_home(staff: CurrentStaff, session: Session) -> StaffHome:
         drafts_to_review=count,
         oldest_draft_waiting_minutes=waiting,
         claims_to_decide=claims_to_decide or 0,
+        suggested_matches=await suggestions.count(session, on_my_counters(collect_at, staff)),
         transfers_due=await transfers.count(session, transfers.due(mine(staff))),
         transfers_arriving=await transfers.count(session, transfers.arriving(mine(staff))),
     )

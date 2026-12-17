@@ -351,7 +351,7 @@
           "items"
         ],
         "summary": "Get Item",
-        "description": "One publicly searchable item and where to collect it.",
+        "description": "One publicly searchable item and where to collect it. A passenger who was alerted about it\nalso sees it while it's missing from its shelf or delayed.",
         "operationId": "items-get_item",
         "parameters": [
           {
@@ -362,6 +362,22 @@
               "type": "string",
               "title": "Reference Code"
             }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
           }
         ],
         "responses": {
@@ -370,7 +386,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ItemSummary"
+                  "$ref": "#/components/schemas/ItemPage"
                 }
               }
             }
@@ -3071,6 +3087,227 @@
           }
         }
       }
+    },
+    "/match-candidates": {
+      "get": {
+        "tags": [
+          "matches"
+        ],
+        "summary": "List Suggestions",
+        "description": "Pairs waiting for a staff check on items at my counters, likeliest first.",
+        "operationId": "matches-list_suggestions",
+        "parameters": [
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SuggestedMatch"
+                  },
+                  "title": "Response Matches-List Suggestions"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/match-candidates/{candidate_id}/confirm": {
+      "post": {
+        "tags": [
+          "matches"
+        ],
+        "summary": "Confirm",
+        "description": "It could be theirs: tells the reporter where the item is. Can't be undone.",
+        "operationId": "matches-confirm",
+        "parameters": [
+          {
+            "name": "candidate_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Candidate Id"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not waiting at your counter any more"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/match-candidates/{candidate_id}/dismiss": {
+      "post": {
+        "tags": [
+          "matches"
+        ],
+        "summary": "Dismiss",
+        "description": "Not a match. The pair is never suggested again.",
+        "operationId": "matches-dismiss",
+        "parameters": [
+          {
+            "name": "candidate_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Candidate Id"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not waiting at your counter any more"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/items/{reference_code}/not-mine": {
+      "post": {
+        "tags": [
+          "matches"
+        ],
+        "summary": "Not Mine",
+        "description": "The passenger's \"This isn't mine\", from a passenger who was alerted about the item.",
+        "operationId": "matches-not_mine",
+        "parameters": [
+          {
+            "name": "reference_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Reference Code"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No match of yours on this item"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4089,6 +4326,94 @@
           "system_recommendation"
         ],
         "title": "ItemClaim"
+      },
+      "ItemPage": {
+        "properties": {
+          "reference_code": {
+            "type": "string",
+            "title": "Reference Code"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "category_slug": {
+            "type": "string",
+            "title": "Category Slug"
+          },
+          "handed_in_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Handed In At"
+          },
+          "counter_name": {
+            "type": "string",
+            "title": "Counter Name"
+          },
+          "in_transit": {
+            "type": "boolean",
+            "title": "In Transit"
+          },
+          "open_status": {
+            "type": "string",
+            "title": "Open Status"
+          },
+          "location_note": {
+            "type": "string",
+            "title": "Location Note"
+          },
+          "map_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Map Url"
+          },
+          "your_match": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "possible",
+                  "not_mine"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Your Match"
+          },
+          "staff_locating": {
+            "type": "boolean",
+            "title": "Staff Locating"
+          },
+          "delayed": {
+            "type": "boolean",
+            "title": "Delayed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reference_code",
+          "summary",
+          "category_slug",
+          "handed_in_at",
+          "counter_name",
+          "in_transit",
+          "open_status",
+          "location_note",
+          "map_url",
+          "your_match",
+          "staff_locating",
+          "delayed"
+        ],
+        "title": "ItemPage",
+        "description": "The item page. The extra fields are only ever set for a passenger with a match on it."
       },
       "ItemSince": {
         "properties": {
@@ -5227,6 +5552,10 @@
             "type": "integer",
             "title": "Claims To Decide"
           },
+          "suggested_matches": {
+            "type": "integer",
+            "title": "Suggested Matches"
+          },
           "transfers_due": {
             "type": "integer",
             "title": "Transfers Due"
@@ -5241,6 +5570,7 @@
           "drafts_to_review",
           "oldest_draft_waiting_minutes",
           "claims_to_decide",
+          "suggested_matches",
           "transfers_due",
           "transfers_arriving"
         ],
@@ -5532,6 +5862,120 @@
           "views"
         ],
         "title": "StaffViews"
+      },
+      "SuggestedMatch": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "reference_code": {
+            "type": "string",
+            "title": "Reference Code"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "shelf_location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shelf Location"
+          },
+          "found_location": {
+            "type": "string",
+            "title": "Found Location"
+          },
+          "handed_in_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Handed In At"
+          },
+          "report_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Text"
+          },
+          "report_english_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report English Text"
+          },
+          "lost_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lost On"
+          },
+          "lost_location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lost Location"
+          },
+          "reported_after_hand_in": {
+            "type": "boolean",
+            "title": "Reported After Hand In"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "reference_code",
+          "summary",
+          "shelf_location",
+          "found_location",
+          "handed_in_at",
+          "report_text",
+          "report_english_text",
+          "lost_on",
+          "lost_location",
+          "reported_after_hand_in",
+          "reason"
+        ],
+        "title": "SuggestedMatch",
+        "description": "A found item and a lost report for staff to compare. Nothing about who sent the report."
       },
       "TransferList": {
         "properties": {

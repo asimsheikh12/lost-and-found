@@ -16,9 +16,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from core.config import get_settings
-from core.db.models import FoundItem, LostReport, ServiceCounter
+from core.db.models import FoundItem, LostReport, MatchCandidate, PublicAccount, ServiceCounter
 from core.llm import get_embeddings
 from core.lostfound.hours import open_status
+from core.lostfound.transfers import is_overdue
 
 
 def searchable() -> ColumnElement[bool]:
@@ -147,11 +148,36 @@ async def search_items(
 
 
 async def get_public_item(
-    session: AsyncSession, reference_code: str, now: datetime
+    session: AsyncSession, reference_code: str, now: datetime, viewer: PublicAccount | None = None
 ) -> dict[str, Any] | None:
     """None for an item that isn't publicly searchable, the same as for a code that never
-    existed, so the answer reveals nothing about drafts, returned or voided items."""
+    existed, so the answer reveals nothing about drafts, returned or voided items. A viewer who
+    was alerted about the item still sees it while it's missing or its transfer is overdue."""
+    match = None
+    if viewer:
+        match = await session.scalar(
+            select(MatchCandidate.status)
+            .join(LostReport, LostReport.id == MatchCandidate.lost_report_id)
+            .join(FoundItem, FoundItem.id == MatchCandidate.found_item_id)
+            .where(
+                FoundItem.reference_code == reference_code,
+                LostReport.reporter_id == viewer.id,
+                MatchCandidate.status.in_(("released_to_reporter", "dismissed_by_reporter")),
+            )
+            .order_by(MatchCandidate.status.desc())  # a released one first
+            .limit(1)
+        )
+    alerted = match == "released_to_reporter"
+    visible = FoundItem.status.in_(("held", "unclaimed", "in_transit")) if alerted else searchable()
     row = (
-        await session.execute(_summaries().where(FoundItem.reference_code == reference_code))
+        await session.execute(
+            with_counters().where(visible, FoundItem.reference_code == reference_code)
+        )
     ).first()
-    return summary(*row, now) if row else None
+    if row is None:
+        return None
+    return summary(*row, now) | {
+        "your_match": "possible" if alerted else "not_mine" if match else None,
+        "staff_locating": row[0].missing_from_shelf_at is not None,
+        "delayed": is_overdue(row[0].transfer_sent_at, now),
+    }

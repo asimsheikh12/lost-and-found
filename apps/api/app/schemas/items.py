@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -16,6 +17,14 @@ class ItemSummary(BaseModel):
     open_status: str  # "Open now" or the next opening time, in IST
     location_note: str
     map_url: str | None
+
+
+class ItemPage(ItemSummary):
+    """The item page. The extra fields are only ever set for a passenger with a match on it."""
+
+    your_match: Literal["possible", "not_mine"] | None
+    staff_locating: bool  # marked missing from its shelf
+    delayed: bool  # its transfer is overdue
 
 
 class ServiceCounterOut(BaseModel):

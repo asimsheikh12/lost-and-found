@@ -11,6 +11,7 @@ from app.api.v1 import (
     items,
     lost_reports,
     notifications,
+    suggestions,
     supervisor,
     transfers,
 )
@@ -66,6 +67,7 @@ def create_app() -> FastAPI:
     app.include_router(supervisor.router)
     app.include_router(lost_reports.router)
     app.include_router(notifications.router)
+    app.include_router(suggestions.router)
     return app
 
 

@@ -82,14 +82,21 @@ async def current_staff(
     return staff
 
 
-async def current_passenger(
+async def optional_passenger(
     redis: Annotated[Redis, Depends(get_redis)],
     session: Session,
     session_id: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
-) -> PublicAccount:
-    """The signed-in passenger, or 401."""
+) -> PublicAccount | None:
+    """The signed-in passenger, or None for anyone else. For public pages."""
     kind, account_id = await _session_account(redis, session_id)
-    account = await session.get(PublicAccount, account_id) if kind == "public" else None
+    return await session.get(PublicAccount, account_id) if kind == "public" else None
+
+
+OptionalPassenger = Annotated[PublicAccount | None, Depends(optional_passenger)]
+
+
+async def current_passenger(account: OptionalPassenger) -> PublicAccount:
+    """The signed-in passenger, or 401."""
     if account is None:
         raise HTTPException(401, "Sign in to continue.")
     return account

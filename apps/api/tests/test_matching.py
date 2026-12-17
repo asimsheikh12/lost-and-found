@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from langchain_core.messages import AIMessage
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, select, true, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import get_settings
@@ -16,7 +16,7 @@ from core.db.models import (
     Notification,
     PublicAccount,
 )
-from core.lostfound import indexing, matching, reports
+from core.lostfound import indexing, matching, reports, suggestions
 from core.lostfound.hours import IST
 from core.lostfound.intake import TryAgainLater
 from core.lostfound.search import any_word
@@ -373,8 +373,9 @@ async def test_any_word_drops_filler_and_survives_odd_text(db_session, descripti
         assert sorted(query.split(" | ")) == sorted(expected.split(" | "))
 
 
-async def test_a_report_withdrawn_during_the_save_keeps_no_open_pair(db_engine):
-    """Real commits on two connections: withdrawing waits for the save, then closes the pair."""
+@pytest.fixture
+async def committed(db_engine):
+    """An item, a report and its reporter saved for real, so two connections can race."""
     async with AsyncSession(db_engine, expire_on_commit=False) as setup:
         op = await factories.add(setup, factories.operator("Race Metro"))
         counter = await factories.add(setup, factories.counter(op, "RACE-1"))
@@ -383,6 +384,19 @@ async def test_a_report_withdrawn_during_the_save_keeps_no_open_pair(db_engine):
         item = await factories.add(setup, factories.held_item(counter, staff))
         report = await factories.add(setup, factories.open_report(op, reporter_id=account.id))
         await setup.commit()
+    yield item, report, account, staff
+    async with AsyncSession(db_engine) as cleanup:
+        await cleanup.execute(delete(Notification))
+        await cleanup.execute(delete(MatchCandidate))
+        for created in (report, item, account, staff, counter, op):
+            table = type(created)
+            await cleanup.execute(delete(table).where(table.id == created.id))
+        await cleanup.commit()
+
+
+async def test_a_report_withdrawn_during_the_save_keeps_no_open_pair(db_engine, committed):
+    """Withdrawing waits for the save, then closes the pair."""
+    item, report, account, _ = committed
     row = matching._row(matching._Pair(item, report, 0.03), "released_to_reporter", "same", None)
 
     async def save():
@@ -397,15 +411,33 @@ async def test_a_report_withdrawn_during_the_save_keeps_no_open_pair(db_engine):
             await reports.withdraw_report(session, report.id, account)
             await session.commit()
 
-    try:
-        await asyncio.gather(save(), withdraw())
+    await asyncio.gather(save(), withdraw())
+    async with AsyncSession(db_engine) as session:
+        assert await session.scalar(select(MatchCandidate.status)) == "closed_report_ended"
+
+
+async def test_a_pair_that_closes_while_staff_confirm_sends_no_alert(db_engine, committed):
+    item, report, account, staff = committed
+    async with AsyncSession(db_engine) as session:
+        pair = MatchCandidate(
+            found_item_id=item.id, lost_report_id=report.id, status="awaiting_staff_check"
+        )
+        pair_id = (await factories.add(session, pair)).id
+        await session.commit()
+
+    async def withdraw():
         async with AsyncSession(db_engine) as session:
-            assert await session.scalar(select(MatchCandidate.status)) == "closed_report_ended"
-    finally:
-        async with AsyncSession(db_engine) as cleanup:
-            await cleanup.execute(delete(Notification))
-            await cleanup.execute(delete(MatchCandidate))
-            for created in (report, item, account, staff, counter, op):
-                table = type(created)
-                await cleanup.execute(delete(table).where(table.id == created.id))
-            await cleanup.commit()
+            await reports.withdraw_report(session, report.id, account)
+            await asyncio.sleep(0.3)
+            await session.commit()
+
+    async def confirm():
+        await asyncio.sleep(0.1)
+        async with AsyncSession(db_engine) as session:
+            with pytest.raises(LookupError):
+                await suggestions.decide(session, pair_id, true(), staff, is_match=True)
+
+    await asyncio.gather(withdraw(), confirm())
+    async with AsyncSession(db_engine) as session:
+        assert await session.scalar(select(MatchCandidate.status)) == "closed_report_ended"
+        assert await session.scalar(select(Notification.id)) is None

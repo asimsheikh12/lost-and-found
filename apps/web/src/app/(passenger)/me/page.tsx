@@ -26,7 +26,8 @@ const REPORT_STATUS: Record<string, string> = {
 
 const dateFormat = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", timeZone: "Asia/Kolkata" });
 
-export default async function MePage() {
+export default async function MePage({ searchParams }: { searchParams: Promise<{ not_mine?: string }> }) {
+  const { not_mine } = await searchParams;
   const passenger = await getPassenger();
   if (!passenger) {
     return (
@@ -54,6 +55,12 @@ export default async function MePage() {
     <article className="py-8">
       <h1 className="text-2xl font-semibold">Your items</h1>
       <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">Signed in as {passenger.email}</p>
+
+      {not_mine && (
+        <p role="status" className="mt-4">
+          Thanks for telling us. We won&apos;t match that item with your report again, and we&apos;re still checking new ones.
+        </p>
+      )}
 
       {alerts.length > 0 && (
         <>

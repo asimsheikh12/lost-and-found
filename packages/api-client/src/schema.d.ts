@@ -173,7 +173,8 @@ export interface paths {
         };
         /**
          * Get Item
-         * @description One publicly searchable item and where to collect it.
+         * @description One publicly searchable item and where to collect it. A passenger who was alerted about it
+         *     also sees it while it's missing from its shelf or delayed.
          */
         get: operations["items-get_item"];
         put?: never;
@@ -1028,6 +1029,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/match-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Suggestions
+         * @description Pairs waiting for a staff check on items at my counters, likeliest first.
+         */
+        get: operations["matches-list_suggestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/match-candidates/{candidate_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm
+         * @description It could be theirs: tells the reporter where the item is. Can't be undone.
+         */
+        post: operations["matches-confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/match-candidates/{candidate_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss
+         * @description Not a match. The pair is never suggested again.
+         */
+        post: operations["matches-dismiss"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/items/{reference_code}/not-mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Not Mine
+         * @description The passenger's "This isn't mine", from a passenger who was alerted about the item.
+         */
+        post: operations["matches-not_mine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1386,6 +1467,39 @@ export interface components {
             claimant: string;
             /** System Recommendation */
             system_recommendation: string | null;
+        };
+        /**
+         * ItemPage
+         * @description The item page. The extra fields are only ever set for a passenger with a match on it.
+         */
+        ItemPage: {
+            /** Reference Code */
+            reference_code: string;
+            /** Summary */
+            summary: string;
+            /** Category Slug */
+            category_slug: string;
+            /**
+             * Handed In At
+             * Format: date-time
+             */
+            handed_in_at: string;
+            /** Counter Name */
+            counter_name: string;
+            /** In Transit */
+            in_transit: boolean;
+            /** Open Status */
+            open_status: string;
+            /** Location Note */
+            location_note: string;
+            /** Map Url */
+            map_url: string | null;
+            /** Your Match */
+            your_match: ("possible" | "not_mine") | null;
+            /** Staff Locating */
+            staff_locating: boolean;
+            /** Delayed */
+            delayed: boolean;
         };
         /** ItemSince */
         ItemSince: {
@@ -1789,6 +1903,8 @@ export interface components {
             oldest_draft_waiting_minutes: number | null;
             /** Claims To Decide */
             claims_to_decide: number;
+            /** Suggested Matches */
+            suggested_matches: number;
             /** Transfers Due */
             transfers_due: number;
             /** Transfers Arriving */
@@ -1877,6 +1993,42 @@ export interface components {
             day: string;
             /** Views */
             views: number;
+        };
+        /**
+         * SuggestedMatch
+         * @description A found item and a lost report for staff to compare. Nothing about who sent the report.
+         */
+        SuggestedMatch: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Reference Code */
+            reference_code: string;
+            /** Summary */
+            summary: string;
+            /** Shelf Location */
+            shelf_location: string | null;
+            /** Found Location */
+            found_location: string;
+            /**
+             * Handed In At
+             * Format: date-time
+             */
+            handed_in_at: string;
+            /** Report Text */
+            report_text: string | null;
+            /** Report English Text */
+            report_english_text: string | null;
+            /** Lost On */
+            lost_on: string | null;
+            /** Lost Location */
+            lost_location: string | null;
+            /** Reported After Hand In */
+            reported_after_hand_in: boolean;
+            /** Reason */
+            reason: string | null;
         };
         /** TransferList */
         TransferList: {
@@ -2216,7 +2368,9 @@ export interface operations {
             path: {
                 reference_code: string;
             };
-            cookie?: never;
+            cookie?: {
+                session?: string | null;
+            };
         };
         requestBody?: never;
         responses: {
@@ -2226,7 +2380,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ItemSummary"];
+                    "application/json": components["schemas"]["ItemPage"];
                 };
             };
             /** @description No longer available, or never existed */
@@ -3950,6 +4104,151 @@ export interface operations {
                 content?: never;
             };
             /** @description No such alert of yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "matches-list_suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestedMatch"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "matches-confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidate_id: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not waiting at your counter any more */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "matches-dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidate_id: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not waiting at your counter any more */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "matches-not_mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference_code: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No match of yours on this item */
             404: {
                 headers: {
                     [name: string]: unknown;
