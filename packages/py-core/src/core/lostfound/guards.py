@@ -66,8 +66,9 @@ def leaking_fields(public: dict[str, str | None], hidden: list[tuple[str, str]])
 
 def as_data(tag: str, text: str) -> str:
     """Someone else's words for a prompt, inside <tag>. Without their angle brackets they can't
-    close the tag and go on as if they were our instructions."""
-    return f"<{tag}>{re.sub('[<>]', ' ', text)}</{tag}>"
+    close the tag and go on as if they were our instructions. On one line they can't add
+    an item to a numbered list."""
+    return f"<{tag}>{' '.join(re.sub('[<>]', ' ', text).split())}</{tag}>"
 
 
 def id_last4(text: str) -> str:

@@ -82,7 +82,10 @@ async def _ask_model(sets: list[tuple[str, str, str]]) -> list[_Judged]:
         for i, (q, truth, a) in enumerate(sets, 1)
     )
     reply = await model.ainvoke(
-        [SystemMessage(load_prompt("verify_judge_answer")), HumanMessage(listed)]
+        [
+            SystemMessage(load_prompt("verify_judge_answer")),
+            HumanMessage(f"Number of sets: {len(sets)}\n{listed}"),
+        ]
     )
     verdicts = _Verdicts.model_validate_json(reply.text).verdicts
     if len(verdicts) != len(sets):
