@@ -992,6 +992,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/lost-reports/{report_id}/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Renew
+         * @description "Keep looking": extends a report that's about to close, once.
+         */
+        post: operations["lost reports-renew"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notifications": {
         parameters: {
             query?: never;
@@ -1597,6 +1617,11 @@ export interface components {
             filed_at: string;
             /** Expires At */
             expires_at: string | null;
+            /** Can Renew */
+            can_renew: boolean;
+            checks: components["schemas"]["ReportChecks"] | null;
+            /** Next Steps */
+            next_steps: string[];
         };
         /**
          * OnShelf
@@ -1763,6 +1788,23 @@ export interface components {
             rejection_reason_code: "proof_did_not_match" | "no_photo_id" | "could_not_confirm_owner";
             /** Decision Reason */
             decision_reason: string;
+        };
+        /**
+         * ReportChecks
+         * @description What has happened behind an open report.
+         */
+        ReportChecks: {
+            /** Items */
+            items: number;
+            /** Counters */
+            counters: number;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Last Checked At */
+            last_checked_at: string | null;
         };
         /** ReportChoice */
         ReportChoice: {
@@ -4054,6 +4096,44 @@ export interface operations {
                 content?: never;
             };
             /** @description No such open report of yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "lost reports-renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not yours, not open, extended already or not due yet */
             404: {
                 headers: {
                     [name: string]: unknown;

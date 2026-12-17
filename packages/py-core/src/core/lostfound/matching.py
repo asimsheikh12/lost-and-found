@@ -119,6 +119,14 @@ async def match_found_item(session: AsyncSession, item_id: uuid.UUID) -> None:
     await _check(session, item, pairs)
 
 
+def compared_from(report: LostReport) -> datetime:
+    """The start of the first day whose items are compared with a report. The date lost is only a
+    best guess, and the day it was filed stands in when there is none."""
+    lost_on = report.lost_on or report.created_at.astimezone(IST).date()
+    first_day = lost_on - timedelta(days=get_settings().recovery_match_days_before_lost)
+    return datetime.combine(first_day, time(), IST)
+
+
 async def match_lost_report(session: AsyncSession, report_id: uuid.UUID) -> None:
     """Checks an indexed report against items handed in before it was filed, public fields only.
     Later items have their own job. Raises TryAgainLater after a failed model call with
@@ -128,8 +136,6 @@ async def match_lost_report(session: AsyncSession, report_id: uuid.UUID) -> None
     )
     if report is None:
         return
-    lost_on = report.lost_on or report.created_at.astimezone(IST).date()
-    first_day = lost_on - timedelta(days=get_settings().recovery_match_days_before_lost)
     could_match = and_(
         searchable(),
         FoundItem.current_service_counter_id.in_(
@@ -137,7 +143,7 @@ async def match_lost_report(session: AsyncSession, report_id: uuid.UUID) -> None
                 ServiceCounter.transit_operator_id == report.transit_operator_id
             )
         ),
-        FoundItem.handed_in_at >= datetime.combine(first_day, time(), IST),
+        FoundItem.handed_in_at >= compared_from(report),
         FoundItem.handed_in_at <= report.created_at,
         ~exists().where(
             MatchCandidate.lost_report_id == report_id, MatchCandidate.found_item_id == FoundItem.id

@@ -1,4 +1,5 @@
 import uuid
+from datetime import UTC, datetime
 from typing import Annotated
 
 from arq.connections import ArqRedis
@@ -51,7 +52,7 @@ async def file_report(
 @router.get("/mine", response_model=list[MyReport])
 async def my_reports(passenger: CurrentPassenger, session: Session):
     """The passenger's reports for /me, newest first."""
-    return await reports.reports_of(session, passenger)
+    return await reports.reports_of(session, passenger, datetime.now(UTC))
 
 
 @router.post(
@@ -64,3 +65,16 @@ async def withdraw(report_id: uuid.UUID, passenger: CurrentPassenger, session: S
         await reports.withdraw_report(session, report_id, passenger)
     except LookupError as e:
         raise HTTPException(404, "This report isn't open any more.") from e
+
+
+@router.post(
+    "/{report_id}/renew",
+    status_code=204,
+    responses={404: {"description": "Not yours, not open, extended already or not due yet"}},
+)
+async def renew(report_id: uuid.UUID, passenger: CurrentPassenger, session: Session):
+    """ "Keep looking": extends a report that's about to close, once."""
+    try:
+        await reports.renew_report(session, report_id, passenger)
+    except LookupError as e:
+        raise HTTPException(404, "This report can't be extended.") from e

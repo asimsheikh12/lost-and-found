@@ -68,10 +68,13 @@ class Settings(BaseSettings):
     recovery_flag_claims_in_7_days: int = 3  # failed claims on different items flag the account
     recovery_claim_answer_days: int = 7  # then an unanswered claim closes as expired_unanswered
     recovery_claim_collect_days: int = 14  # from ready_for_collection_at, then expired_no_show
+    recovery_claim_answer_reminder_day: int = 5  # of the answer days
+    recovery_claim_collect_reminder_day: int = 10  # of the collect days
 
     # Lost reports, per account (flow 6.3)
     recovery_max_open_reports: int = 3
     recovery_max_new_reports_7_days: int = 5  # withdrawn and expired ones count too
+    recovery_report_expiry_warning_days: int = 3  # also how early a report can be renewed
 
     # Matching found items with lost reports (section 8)
     recovery_match_check_top_n: int = 10  # candidates sent to the model, one call each

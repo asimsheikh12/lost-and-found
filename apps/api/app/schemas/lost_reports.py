@@ -33,6 +33,15 @@ class ReportErrorResponse(BaseModel):
     detail: ReportError
 
 
+class ReportChecks(BaseModel):
+    """What has happened behind an open report."""
+
+    items: int  # handed in across the network since `since`
+    counters: int
+    since: datetime
+    last_checked_at: datetime | None  # None until the first check is done
+
+
 class MyReport(BaseModel):
     """One of the passenger's reports on /me."""
 
@@ -44,3 +53,6 @@ class MyReport(BaseModel):
     lost_on: date | None
     filed_at: datetime
     expires_at: datetime | None  # None while the report is being read
+    can_renew: bool  # "Keep looking" works now
+    checks: ReportChecks | None  # only while it's open
+    next_steps: list[str]  # "Other things you can do"

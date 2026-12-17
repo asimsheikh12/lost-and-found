@@ -92,7 +92,14 @@ async def send_due_emails(ctx: dict) -> None:
 async def expire_claims(ctx: dict) -> None:
     async for session in session_scope():
         closed = await expiry.expire_claims(session)
+        await expiry.remind_claimants(session)
     log.info("closed %d claims past their deadline", closed)
+
+
+async def expire_lost_reports(ctx: dict) -> None:
+    async for session in session_scope():
+        closed = await reports.expire_lost_reports(session)
+    log.info("closed %d lost reports past their date", closed)
 
 
 async def shutdown(ctx: dict) -> None:
@@ -112,8 +119,9 @@ class WorkerSettings:
     cron_jobs = [
         cron(sweep, minute=set(range(0, 60, 5)), run_at_startup=True),
         cron(send_due_emails),  # every minute
-        # Daily, when counters are closed. A missed run catches up the next night.
-        cron(expire_claims, hour=3, minute=0),
+        # Daily, when counters are closed, and at startup in case the worker was off at 3 am.
+        cron(expire_claims, hour=3, minute=0, run_at_startup=True),
+        cron(expire_lost_reports, hour=3, minute=10, run_at_startup=True),
     ]
     timezone = IST  # cron hours are Indian time
     on_shutdown = shutdown

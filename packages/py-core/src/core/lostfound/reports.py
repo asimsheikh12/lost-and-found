@@ -7,21 +7,26 @@ A report is never edited after it's sent.
 
 import logging
 import uuid
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any, Literal
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import func, select, update
+from sqlalchemy import exists, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.selectable import ScalarSelect
 
 from core.config import get_settings
 from core.db.models import (
+    OPEN_CLAIM_STATUSES,
     OPEN_MATCH_STATUSES,
+    Claim,
+    FoundItem,
     LostReport,
     MatchCandidate,
     PublicAccount,
+    ServiceCounter,
     TransitOperator,
 )
 from core.llm import get_chat_model
@@ -30,6 +35,8 @@ from core.lostfound.codes import new_code, show_code
 from core.lostfound.guards import id_last4
 from core.lostfound.hours import IST
 from core.lostfound.intake import MAX_ATTEMPTS, TryAgainLater
+from core.lostfound.matching import compared_from
+from core.notify.alerts import notify
 from core.prompts import load_prompt
 
 log = logging.getLogger(__name__)
@@ -106,7 +113,9 @@ async def _check_limits(session: AsyncSession, reporter_id: uuid.UUID) -> None:
         )
 
 
-async def reports_of(session: AsyncSession, reporter: PublicAccount) -> list[dict[str, Any]]:
+async def reports_of(
+    session: AsyncSession, reporter: PublicAccount, now: datetime
+) -> list[dict[str, Any]]:
     """The passenger's reports for /me, newest first."""
     rows = await session.execute(
         select(LostReport, TransitOperator.name)
@@ -124,9 +133,140 @@ async def reports_of(session: AsyncSession, reporter: PublicAccount) -> list[dic
             "lost_on": report.lost_on,
             "filed_at": report.created_at,
             "expires_at": report.expires_at,
+            "can_renew": _can_renew(report, now),
+            "checks": await _checks(session, report) if report.status == "open" else None,
+            "next_steps": CATEGORIES[report.category_slug or "other"].next_steps
+            if report.status in ("open", "expired")
+            else (),
         }
-        for report, operator_name in rows
+        for report, operator_name in rows.all()
     ]
+
+
+async def _checks(session: AsyncSession, report: LostReport) -> dict[str, Any]:
+    """What has come in since the item was lost, and when the report was last compared. An item
+    that arrives or is edited later is compared by its own job, so those times count too."""
+    since = compared_from(report)
+    items, counters, later_check = (
+        await session.execute(
+            select(
+                func.count(),
+                func.count(FoundItem.current_service_counter_id.distinct()),
+                func.max(FoundItem.matched_at).filter(FoundItem.matched_at > report.created_at),
+            )
+            .join(ServiceCounter, ServiceCounter.id == FoundItem.current_service_counter_id)
+            .where(
+                ServiceCounter.transit_operator_id == report.transit_operator_id,
+                FoundItem.reviewed_at.is_not(None),
+                FoundItem.handed_in_at >= since,
+            )
+        )
+    ).one()
+    times = [t for t in (report.matched_at, later_check) if t]
+    return {
+        "items": items,
+        "counters": counters,
+        "since": since,
+        "last_checked_at": max(times, default=None),
+    }
+
+
+def _can_renew(report: LostReport, now: datetime) -> bool:
+    return (
+        report.status == "open"
+        and report.renewed_at is None
+        and report.expires_at is not None
+        and report.expires_at <= now + _warning_days()
+    )
+
+
+def _warning_days() -> timedelta:
+    return timedelta(days=get_settings().recovery_report_expiry_warning_days)
+
+
+def _days_open(operator_id: Any) -> ScalarSelect[int]:
+    return (
+        select(TransitOperator.lost_report_expires_after_days)
+        .where(TransitOperator.id == operator_id)
+        .scalar_subquery()
+    )
+
+
+async def renew_report(
+    session: AsyncSession, report_id: uuid.UUID, reporter: PublicAccount
+) -> None:
+    """ "Keep looking": the same number of days again, once, in the last days before it closes.
+    Raises LookupError otherwise, and for someone else's report."""
+    renewed = await session.scalar(
+        update(LostReport)
+        .where(
+            LostReport.id == report_id,
+            LostReport.reporter_id == reporter.id,
+            LostReport.status == "open",
+            LostReport.renewed_at.is_(None),
+            LostReport.expires_at <= func.now() + _warning_days(),
+        )
+        .values(
+            renewed_at=func.now(),
+            expires_at=LostReport.expires_at
+            + func.make_interval(0, 0, 0, _days_open(LostReport.transit_operator_id)),
+        )
+        .returning(LostReport.id)
+    )
+    if renewed is None:
+        raise LookupError(report_id)
+
+
+async def expire_lost_reports(session: AsyncSession) -> int:
+    """Sends a warning a few days before a report's closing date and closes it once that date has
+    passed. Returns the number closed. An open claim keeps its report open past the date: the item
+    may be at the counter."""
+    waiting = exists().where(
+        Claim.lost_report_id == LostReport.id, Claim.status.in_(OPEN_CLAIM_STATUSES)
+    )
+    ending = await session.scalars(
+        select(LostReport)
+        .where(
+            LostReport.status == "open",
+            LostReport.expires_at <= func.now() + _warning_days(),
+            (LostReport.expires_at > func.now()) | ~waiting,
+        )
+        .order_by(LostReport.id)  # the order matching locks them in, so the two can't deadlock
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    now = await session.scalar(select(func.now()))
+    closed = 0
+    for report in ending.all():
+        data = {"report_code": show_code(report.report_code)}
+        if report.expires_at > now:
+            template, key = "report_expiring", f"{report.id}:{report.expires_at.timestamp():.0f}"
+            data |= {
+                "filed_on": _day(report.created_at),
+                "closes_on": _day(report.expires_at),
+                "can_renew": report.renewed_at is None,
+            }
+        else:
+            template, key = "report_expired", str(report.id)
+            data["category_slug"] = report.category_slug
+            report.status, report.closed_at = "expired", now
+            await session.flush()
+            await _close_matches(session, report.id)
+            closed += 1
+        if report.reporter_id:  # a walk-in's report may have no account to tell
+            await notify(
+                session,
+                report.reporter_id,
+                template,
+                data,
+                dedupe_key=f"{template}:{key}",
+                lost_report_id=report.id,
+            )
+    return closed
+
+
+def _day(at: datetime) -> str:
+    return f"{at.astimezone(IST):%-d %B}"
 
 
 async def withdraw_report(
@@ -260,11 +400,7 @@ async def _open(
     search_parts: list[str | None],
 ) -> None:
     """processing -> open, unless the passenger withdrew it while the model was reading."""
-    days = (
-        select(TransitOperator.lost_report_expires_after_days)
-        .where(TransitOperator.id == report.transit_operator_id)
-        .scalar_subquery()
-    )
+    days = _days_open(report.transit_operator_id)
     await session.execute(
         update(LostReport)
         .where(LostReport.id == report.id, LostReport.status == "processing")

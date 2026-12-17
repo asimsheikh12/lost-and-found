@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ConfirmButton } from "@/components/confirm-button";
 import { serverApi } from "@/lib/api";
 import { getPassenger } from "@/lib/passenger-session";
-import { openAlertAction, withdrawReportAction } from "./actions";
+import { openAlertAction, renewReportAction, withdrawReportAction } from "./actions";
 
 const STATUS: Record<string, string> = {
   awaiting_answers: "Answer the questions",
@@ -24,6 +24,14 @@ const REPORT_STATUS: Record<string, string> = {
   expired: "Expired",
 };
 
+const timeFormat = new Intl.DateTimeFormat("en-IN", {
+  day: "numeric",
+  month: "long",
+  hour: "numeric",
+  minute: "2-digit",
+  timeZone: "Asia/Kolkata",
+});
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const dateFormat = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", timeZone: "Asia/Kolkata" });
 
 export default async function MePage({ searchParams }: { searchParams: Promise<{ not_mine?: string }> }) {
@@ -105,6 +113,30 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
               <span className="font-mono">{r.report_code}</span> · {r.operator_name} · sent {dateFormat.format(new Date(r.filed_at))}
               {r.status === "open" && r.expires_at && <> · open until {dateFormat.format(new Date(r.expires_at))}</>}
             </p>
+            {r.checks && (
+              <p className="mt-1 text-sm">
+                {plural(r.checks.items, "item")} handed in at {plural(r.checks.counters, "counter")} since{" "}
+                {dateFormat.format(new Date(r.checks.since))}. Every new item is checked against your report.{" "}
+                {r.checks.last_checked_at
+                  ? `Last check ${timeFormat.format(new Date(r.checks.last_checked_at))}.`
+                  : "The first check is still running."}
+              </p>
+            )}
+            {r.can_renew && (
+              <form action={renewReportAction.bind(null, r.id)} className="mt-2">
+                <button className="rounded-lg border border-neutral-500 px-4 py-2 font-medium">Keep looking</button>
+              </form>
+            )}
+            {r.next_steps.length > 0 && (
+              <details className="mt-1 text-sm">
+                <summary className="cursor-pointer underline">Other things you can do</summary>
+                <ul className="mt-1 list-disc pl-5">
+                  {r.next_steps.map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
             {(r.status === "open" || r.status === "processing") && (
               <form action={withdrawReportAction.bind(null, r.id)} className="mt-1">
                 <ConfirmButton question={`Withdraw report ${r.report_code}? We'll stop checking new items against it.`} className="text-sm underline">

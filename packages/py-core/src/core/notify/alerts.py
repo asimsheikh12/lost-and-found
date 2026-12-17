@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import get_settings
 from core.db.models import Claim, MatchCandidate, Notification, PublicAccount
+from core.lostfound.categories import CATEGORIES
 from core.notify.email import send_email
 
 log = logging.getLogger(__name__)
@@ -120,6 +121,47 @@ def _item_place(template: str, d: dict[str, Any]) -> Message:
     return Message(f"{item} is at {d['counter_name']}", f"{what} {after}", link)
 
 
+def _claim_reminder(d: dict[str, Any]) -> Message:
+    link = f"/claims/{d['claim_id']}"
+    if d["about"] == "answer":
+        return Message(
+            f"Answer the questions for claim {d['claim_code']} by {d['by']}",
+            f"{d['summary']}. If the questions aren't answered by {d['by']}, the claim closes and "
+            "counts as one of your tries.",
+            link,
+        )
+    return Message(
+        f"Collect by {d['by']}: claim {d['claim_code']}",
+        f"{d['summary']}. Bring your photo ID and your proof to the counter. If nobody comes by "
+        f"{d['by']}, the claim closes and counts as one of your tries.",
+        link,
+    )
+
+
+def _report_expiring(d: dict[str, Any]) -> Message:
+    next_step = (
+        'Still looking? Press "Keep looking" on your page and we\'ll carry on.'
+        if d["can_renew"]
+        else "This report has already been extended. File a new report if you're still looking."
+    )
+    return Message(
+        f"Your report {d['report_code']} closes on {d['closes_on']}",
+        f"Nothing handed in has been confirmed as yours since you sent it on {d['filed_on']}. "
+        f"{next_step}",
+        "/me",
+    )
+
+
+def _report_expired(d: dict[str, Any]) -> Message:
+    steps = " ".join(CATEGORIES[d["category_slug"] or "other"].next_steps)
+    return Message(
+        f"Your report {d['report_code']} has closed",
+        "We've stopped checking new items against it. File a new report if you're still looking. "
+        f"Other things you can do: {steps}",
+        "/me",
+    )
+
+
 def render(template: str, data: dict[str, Any]) -> Message:
     match template:
         case "match_found":
@@ -141,6 +183,12 @@ def render(template: str, data: dict[str, Any]) -> Message:
             return _claim_update(data)
         case "item_moved" | "item_ready":
             return _item_place(template, data)
+        case "claim_reminder":
+            return _claim_reminder(data)
+        case "report_expiring":
+            return _report_expiring(data)
+        case "report_expired":
+            return _report_expired(data)
     raise ValueError(f"no wording for {template}")
 
 
@@ -185,7 +233,7 @@ _OVERTAKEN = or_(
     and_(
         Claim.closed_at.is_not(None),
         or_(
-            Notification.message_template.in_(("item_moved", "item_ready")),
+            Notification.message_template.in_(("item_moved", "item_ready", "claim_reminder")),
             Notification.template_data["status"].astext == "awaiting_staff_decision",
         ),
     ),

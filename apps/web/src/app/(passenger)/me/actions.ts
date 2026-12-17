@@ -13,6 +13,15 @@ export async function withdrawReportAction(reportId: string) {
   refresh();
 }
 
+/** "Keep looking". One extended or closed in the meantime shows as it is now after the refresh. */
+export async function renewReportAction(reportId: string) {
+  const { response } = await (await serverApi()).POST("/lost-reports/{report_id}/renew", {
+    params: { path: { report_id: reportId } },
+  });
+  if (!response.ok && response.status !== 404) throw new Error(`Extending failed with ${response.status}`);
+  refresh();
+}
+
 /** Marks an alert as read and opens the page it's about. */
 export async function openAlertAction(alertId: string, link: string) {
   const { response } = await (await serverApi()).POST("/notifications/{alert_id}/read", {

@@ -2979,6 +2979,62 @@
         }
       }
     },
+    "/lost-reports/{report_id}/renew": {
+      "post": {
+        "tags": [
+          "lost reports"
+        ],
+        "summary": "Renew",
+        "description": "\"Keep looking\": extends a report that's about to close, once.",
+        "operationId": "lost reports-renew",
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Report Id"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not yours, not open, extended already or not due yet"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/notifications": {
       "get": {
         "tags": [
@@ -4630,6 +4686,27 @@
               }
             ],
             "title": "Expires At"
+          },
+          "can_renew": {
+            "type": "boolean",
+            "title": "Can Renew"
+          },
+          "checks": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportChecks"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next_steps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Next Steps"
           }
         },
         "type": "object",
@@ -4641,7 +4718,10 @@
           "operator_name",
           "lost_on",
           "filed_at",
-          "expires_at"
+          "expires_at",
+          "can_renew",
+          "checks",
+          "next_steps"
         ],
         "title": "MyReport",
         "description": "One of the passenger's reports on /me."
@@ -5128,6 +5208,44 @@
           "decision_reason"
         ],
         "title": "Reject"
+      },
+      "ReportChecks": {
+        "properties": {
+          "items": {
+            "type": "integer",
+            "title": "Items"
+          },
+          "counters": {
+            "type": "integer",
+            "title": "Counters"
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Since"
+          },
+          "last_checked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Checked At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "counters",
+          "since",
+          "last_checked_at"
+        ],
+        "title": "ReportChecks",
+        "description": "What has happened behind an open report."
       },
       "ReportChoice": {
         "properties": {
