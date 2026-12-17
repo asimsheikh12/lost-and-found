@@ -108,6 +108,7 @@ async def test_a_second_claim_points_to_the_open_one(client, item, passenger):
         "code": "claim_already_open",
         "message": "",
         "claim_id": first,
+        "reports": [],
     }
 
 

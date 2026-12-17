@@ -14,12 +14,14 @@ export const getPassenger = cache(async (): Promise<Schemas["PassengerMe"] | nul
   return data ?? null;
 });
 
+type Refusal = { code?: string; message: string; claim_id?: string | null; reports?: Schemas["ReportChoice"][] };
+
 /** The message of a typed API refusal ({detail: {code, message}}) or a plain one ({detail}). */
-export function refusal(error: unknown): { code?: string; message: string; claim_id?: string | null } {
+export function refusal(error: unknown): Refusal {
   const detail = typeof error === "object" && error !== null && "detail" in error ? error.detail : null;
   if (typeof detail === "string") return { message: detail };
   if (typeof detail === "object" && detail !== null && "message" in detail && typeof detail.message === "string") {
-    return detail as { code?: string; message: string; claim_id?: string | null };
+    return detail as Refusal;
   }
   return { message: "That didn't work. Try again in a minute." };
 }

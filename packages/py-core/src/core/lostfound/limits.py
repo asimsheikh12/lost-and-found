@@ -71,9 +71,10 @@ async def after_close(session: AsyncSession, claim: Claim) -> None:
 
 async def _flag_if_due(session: AsyncSession, account_id: uuid.UUID) -> None:
     # The row lock makes two closes at once count one after the other, so neither misses the
-    # other's claim and the flag can't be skipped.
+    # other's claim and the flag can't be skipped. key_share lets messages to the account through:
+    # a full lock could deadlock with a handover that's telling the same people.
     account = await session.scalar(
-        select(PublicAccount).where(PublicAccount.id == account_id).with_for_update()
+        select(PublicAccount).where(PublicAccount.id == account_id).with_for_update(key_share=True)
     )
     if account is None or account.is_flagged_for_review:
         return

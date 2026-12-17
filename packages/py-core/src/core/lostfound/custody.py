@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import ColumnElement, func, select, true, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.crypto import encrypt
@@ -20,12 +21,14 @@ from core.db.models import (
     FoundItemHiddenDetail,
     FoundItemPhoto,
     FoundItemVerificationQuestion,
+    LostReport,
     MatchCandidate,
     ServiceCounter,
     StaffAccount,
     TransitOperator,
     found_item_reference_seq,
 )
+from core.lostfound import messages
 from core.lostfound.hours import IST
 from core.lostfound.indexing import match_again
 from core.lostfound.transfers import is_overdue
@@ -245,11 +248,7 @@ async def approve_claim(
 ) -> None:
     """held or unclaimed -> returned_to_owner, with the handover details on the approved claim,
     in one transaction. `item` must be locked (lock_item). Every other open claim on the item
-    closes as closed_item_unavailable.
-
-    shortcut: a claim isn't linked to its lost report yet, so the report stays open; the link and
-    telling the other claimants come with the notifier (milestone 4).
-    """
+    closes as closed_item_unavailable. The caller resolves the linked report first."""
     _require(item, ("held", "unclaimed"), "Only an item on the shelf can be handed over.")
     if item.missing_from_shelf_at is not None:
         raise TransitionRefused("This item is marked missing. Press Found it first.")
@@ -273,6 +272,7 @@ async def approve_claim(
     claim.decided_by_staff_id = staff.id
     claim.closed_at = func.now()
     await _leave(session, item)
+    await messages.claim_changed(session, claim.id)
 
 
 async def send_transfer(
@@ -280,10 +280,7 @@ async def send_transfer(
 ) -> None:
     """held or unclaimed -> in_transit to another counter of the same operator. `item` must be
     locked. Open claims follow the item to the destination's queue, because staff scope claims by
-    the counter an item is at or travelling to.
-
-    shortcut: claimants and alerted reporters hear of the move with the notifier (milestone 4).
-    """
+    the counter an item is at or travelling to."""
     _require(item, ("held", "unclaimed"), "Only an item on the shelf can be sent.")
     if item.missing_from_shelf_at is not None:
         raise TransitionRefused("This item is marked missing from its shelf.")
@@ -304,16 +301,18 @@ async def send_transfer(
     item.destination_service_counter_id = destination_id
     item.transfer_sent_at = func.now()
     item.shelf_location = None
-    session.add(
-        FoundItemCustodyEvent(
-            found_item_id=item.id,
-            event_type="transfer_sent",
-            from_service_counter_id=item.current_service_counter_id,
-            to_service_counter_id=destination_id,
-            recorded_by_staff_id=staff.id,
-        )
+    event = FoundItemCustodyEvent(
+        found_item_id=item.id,
+        event_type="transfer_sent",
+        from_service_counter_id=item.current_service_counter_id,
+        to_service_counter_id=destination_id,
+        recorded_by_staff_id=staff.id,
     )
+    session.add(event)
     await session.flush()
+    await messages.item_changed_place(
+        session, item, event, claimants="item_moved", reporters="item_moved"
+    )
 
 
 async def _back_on_a_shelf(
@@ -356,24 +355,24 @@ async def receive_transfer(
 
     Reports filed while it was overdue weren't compared with it, so the caller commits and queues
     index_and_match_found_item.
-
-    shortcut: item_ready comes with the notifier (milestone 4).
     """
     _require(item, ("in_transit",), "This item isn't on its way to a counter.")
     sender, destination = item.current_service_counter_id, item.destination_service_counter_id
     assert destination is not None  # a CHECK ties it to in_transit
     await _back_on_a_shelf(session, item, destination, shelf_location, now)
     match_again(item)
-    session.add(
-        FoundItemCustodyEvent(
-            found_item_id=item.id,
-            event_type="transfer_received",
-            from_service_counter_id=sender,
-            to_service_counter_id=destination,
-            recorded_by_staff_id=staff.id,
-        )
+    event = FoundItemCustodyEvent(
+        found_item_id=item.id,
+        event_type="transfer_received",
+        from_service_counter_id=sender,
+        to_service_counter_id=destination,
+        recorded_by_staff_id=staff.id,
     )
+    session.add(event)
     await session.flush()
+    await messages.item_changed_place(
+        session, item, event, claimants="item_ready", reporters="item_ready"
+    )
 
 
 async def cancel_transfer(
@@ -392,42 +391,45 @@ async def cancel_transfer(
         )
     destination = item.destination_service_counter_id
     await _back_on_a_shelf(session, item, item.current_service_counter_id, shelf_location, now)
-    session.add(
-        FoundItemCustodyEvent(
-            found_item_id=item.id,
-            event_type="transfer_cancelled",
-            from_service_counter_id=item.current_service_counter_id,
-            to_service_counter_id=destination,
-            recorded_by_staff_id=staff.id,
-        )
+    event = FoundItemCustodyEvent(
+        found_item_id=item.id,
+        event_type="transfer_cancelled",
+        from_service_counter_id=item.current_service_counter_id,
+        to_service_counter_id=destination,
+        recorded_by_staff_id=staff.id,
     )
+    session.add(event)
     await session.flush()
+    await messages.item_changed_place(
+        session, item, event, claimants="item_ready", reporters="item_moved"
+    )
 
 
 async def _leave(session: AsyncSession, item: FoundItem) -> None:
     """The item reached returned_to_owner, disposed or voided (section 5.7): its other open
     claims and its open matches close, a claims pause lifts, the missing mark clears (a CHECK
     allows it only on a shelf), and its photos are deleted after the operator's retention period.
-
-    shortcut: claimants and alerted reporters hear why with the notifier (milestone 4). The claim
-    page already explains it from the item's status.
-    """
+    The claimants and the alerted reporters are told."""
     item.claims_paused_at = None
     item.missing_from_shelf_at = None
-    await session.execute(
+    claims = await session.scalars(
         update(Claim)
         .where(Claim.found_item_id == item.id, Claim.status.in_(OPEN_CLAIM_STATUSES))
         .values(
             status="closed_item_unavailable", closed_at=func.now(), nominated_collector_name=None
         )
+        .returning(Claim.id)
     )
-    await session.execute(
-        update(MatchCandidate)
-        .where(
-            MatchCandidate.found_item_id == item.id, MatchCandidate.status.in_(OPEN_MATCH_STATUSES)
+    closed_claims = list(claims)
+    closed_matches = {}
+    for status in OPEN_MATCH_STATUSES:
+        matches = await session.scalars(
+            update(MatchCandidate)
+            .where(MatchCandidate.found_item_id == item.id, MatchCandidate.status == status)
+            .values(status="closed_item_unavailable")
+            .returning(MatchCandidate.id)
         )
-        .values(status="closed_item_unavailable")
-    )
+        closed_matches[status] = list(matches)
     retention_days = (
         select(TransitOperator.photo_retention_days)
         .join(ServiceCounter, ServiceCounter.transit_operator_id == TransitOperator.id)
@@ -440,6 +442,8 @@ async def _leave(session: AsyncSession, item: FoundItem) -> None:
         .values(delete_at=func.now() + func.make_interval(0, 0, 0, retention_days))
     )
     await session.flush()
+    # A reporter was only ever alerted about a released match.
+    await messages.item_left(session, item, closed_claims, closed_matches["released_to_reporter"])
 
 
 def _event(item: FoundItem, staff: StaffAccount, event_type: str) -> FoundItemCustodyEvent:
@@ -465,10 +469,7 @@ async def mark_missing(session: AsyncSession, item: FoundItem, staff: StaffAccou
 async def mark_found(session: AsyncSession, item: FoundItem, staff: StaffAccount) -> None:
     """It turned up. Claimants told to come get a fresh collection clock. `item` must be locked.
     Reports filed while it was missing weren't compared with it, so the caller commits and queues
-    index_and_match_found_item.
-
-    shortcut: item_ready comes with the notifier (milestone 4).
-    """
+    index_and_match_found_item."""
     if item.missing_from_shelf_at is None:
         raise TransitionRefused("This item isn't marked missing.")
     item.missing_from_shelf_at = None
@@ -478,8 +479,12 @@ async def mark_found(session: AsyncSession, item: FoundItem, staff: StaffAccount
         .where(Claim.found_item_id == item.id, Claim.status == "awaiting_staff_decision")
         .values(ready_for_collection_at=func.now())
     )
-    session.add(_event(item, staff, "marked_found"))
+    event = _event(item, staff, "marked_found")
+    session.add(event)
     await session.flush()
+    await messages.item_changed_place(
+        session, item, event, claimants="item_ready", reporters="item_ready"
+    )
 
 
 async def dispose(
@@ -510,6 +515,48 @@ async def dispose(
     await _leave(session, item)
 
 
+async def _hand_on_matches(session: AsyncSession, item: FoundItem, survivor: FoundItem) -> None:
+    """Moves the alerts about a duplicate to the record that stays, for reports filed before that
+    one was handed in. Later reports were compared with it when they came in. A pair the reporter
+    or staff already ruled out stays ruled out, and closes like any other."""
+    released = await session.scalars(
+        select(MatchCandidate)
+        .join(LostReport, LostReport.id == MatchCandidate.lost_report_id)
+        .where(
+            MatchCandidate.found_item_id == item.id,
+            MatchCandidate.status == "released_to_reporter",
+            LostReport.status == "open",
+            LostReport.created_at < survivor.handed_in_at,
+        )
+        .order_by(LostReport.id)
+        # the report too, so one being withdrawn can't be left with an open match
+        .with_for_update(of=LostReport)
+    )
+    for pair in released.all():
+        moved_id = await session.scalar(
+            insert(MatchCandidate)
+            .values(
+                found_item_id=survivor.id,
+                lost_report_id=pair.lost_report_id,
+                fused_score=pair.fused_score,
+                model_verdict=pair.model_verdict,
+                reviewed_by_staff_id=pair.reviewed_by_staff_id,
+                status="released_to_reporter",
+            )
+            .on_conflict_do_update(
+                index_elements=["found_item_id", "lost_report_id"],
+                set_={"status": "released_to_reporter"},
+                where=MatchCandidate.status.not_in(
+                    ("dismissed_by_reporter", "dismissed_by_staff", "confirmed_by_claim")
+                ),
+            )
+            .returning(MatchCandidate.id)
+        )
+        if moved_id is not None:
+            pair.status = "closed_item_unavailable"  # here, so _leave sends no match_closed
+            await messages.tell_reporter(session, moved_id)
+
+
 async def void_duplicate(
     session: AsyncSession,
     item: FoundItem,
@@ -518,12 +565,8 @@ async def void_duplicate(
     survivor: FoundItem,
 ) -> None:
     """held or unclaimed -> voided, for the same item logged twice. Supervisors only: the caller
-    checks the role. `item` must be locked. Its claims close, and the claim page points to the
-    record that stays.
-
-    shortcut: released matches close here; copying them to the surviving record comes with the
-    notifier (milestone 4).
-    """
+    checks the role. `item` and `survivor` must be locked. Its claims close, and the claim page
+    points to the record that stays."""
     _require(item, ("held", "unclaimed"), "Only an item on a shelf can be voided as a duplicate.")
     if survivor.id == item.id or survivor.status not in ("held", "unclaimed", "in_transit"):
         raise TransitionRefused("Name another record that's still on a shelf or on its way.")
@@ -542,4 +585,5 @@ async def void_duplicate(
     item.status_reason = reason
     item.duplicate_of_found_item_id = survivor.id
     session.add(_event(item, staff, "voided"))
+    await _hand_on_matches(session, item, survivor)
     await _leave(session, item)

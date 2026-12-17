@@ -13,6 +13,7 @@ from typing import Any, Literal
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import get_settings
@@ -144,6 +145,34 @@ async def withdraw_report(
     )
     if withdrawn is None:
         raise LookupError(report_id)
+    await _close_matches(session, report_id)
+
+
+async def resolve_report(session: AsyncSession, report_id: uuid.UUID, item_id: uuid.UUID) -> None:
+    """The item was handed over on a claim for this report. A report that closed in the meantime
+    stays as it is. The pair is confirmed even if matching never found it, unless the reporter
+    had said "This isn't mine"."""
+    resolved = await session.scalar(
+        update(LostReport)
+        .where(LostReport.id == report_id, LostReport.status == "open")
+        .values(status="resolved", closed_at=func.now())
+        .returning(LostReport.id)
+    )
+    if resolved is None:
+        return
+    await session.execute(
+        insert(MatchCandidate)
+        .values(found_item_id=item_id, lost_report_id=report_id, status="confirmed_by_claim")
+        .on_conflict_do_update(
+            index_elements=["found_item_id", "lost_report_id"],
+            set_={"status": "confirmed_by_claim"},
+            where=MatchCandidate.status != "dismissed_by_reporter",
+        )
+    )
+    await _close_matches(session, report_id)
+
+
+async def _close_matches(session: AsyncSession, report_id: uuid.UUID) -> None:
     await session.execute(
         update(MatchCandidate)
         .where(

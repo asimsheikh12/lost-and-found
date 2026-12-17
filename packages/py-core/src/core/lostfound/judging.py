@@ -25,6 +25,7 @@ from core.db.models import (
     FoundItemVerificationQuestion,
 )
 from core.llm import get_chat_model
+from core.lostfound import messages
 from core.lostfound.categories import CATEGORIES
 from core.lostfound.intake import TryAgainLater
 from core.prompts import load_prompt
@@ -186,4 +187,7 @@ async def _to_staff(
         .values(values)
         .returning(Claim.id)
     )
-    return moved is not None
+    if moved is None:
+        return False
+    await messages.claim_changed(session, claim_id)
+    return True

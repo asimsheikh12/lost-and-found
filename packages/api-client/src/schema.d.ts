@@ -1262,6 +1262,11 @@ export interface components {
             message: string;
             /** Claim Id */
             claim_id?: string | null;
+            /**
+             * Reports
+             * @default []
+             */
+            reports: components["schemas"]["ReportChoice"][];
         };
         /** ClaimErrorResponse */
         ClaimErrorResponse: {
@@ -1294,6 +1299,8 @@ export interface components {
             reference_code: string;
             /** Nominated Collector Name */
             nominated_collector_name?: string | null;
+            /** Lost Report Id */
+            lost_report_id?: string | "none" | null;
         };
         /** Collector */
         Collector: {
@@ -1756,6 +1763,18 @@ export interface components {
             rejection_reason_code: "proof_did_not_match" | "no_photo_id" | "could_not_confirm_owner";
             /** Decision Reason */
             decision_reason: string;
+        };
+        /** ReportChoice */
+        ReportChoice: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Report Code */
+            report_code: string;
+            /** Text */
+            text: string;
         };
         /** ReportCreated */
         ReportCreated: {

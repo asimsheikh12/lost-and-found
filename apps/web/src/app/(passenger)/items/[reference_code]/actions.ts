@@ -1,23 +1,30 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import type { Schemas } from "@repo/api-client";
 import { serverApi } from "@/lib/api";
+import { formText } from "@/lib/form";
 import { refusal } from "@/lib/passenger-session";
 import { signInStep, type SignInState } from "@/lib/sign-in";
 
+/** `reports`: the claimant's open reports, when we need to ask which one this item is for. */
+export type ClaimState = SignInState & { reports?: Schemas["ReportChoice"][] };
+
 /** "This is mine", one step at a time: email, then the emailed code, then the claim itself.
- * A signed-in passenger goes straight to the claim. */
-export async function claimAction(referenceCode: string, state: SignInState, formData: FormData): Promise<SignInState> {
+ * A signed-in passenger goes straight to the claim. One with open reports may be asked which one
+ * the item is for first. */
+export async function claimAction(referenceCode: string, state: ClaimState, formData: FormData): Promise<ClaimState> {
   const signIn = await signInStep(state, formData);
   if (signIn.show) return signIn.show;
 
   const { data, error, response } = await (await serverApi(signIn.sessionId)).POST("/claims", {
-    body: { reference_code: referenceCode },
+    body: { reference_code: referenceCode, lost_report_id: formText(formData.get("lost_report_id")) || undefined },
   });
   if (data) redirect(`/claims/${data.id}`);
   if (response.status === 401) return { stage: "email", email: "", error: "Please sign in again." };
   const refused = refusal(error);
   if (refused.code === "claim_already_open" && refused.claim_id) redirect(`/claims/${refused.claim_id}`);
+  if (refused.code === "which_report") return { stage: "start", email: state.email, reports: refused.reports };
   // Signed in by now, so a retry doesn't ask for the used code again.
   return { stage: "start", email: state.email, error: refused.message };
 }

@@ -3673,6 +3673,14 @@
               }
             ],
             "title": "Claim Id"
+          },
+          "reports": {
+            "items": {
+              "$ref": "#/components/schemas/ReportChoice"
+            },
+            "type": "array",
+            "title": "Reports",
+            "default": []
           }
         },
         "type": "object",
@@ -3782,6 +3790,22 @@
               }
             ],
             "title": "Nominated Collector Name"
+          },
+          "lost_report_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "string",
+                "const": "none"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lost Report Id"
           }
         },
         "type": "object",
@@ -5104,6 +5128,30 @@
           "decision_reason"
         ],
         "title": "Reject"
+      },
+      "ReportChoice": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "report_code": {
+            "type": "string",
+            "title": "Report Code"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "report_code",
+          "text"
+        ],
+        "title": "ReportChoice"
       },
       "ReportCreated": {
         "properties": {

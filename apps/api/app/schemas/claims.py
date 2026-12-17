@@ -24,6 +24,14 @@ OptionalCollector = Annotated[CollectorName | None, AfterValidator(_blank_is_non
 class ClaimStart(BaseModel):
     reference_code: str = Field(min_length=1, max_length=40)
     nominated_collector_name: OptionalCollector = None  # someone else will collect
+    # The answer to which_report. Left out, the claimant is asked if there's something to ask.
+    lost_report_id: uuid.UUID | Literal["none"] | None = None
+
+
+class ReportChoice(BaseModel):
+    id: uuid.UUID
+    report_code: str
+    text: str
 
 
 class Collector(BaseModel):
@@ -56,6 +64,7 @@ class ClaimError(BaseModel):
     code: str  # item_unavailable, claim_already_open, questions_not_ready, claims_paused, ...
     message: str
     claim_id: uuid.UUID | None = None  # the open claim, for claim_already_open
+    reports: list[ReportChoice] = []  # the claimant's open reports, for which_report
 
 
 class ClaimErrorResponse(BaseModel):

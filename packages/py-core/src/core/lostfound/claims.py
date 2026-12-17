@@ -6,7 +6,7 @@ claim code at once. Staff decide every claim; nothing here approves a handover.
 
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from sqlalchemy import ColumnElement, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,33 +19,35 @@ from core.db.models import (
     FoundItem,
     FoundItemHiddenDetail,
     FoundItemVerificationQuestion,
+    LostReport,
+    MatchCandidate,
     PublicAccount,
     ServiceCounter,
     StaffAccount,
     TransitOperator,
 )
-from core.lostfound import custody, expiry, limits
+from core.lostfound import custody, expiry, limits, messages, reports
 from core.lostfound.categories import CATEGORIES, PROOF_LABELS
 from core.lostfound.codes import new_code, normalize_code, show_code
 from core.lostfound.guards import id_last4
 from core.lostfound.search import collect_at, searchable, summary, with_counters
 from core.lostfound.transfers import is_overdue
-
-# What a claimant reads. None of these mention the answers, so a rejection never tells an
-# impostor which answers were wrong (section 16).
-REJECTION_REASONS = {
-    "proof_did_not_match": "The proof you showed didn't match the item.",
-    "no_photo_id": "Staff need photo ID to hand an item over.",
-    "could_not_confirm_owner": "Staff couldn't confirm that the item is yours.",
-}
+from core.notify.alerts import REJECTION_REASONS, closed_reason
 
 
 class ClaimRefused(Exception):
     """A typed refusal the claim page explains: `code` is stable, `message` is for people."""
 
-    def __init__(self, code: str, message: str, claim_id: uuid.UUID | None = None) -> None:
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        claim_id: uuid.UUID | None = None,
+        reports: list[dict[str, Any]] | None = None,
+    ) -> None:
         super().__init__(message)
         self.code, self.message, self.claim_id = code, message, claim_id
+        self.reports = reports or []  # the choices, for which_report
 
 
 def mask_email(email: str) -> str:
@@ -66,11 +68,59 @@ def _questions(item_id: uuid.UUID, version: int):
     )
 
 
+async def _report_for(
+    session: AsyncSession,
+    item: FoundItem,
+    claimant: PublicAccount,
+    answer: uuid.UUID | Literal["none"] | None,
+) -> uuid.UUID | None:
+    """The claimant's open report this claim is for, so a handover resolves it. Never evidence. A
+    report whose match with the item they were alerted about is linked without asking. Otherwise,
+    and for a match staff haven't checked, a claimant with open reports on the operator is asked
+    which one, and `answer` is what they said."""
+    if answer == "none":
+        return None
+    mine = (
+        select(LostReport)
+        .join(ServiceCounter, ServiceCounter.transit_operator_id == LostReport.transit_operator_id)
+        .where(
+            ServiceCounter.id == item.current_service_counter_id,
+            LostReport.reporter_id == claimant.id,
+            LostReport.status == "open",
+        )
+    )
+    matched = await session.scalar(
+        mine.join(MatchCandidate, MatchCandidate.lost_report_id == LostReport.id)
+        .where(
+            MatchCandidate.found_item_id == item.id,
+            MatchCandidate.status == "released_to_reporter",
+        )
+        .order_by(MatchCandidate.fused_score.desc())
+        .limit(1)
+    )
+    if matched:
+        return matched.id
+    open_reports = (await session.scalars(mine.order_by(LostReport.created_at.desc()))).all()
+    if not open_reports:
+        return None
+    if answer in {r.id for r in open_reports}:
+        return answer
+    raise ClaimRefused(
+        "which_report",
+        "Is this item for one of your lost reports?",
+        reports=[
+            {"id": r.id, "report_code": show_code(r.report_code), "text": r.original_text}
+            for r in open_reports
+        ],
+    )
+
+
 async def start_claim(
     session: AsyncSession,
     reference_code: str,
     claimant: PublicAccount,
     collector: str | None = None,
+    report: uuid.UUID | Literal["none"] | None = None,
 ) -> Claim:
     """Checks run in the order of flow 6.4, under the item's row lock (the same lock a new
     question set takes), so the version can't change while the claim picks it up."""
@@ -105,7 +155,11 @@ async def start_claim(
             "box, a bill or the phone itself to unlock, ask at the counter.",
         )
     claim = await _new_claim(
-        session, item, claimant_id=claimant.id, nominated_collector_name=collector
+        session,
+        item,
+        claimant_id=claimant.id,
+        nominated_collector_name=collector,
+        lost_report_id=await _report_for(session, item, claimant, report),
     )
     await limits.pause_if_due(session, item)  # a claim with no questions counts as answered
     return claim
@@ -271,14 +325,14 @@ async def claim_for_claimant(
     row = (
         await session.execute(
             with_counters()
-            .add_columns(Claim)
+            .add_columns(Claim, messages.collected_at_counter())
             .join(Claim, Claim.found_item_id == FoundItem.id)
             .where(Claim.id == claim_id, Claim.claimant_id == claimant.id)
         )
     ).first()
     if row is None:
         return None
-    item, holder, destination, claim = row
+    item, holder, destination, claim, collected = row
     help_contact = await session.scalar(
         select(TransitOperator.help_contact).where(TransitOperator.id == holder.transit_operator_id)
     )
@@ -289,6 +343,9 @@ async def claim_for_claimant(
     questions = (await session.scalars(_questions(item.id, claim.question_set_version))).all()
     category = CATEGORIES[item.category_slug or "other"]
     is_open = claim.status in OPEN_CLAIM_STATUSES
+    reason = None
+    if claim.status == "closed_item_unavailable":
+        reason = messages.why_closed(item.status, collected)
     same_item = None
     if item.duplicate_of_found_item_id and claim.status == "closed_item_unavailable":
         same_item = await session.scalar(
@@ -303,9 +360,7 @@ async def claim_for_claimant(
         "nominated_collector_name": claim.nominated_collector_name,
         "proof_requested": [PROOF_LABELS[key] for key in claim.proof_requested or []],
         "rejection_reason": REJECTION_REASONS.get(claim.rejection_reason_code or ""),
-        "closed_reason": _closed_reason(item)
-        if claim.status == "closed_item_unavailable"
-        else None,
+        "closed_reason": closed_reason(reason, item.disposal_method) if reason else None,
         "same_item_reference_code": same_item,  # the record that stays, for a voided duplicate
         "staff_locating": is_open and item.missing_from_shelf_at is not None,
         "delayed": is_open and is_overdue(item.transfer_sent_at, now),
@@ -313,7 +368,7 @@ async def claim_for_claimant(
         "collect_by": expiry.collect_by(claim, item),
         # for a dispute, or an item handed over to someone else
         "help_contact": help_contact
-        if claim.status in ("rejected", "closed_item_unavailable")
+        if claim.status == "rejected" or (reason and reason != "collected_at_counter")
         else None,
         "questions": [
             {
@@ -351,18 +406,6 @@ async def claims_of(
         }
         for item, holder, destination, claim in rows
     ]
-
-
-def _closed_reason(item: FoundItem) -> str:
-    """Why a claim closed when the item left. Disposal wording depends on the method alone, and
-    never repeats staff's own reason (status_reason is staff only)."""
-    if item.status == "voided":
-        return "This listing was a duplicate. The same item is listed under another code."
-    if item.status == "disposed":
-        if item.disposal_method == "other":
-            return "Staff couldn't find this item, so it's no longer held."
-        return "This item was passed on under the operator's process for unclaimed items."
-    return "This item has been handed over at the counter."
 
 
 # --- Staff side -------------------------------------------------------------------------------
@@ -619,6 +662,7 @@ async def reject_claim(
     claim.closed_at = func.now()
     await session.flush()
     await limits.after_close(session, claim)
+    await messages.claim_changed(session, claim.id)
 
 
 async def approve(
@@ -638,4 +682,19 @@ async def approve(
     )
     if item is None:
         raise LookupError(claim_id)
+    # Before the item leaves, which would close the report's match as unavailable. A refusal below
+    # undoes it. A walk-in who also has an open online claim collected the item for that one too.
+    walk_in = select(Claim.walk_in_public_account_id).where(Claim.id == claim_id).scalar_subquery()
+    linked = await session.scalars(
+        select(Claim.lost_report_id)
+        .where(
+            Claim.found_item_id == item.id,
+            Claim.lost_report_id.is_not(None),
+            (Claim.id == claim_id)
+            | (Claim.status.in_(OPEN_CLAIM_STATUSES) & (Claim.claimant_id == walk_in)),
+        )
+        .distinct()
+    )
+    for report_id in linked.all():
+        await reports.resolve_report(session, report_id, item.id)
     await custody.approve_claim(session, item, claim_id, staff, handover)

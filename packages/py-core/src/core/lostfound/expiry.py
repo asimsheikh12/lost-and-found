@@ -2,8 +2,8 @@
 expired_unanswered, and one nobody came to collect closes as expired_no_show. Both count as an
 attempt. The claim page shows the same deadlines this job applies.
 
-shortcut: the claim_reminder a few days before each deadline comes with the notifier
-(milestone 4).
+shortcut: no claim_reminder a few days before each deadline yet (milestone 4, with report
+expiry).
 """
 
 from datetime import datetime, timedelta
@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import get_settings
 from core.db.models import Claim, FoundItem
-from core.lostfound import limits
+from core.lostfound import limits, messages
 
 
 def _answer_days() -> timedelta:
@@ -41,9 +41,9 @@ def collect_by(claim: Claim, item: FoundItem) -> datetime | None:
 
 
 async def expire_claims(session: AsyncSession) -> int:
-    """Closes every claim past its deadline and applies the flag rule to each. Returns how many
-    closed. Each UPDATE only matches claims still in the status it expects, so a claim staff
-    decided a moment earlier is left alone."""
+    """Closes every claim past its deadline, applies the flag rule and tells each claimant.
+    Returns how many closed. Each UPDATE only matches claims still in the status it expects, so a
+    claim staff decided a moment earlier is left alone."""
     collectable = exists().where(
         FoundItem.id == Claim.found_item_id,
         FoundItem.status.in_(("held", "unclaimed")),  # in transit: they couldn't collect it
@@ -67,4 +67,5 @@ async def expire_claims(session: AsyncSession) -> int:
         )
     for claim in closed:
         await limits.after_close(session, claim)
+        await messages.claim_changed(session, claim.id)
     return len(closed)

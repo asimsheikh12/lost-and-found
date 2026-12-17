@@ -21,6 +21,7 @@ from app.schemas.claims import (
     Approve,
     AssistedStart,
     ClaimCreated,
+    ClaimError,
     ClaimErrorResponse,
     ClaimLookup,
     ClaimStart,
@@ -47,8 +48,8 @@ NOT_FOUND = {404: {"description": "No such claim of yours"}}
 
 
 def _refused(e: ClaimRefused) -> HTTPException:
-    detail = {"code": e.code, "message": e.message, "claim_id": e.claim_id and str(e.claim_id)}
-    return HTTPException(409, detail)
+    detail = ClaimError(code=e.code, message=e.message, claim_id=e.claim_id, reports=e.reports)
+    return HTTPException(409, detail.model_dump(mode="json"))
 
 
 @router.post("/claims", status_code=201, response_model=ClaimCreated, responses=REFUSED)
@@ -56,7 +57,11 @@ async def start_claim(body: ClaimStart, passenger: CurrentPassenger, session: Se
     """ "This is mine": starts a claim on a publicly searchable item."""
     try:
         claim = await claims.start_claim(
-            session, body.reference_code, passenger, body.nominated_collector_name
+            session,
+            body.reference_code,
+            passenger,
+            body.nominated_collector_name,
+            body.lost_report_id,
         )
     except ClaimRefused as e:
         raise _refused(e) from e

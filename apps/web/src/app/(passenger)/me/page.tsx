@@ -13,7 +13,7 @@ const STATUS: Record<string, string> = {
   withdrawn: "Withdrawn",
   expired_unanswered: "Closed, questions not answered",
   expired_no_show: "Closed, not collected in time",
-  closed_item_unavailable: "Closed, handed over at the counter",
+  closed_item_unavailable: "Closed, no longer available",
 };
 
 const REPORT_STATUS: Record<string, string> = {

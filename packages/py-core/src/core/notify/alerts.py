@@ -11,12 +11,12 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import case, func, select, update
+from sqlalchemy import and_, case, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import get_settings
-from core.db.models import Notification, PublicAccount
+from core.db.models import Claim, MatchCandidate, Notification, PublicAccount
 from core.notify.email import send_email
 
 log = logging.getLogger(__name__)
@@ -27,12 +27,97 @@ TRIES_AFTER = (timedelta(0), timedelta(minutes=5), timedelta(hours=1))
 ALERTS_SHOWN = 50
 FOOTER = "This service is free. Staff will never ask you to pay. You don't need to reply."
 
+# What a claimant reads. None of these mention the answers, so a rejection never tells an
+# impostor which answers were wrong (section 16).
+REJECTION_REASONS = {
+    "proof_did_not_match": "The proof you showed didn't match the item.",
+    "no_photo_id": "Staff need photo ID to hand an item over.",
+    "could_not_confirm_owner": "Staff couldn't confirm that the item is yours.",
+}
+
 
 @dataclass
 class Message:
     title: str
     body: str
     link: str  # a path on the website
+
+
+def closed_reason(reason: str, disposal_method: str | None) -> str:
+    """Why a claim closed when the item left. Disposal wording depends on the method alone, and
+    never repeats staff's own reason (status_reason is staff only)."""
+    if reason == "disposed" and disposal_method == "other":
+        return "Staff couldn't find this item, so it's no longer held."
+    return {
+        "returned": "This item has been handed over at the counter.",
+        "collected_at_counter": "You collected this item at the counter.",
+        "disposed": "This item was passed on under the operator's process for unclaimed items.",
+        "voided_duplicate": "This listing was a duplicate. The same item is listed under another "
+        "code.",
+    }[reason]
+
+
+def _claim_update(d: dict[str, Any]) -> Message:
+    code, what, link = d["claim_code"], d["summary"], f"/claims/{d['claim_id']}"
+    ask = f"If you think this is wrong, contact the operator: {d['help_contact']}."
+    match d["status"]:
+        case "awaiting_staff_decision":
+            body = {
+                "on_shelf": f"{what} is at {d['counter_name']}. Show staff claim code {code}, your "
+                "photo ID and your proof. They check it and decide.",
+                "in_transit": f"{what} is on its way to {d['counter_name']}. Please don't travel "
+                "yet. We'll tell you when it arrives.",
+                "missing": f"Staff at {d['counter_name']} are locating this item: {what}. Please "
+                "don't travel yet. We'll tell you when it's ready.",
+            }[d["item_is"]]
+            return Message(f"Your answers are in for claim {code}", body, link)
+        case "approved":
+            return Message(
+                f"Handed over: claim {code}",
+                f"{what} was handed over on your claim. If you didn't collect it or send someone, "
+                f"contact the operator: {d['help_contact']}.",
+                link,
+            )
+        case "rejected":
+            return Message(
+                f"Claim {code} wasn't approved",
+                f"{what}. {REJECTION_REASONS[d['rejection_reason_code']]} {ask}",
+                link,
+            )
+        case "expired_unanswered" | "expired_no_show":
+            why = (
+                "the questions weren't answered"
+                if d["status"] == "expired_unanswered"
+                else "nobody came to collect the item"
+            )
+            return Message(
+                f"Claim {code} has closed", f"{what}. It closed because {why} in time.", link
+            )
+        case "closed_item_unavailable":
+            why = closed_reason(d["reason"], d["disposal_method"])
+            if d["reason"] == "voided_duplicate":
+                link = f"/items/{d['same_item']}"
+                why += f" See {d['same_item']} and claim it there."
+            if d["reason"] != "collected_at_counter":
+                why += f" {ask}"
+            return Message(f"Claim {code} has closed", f"{what}. {why}", link)
+    raise ValueError(f"no wording for a claim that's {d['status']}")
+
+
+def _item_place(template: str, d: dict[str, Any]) -> Message:
+    claimed = "claim_id" in d
+    item = "The item you claimed" if claimed else "The item that could be yours"
+    link = f"/claims/{d['claim_id']}" if claimed else f"/items/{d['reference_code']}"
+    what = f"{d['summary']}. Where to collect it: {d['counter_name']}, {d['location_note']}."
+    if template == "item_moved" and d["in_transit"]:
+        title = f"{item} is moving to {d['counter_name']}"
+        return Message(title, f"{what} Check its page before you travel, in case it's late.", link)
+    after = (
+        f"Bring your photo ID and your proof, and show claim code {d['claim_code']}."
+        if claimed
+        else "If it's yours, start a claim before you travel."
+    )
+    return Message(f"{item} is at {d['counter_name']}", f"{what} {after}", link)
 
 
 def render(template: str, data: dict[str, Any]) -> Message:
@@ -44,6 +129,18 @@ def render(template: str, data: dict[str, Any]) -> Message:
                 f"(ref {data['reference_code']}). See where it is and start a claim to check.",
                 f"/items/{data['reference_code']}",
             )
+        case "match_closed":
+            return Message(
+                f"No longer available: a match for your report {data['report_code']}",
+                f"{data['summary']} (ref {data['reference_code']}) isn't available any more. Your "
+                "report stays open and we're still checking new items. If you think this one was "
+                f"yours, contact the operator: {data['help_contact']}.",
+                "/me",
+            )
+        case "claim_update":
+            return _claim_update(data)
+        case "item_moved" | "item_ready":
+            return _item_place(template, data)
     raise ValueError(f"no wording for {template}")
 
 
@@ -78,6 +175,23 @@ async def notify(
     )
 
 
+# An email delayed by a mail outage can be overtaken: telling someone to collect an item that's
+# gone would waste a journey. The newer message says what happened.
+_OVERTAKEN = or_(
+    and_(
+        Notification.message_template != "match_closed",
+        MatchCandidate.status != "released_to_reporter",
+    ),
+    and_(
+        Claim.closed_at.is_not(None),
+        or_(
+            Notification.message_template.in_(("item_moved", "item_ready")),
+            Notification.template_data["status"].astext == "awaiting_staff_decision",
+        ),
+    ),
+)
+
+
 async def send_due_emails(session: AsyncSession) -> int:
     """Sends every email that's due, one transaction each, and returns how many went out. Two
     runs at once skip each other's rows. A crash between sending and saving sends that one email
@@ -87,8 +201,10 @@ async def send_due_emails(session: AsyncSession) -> int:
         dict(enumerate(TRIES_AFTER)), value=Notification.failed_attempts, else_=TRIES_AFTER[-1]
     )
     due = (
-        select(Notification, PublicAccount.email)
+        select(Notification, PublicAccount.email, _OVERTAKEN)
         .join(PublicAccount, PublicAccount.id == Notification.public_account_id)
+        .outerjoin(MatchCandidate, MatchCandidate.id == Notification.match_candidate_id)
+        .outerjoin(Claim, Claim.id == Notification.claim_id)
         .where(
             Notification.channel == "email",
             Notification.delivery_status == "pending",
@@ -99,7 +215,11 @@ async def send_due_emails(session: AsyncSession) -> int:
         .with_for_update(of=Notification, skip_locked=True)
     )
     while row := (await session.execute(due)).first():
-        message, email = row
+        message, email, overtaken = row
+        if overtaken:  # the in-app one stays, with the newer one above it
+            await session.delete(message)
+            await session.commit()
+            continue
         text = render(message.message_template, message.template_data)
         url = get_settings().recovery_web_url.rstrip("/") + text.link
         try:

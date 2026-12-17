@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.crypto import decrypt
 from core.db.models import FoundItem, LostReport, MatchCandidate, PublicAccount, StaffAccount
-from core.lostfound.matching import tell_reporter
+from core.lostfound.messages import tell_reporter
 from core.lostfound.search import searchable
 
 SUGGESTIONS_SHOWN = 100
