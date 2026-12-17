@@ -24,3 +24,4 @@ __pycache__/
 .DS_Store
 .tavily/
 evals/lostfound/progress.jsonl
+evals/lostfound/attacks_progress.jsonl

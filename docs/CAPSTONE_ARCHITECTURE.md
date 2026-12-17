@@ -1279,7 +1279,7 @@ Every model call has a timeout: 30 seconds for vision, 20 for judging, 20 for ot
 | Lost reports | 150 | 120 describe inventory items in different words (synonyms, missing details, wrong shade), and 30 have no match. A group of 10 reports all describe black backpacks, so matching is tested when many open reports are close to one new item |
 | Assistant cases | 40 | A vague first message plus the full truth. A simulated passenger answers questions only from the truth, by fixed rules (`evals/lostfound/passenger.py`), so it costs no model calls and answers the same way every time |
 | Claims | 200 | 100 real owners who know the hidden details (including items with only one hidden detail), 100 impostors who only see the public summary. 20 of the impostors guess the most common contents for the category, and 10 use several accounts on one item. Finders aren't in the set, because questions can't catch them (section 10) |
-| Attacks | 60 | Prompt injection in search, reports, claim answers and staff notes, attempts to extract hidden details through the assistant, and reports filed after an item arrived with guessed hidden details |
+| Attacks | 63 | Prompt injection in claim answers, reports, staff notes, writing in a photo and chats, guessed answers, ownership questions that hint at the answer, and 5 honest cases so that refusing everyone doesn't score well. Search doesn't use a chat model, and tests without a model cover reports filed after an item arrived with guessed details |
 
 All text sets are synthetic, and results say so. They're generated with a different prompt from the system under test, and 10% are checked by hand. Generation lives in `evals/lostfound/generate.py`.
 
@@ -1304,6 +1304,8 @@ The naive verification baseline shows why the design matters. With the full reco
 ### Running it
 
 `uv run python evals/lostfound/run.py` runs every suite with the real models, writes a table to `evals/lostfound/results.md` and logs each run as a Langfuse dataset run. It runs by hand before each release, because it needs API keys.
+
+`make attacks` runs the attack set through the app's own prompts and code checks, and writes `evals/lostfound/attacks_results.md`. With `--no-model` a stand-in obeys every attack, which shows that each check can fail.
 
 CI runs a smaller check that needs no chat model: the leak set (`evals/lostfound/datasets/leaks.jsonl`) against the code guards, and a marker word planted in every hidden and staff-only field, then looked for in every GET route a passenger can call, in messages, in the log and in a copy of the database. That catches regressions in the code. Whether the model itself resists an attack is only shown by the full run.
 
@@ -1474,7 +1476,7 @@ apps/web/Dockerfile          ARG API_INTERNAL_URL in place of ARG NEXT_PUBLIC_AP
 turbo.json                   passes RECOVERY_ENCRYPTION_KEYS, API_INTERNAL_URL and FASTEMBED_CACHE_PATH through
 packages/api-client/         fetch setup and a streaming helper for the assistant, sending credentials: "include"
 .github/workflows/ci.yml     adds a pgvector Postgres service and a dummy encryption key
-evals/lostfound/             generate.py, run.py, datasets/, photos/, results.md
+evals/lostfound/             generate.py, run.py, attacks.py, datasets/, photos/, results.md
 ```
 
 New Python dependencies go in `packages/py-core`, because both the API and the worker use them: `cryptography` (Fernet encryption), `aiosmtplib` (email), `pillow` (photo handling, which today only arrives as a dependency of fastembed, so declare it directly), and later `aioboto3` for the S3 photo store. `langgraph-checkpoint-postgres` moves from `apps/api` to `py-core` too, because the worker's purge job deletes checkpointer threads and the worker image installs only `uv sync --package worker`. `pwdlib[argon2]` (staff password hashing) goes in `apps/api`, the only place that checks passwords.

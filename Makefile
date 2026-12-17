@@ -1,4 +1,4 @@
-.PHONY: setup services migrate seed revision dev test lint gen eval
+.PHONY: setup services migrate seed revision dev test lint gen eval attacks
 
 setup:            ## install all JS and Python deps
 	pnpm install
@@ -30,6 +30,9 @@ lint:
 
 eval:             ## score lost reports with the real model; args=--no-model is free
 	cd apps/api && PYTHONPATH=. uv run python ../../evals/lostfound/run.py $(args)
+
+attacks:          ## try to trick the real model; args=--no-model is free
+	cd apps/api && PYTHONPATH=. uv run python ../../evals/lostfound/attacks.py $(args)
 
 gen:              ## regenerate the TS client after changing API schemas
 	pnpm gen:client
