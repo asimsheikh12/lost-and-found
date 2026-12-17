@@ -135,12 +135,16 @@ async def any_word(session: AsyncSession, description: str) -> ColumnElement:
 
 
 async def search_items(
-    session: AsyncSession, q: str, now: datetime, limit: int = 10
+    session: AsyncSession,
+    q: str,
+    now: datetime,
+    limit: int = 10,
+    *where: ColumnElement[bool],
 ) -> list[dict[str, Any]]:
-    """Hybrid search over public text, best first (websearch syntax)."""
+    """Hybrid search over public text, best first (websearch syntax). `where` narrows it."""
     vector = await asyncio.to_thread(get_embeddings().embed_query, q)  # CPU work, off the loop
     query = func.websearch_to_tsquery("simple", q)
-    best = list(await hybrid(session, FoundItem, searchable(), query, vector))[:limit]
+    best = list(await hybrid(session, FoundItem, and_(searchable(), *where), query, vector))[:limit]
     rows = {
         row[0].id: row for row in await session.execute(_summaries().where(FoundItem.id.in_(best)))
     }

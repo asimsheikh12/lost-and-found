@@ -916,7 +916,7 @@ Passengers often describe a lost item in one vague line: "left my bag on the met
 
 ### How it works
 
-It's a LangGraph tool loop modelled on the boilerplate's removed `build_agent_graph` (commit `017f2be`), with conversation state in the Postgres checkpointer. `build_agent_graph` keeps only messages (`MessagesState`), so the assistant gets its own builder with a custom state that adds a `report_draft` field. Each conversation is bound to the account or device that started it (section 5.8). The boilerplate's chat route, now removed, accepted any thread id from the client, so the assistant route must not do that.
+It's a LangGraph tool loop (`core/lostfound/assistant.py`) with conversation state in the Postgres checkpointer. The state holds the messages, the `report_draft`, the model time used and whether the chat is finished. Each conversation is bound to the account or device that started it (section 5.8). The boilerplate's chat route, now removed, accepted any thread id from the client, so the assistant route must not do that.
 
 1. It reads the passenger's first message and works out what's missing: network, category, colour, line or station, date and time, distinguishing features, contents. The network is required, so it asks for that first if it isn't clear, and Submit stays disabled until the draft has one.
 2. It asks for the most useful missing piece, one short question at a time.
@@ -927,15 +927,17 @@ It's a LangGraph tool loop modelled on the boilerplate's removed `build_agent_gr
 
 | Tool | Returns | Notes |
 |---|---|---|
-| `search_found_items(query, filters)` | Safe summaries | Same hybrid search as the public search page |
-| `get_service_counter(short_code)` | Name, station, hours | So it can tell the passenger where to go |
+| `search_found_items(query)` | At most 5 safe summaries, also shown to the passenger as cards | Same hybrid search as the public search page, kept to the draft's network and to items handed in from the day before the date lost |
+| `get_service_counter(name)` | Name, station, hours, for up to 5 counters whose name or station contains the text | So it can tell the passenger where to go |
 | `update_report_draft(fields)` | The draft so far | Returns a LangGraph `Command` that updates `report_draft` in the conversation state. The `Command` must also add a `ToolMessage` carrying the call's `tool_call_id` (injected with `InjectedToolCallId`), or the tool node raises an error. The draft schema includes `english_text`, which the assistant keeps up to date as it goes. Never writes to the database |
 
 The assistant can't see hidden details or photos, and it can't create reports or claims. Submitting a report and starting a claim are buttons the passenger presses, handled by normal API routes.
 
 ### Limits
 
-- At most 5 questions, 6 tool calls and 60 seconds of model time per session
+- At most 5 questions, then one closing reply, with 60 seconds of model time per session
+- At most 6 searches and counter lookups per session. Saving to the draft doesn't count, or late answers would be lost. One tool runs at a time, at most 4 per message
+- If the model fails or runs out of time, the chat ends and the draft stands
 - At most 3 conversations per day for each signed-in passenger or, for anonymous chats, for each browser (by a random device id in a cookie), with a generous per-IP limit behind that (section 21)
 - If it hits a limit, it shows the draft as it stands and the passenger can submit it or edit it by hand
 - A global daily cap on anonymous conversations (`recovery_anonymous_conversations_per_day_total`) keeps one abuser from using up the shared Groq quota that matching, question preparation and judging need. Past the cap, anonymous visitors get the plain form, and signed-in passengers can still chat

@@ -473,7 +473,7 @@ async def _close_matches(session: AsyncSession, report_id: uuid.UUID) -> None:
     )
 
 
-class _Extracted(BaseModel):
+class ExtractedReport(BaseModel):
     english_text: str = Field(min_length=1, max_length=2000)
     category_slug: Literal[tuple(CATEGORIES)] | None = None
     colour: str | None = Field(default=None, max_length=50)
@@ -489,7 +489,7 @@ class _Extracted(BaseModel):
         return {k: v for k, v in given.items() if k in DETAIL_KINDS and isinstance(v, str) and v}
 
 
-async def _ask_model(text: str) -> _Extracted:
+async def _ask_model(text: str) -> ExtractedReport:
     model = get_chat_model().bind(response_format={"type": "json_object"}, temperature=0)
     prompt = (
         load_prompt("extract_report")
@@ -497,7 +497,7 @@ async def _ask_model(text: str) -> _Extracted:
         .replace("{detail_kinds}", ", ".join(DETAIL_KINDS))
     )
     reply = await model.ainvoke([SystemMessage(prompt), HumanMessage(f"<report>{text}</report>")])
-    return _Extracted.model_validate_json(reply.text)
+    return ExtractedReport.model_validate_json(reply.text)
 
 
 async def extract_lost_report(session: AsyncSession, report_id: uuid.UUID) -> None:

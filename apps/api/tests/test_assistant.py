@@ -1,0 +1,254 @@
+import asyncio
+import json
+import uuid
+from contextlib import asynccontextmanager
+from datetime import datetime, timedelta
+
+import pytest
+from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langchain_core.outputs import ChatGeneration, ChatResult
+from langgraph.checkpoint.memory import InMemorySaver
+from sqlalchemy import func
+
+from core.config import get_settings
+from core.lostfound import assistant, search
+from core.lostfound.hours import IST
+from tests import factories
+from tests.conftest import FAKE_EMBEDDINGS
+
+DMRC = "Delhi Metro Rail Corporation"
+
+
+class Script(BaseChatModel):
+    """Gives the next scripted answer, and remembers what it was sent. An exception is raised, and
+    a number is a wait in seconds."""
+
+    answers: list = []
+    sent: list = []
+    choices: list = []
+
+    @property
+    def _llm_type(self) -> str:
+        return "script"
+
+    def bind_tools(self, tools, *, tool_choice=None, **kwargs):
+        self.choices.append(tool_choice)
+        return self
+
+    def _generate(self, *args, **kwargs):
+        raise NotImplementedError
+
+    async def _agenerate(self, messages, *args, **kwargs):
+        self.sent.append(messages)
+        answer = self.answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        if isinstance(answer, int | float):
+            await asyncio.sleep(answer)
+            answer = "too late"
+        message = AIMessage(answer) if isinstance(answer, str) else answer
+        return ChatResult(generations=[ChatGeneration(message=message)])
+
+
+def use(tool, **args):
+    call = {"name": tool, "args": args, "id": uuid.uuid4().hex, "type": "tool_call"}
+    return AIMessage("", tool_calls=[call])
+
+
+def save(**fields):
+    return use("update_report_draft", **fields)
+
+
+@pytest.fixture
+async def chat(db_session, monkeypatch):
+    """chat(text, *answers) sends one message and returns (text, items, draft, finished)."""
+    op = await factories.add(db_session, factories.operator(DMRC))
+    counter = await factories.add(db_session, factories.counter(op, "RCK-1"))
+    staff = await factories.add(db_session, factories.staff(op, "counter_staff", counter.id))
+
+    @asynccontextmanager
+    async def sessions():
+        yield db_session
+
+    monkeypatch.setattr(search, "get_embeddings", lambda: FAKE_EMBEDDINGS)
+    model = Script(answers=[], sent=[], choices=[])
+    monkeypatch.setattr(assistant, "get_chat_model", lambda: model)
+    graph, chat_id = assistant.build_assistant(InMemorySaver()), uuid.uuid4()
+
+    async def send(text, *answers):
+        model.answers[:] = answers
+        events = [e async for e in assistant.reply(graph, chat_id, text, sessions)]
+        end = events.pop()
+        said = "".join(e.get("text", "") for e in events)
+        items = [i["reference_code"] for e in events for i in e.get("items", [])]
+        return said, items, end["draft"], end["finished"]
+
+    send.model, send.graph = model, graph
+    send.config = {"configurable": {"thread_id": str(chat_id)}}
+    send.db, send.op, send.counter, send.staff = db_session, op, counter, staff
+    return send
+
+
+async def add_item(chat, counter=None, **fields):
+    item = factories.held_item(
+        counter or chat.counter,
+        chat.staff,
+        **{"public_summary": "Purple Zorbex umbrella", "category_slug": "umbrella"} | fields,
+    )
+    return (await factories.add(chat.db, item)).reference_code
+
+
+def tool_results(chat):
+    return [m.content for m in chat.model.sent[-1] if isinstance(m, ToolMessage)]
+
+
+async def test_answers_build_up_one_draft(chat):
+    said, _, draft, finished = await chat(
+        "I lost my umbrella on the metro",
+        save(english_text="An umbrella.", category_slug="umbrella", network=DMRC.lower()),
+        "What colour is it?",
+    )
+    assert said == "What colour is it?" and not finished
+    assert draft["network"] == DMRC  # spelled as ours, so the report can find its operator
+
+    *_, draft, _ = await chat(
+        "Purple, with a sticker. Card 4111 1111 1111 1234 was with it",
+        save(
+            colour="purple",
+            specific_details={"marks": "a sticker", "id_number_last4": "4111 1111 1111 1234"},
+        ),
+        "Where did you lose it?",
+    )
+    assert draft == {
+        "english_text": "An umbrella.",
+        "category_slug": "umbrella",
+        "network": DMRC,
+        "colour": "purple",
+        "specific_details": {"marks": "a sticker", "id_number_last4": "1234"},
+    }
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"network": "Mumbai Metro"},
+        {"category_slug": "spaceship"},
+        {"lost_on": f"{datetime.now(IST).date() + timedelta(days=1)}"},
+        {"lost_on": "yesterday"},
+    ],
+)
+async def test_the_model_is_told_about_a_bad_value_and_the_draft_is_kept(chat, fields):
+    said, _, draft, _ = await chat(
+        "my red bag", save(colour="red"), save(**fields), "Which network was it?"
+    )
+    assert said == "Which network was it?" and draft["colour"] == "red"
+    assert not set(fields) & set(draft)
+    assert next(iter(fields)) in tool_results(chat)[-1]  # it names the field to correct
+
+
+async def test_a_search_shows_cards_from_the_drafts_network_and_days(chat):
+    here = await add_item(chat)
+    before = func.now() - timedelta(days=9)  # before the loss
+    await add_item(chat, handed_in_at=before, created_at=before)
+    other = await factories.add(chat.db, factories.operator("Indian Railways"))
+    station = await factories.add(chat.db, factories.counter(other, "NDLS-1"))
+    await add_item(chat, station)
+
+    today = f"{datetime.now(IST).date()}"
+    said, items, *_ = await chat(
+        "umbrella",
+        save(network=DMRC, lost_on=today),
+        use("search_found_items", query="purple zorbex"),
+        "Is one of these yours?",
+    )
+    assert items == [here] and said == "Is one of these yours?"
+    shown = json.loads(tool_results(chat)[-1])[0]
+    assert set(shown) == {
+        "reference_code", "summary", "category_slug", "handed_in_at", "counter_name",
+        "in_transit", "open_status", "location_note", "map_url",
+    }  # fmt: skip
+
+
+async def test_counter_lookup_by_station(chat):
+    await chat("where is it?", use("get_service_counter", name="rajiv"), "At gate 4.")
+    [found] = json.loads(tool_results(chat)[-1])
+    assert (found["counter"], found["network"]) == ("RCK-1 counter", DMRC)
+    await chat("and here?", use("get_service_counter", name="%"), "I don't know that one.")
+    assert tool_results(chat)[-1] == "No counter with that name."
+
+
+async def test_five_questions_then_a_last_reply(chat):
+    for n in range(5):
+        said, _, _, finished = await chat("hm", f"Question {n}?")
+        assert not finished and "your last reply" not in chat.model.sent[-1][0].content
+    said, _, _, finished = await chat("hm", "Press Review and send.")
+    assert finished and "your last reply" in chat.model.sent[-1][0].content
+
+    calls = len(chat.model.sent)
+    assert await chat("one more", "never asked") == ("", [], {}, True)
+    assert len(chat.model.sent) == calls
+
+
+async def test_lookups_run_out_but_the_draft_can_still_be_saved(chat, monkeypatch):
+    monkeypatch.setattr(get_settings(), "recovery_assistant_max_tool_calls", 1)
+    look = use("get_service_counter", name="rajiv")
+    again = use("search_found_items", query="bag")
+    await chat("bag", save(category_slug="bag"), look, again, "Colour?")
+    _, first, second = tool_results(chat)
+    assert "RCK-1 counter" in first and "No lookups left" in second
+    *_, draft, _ = await chat("red", save(colour="red"), "Where?")
+    assert draft["colour"] == "red"
+
+
+async def test_a_model_that_keeps_calling_tools_has_to_answer(chat):
+    said, *_ = await chat("bag", *(save(colour=c) for c in "abcd"), "Which network?")
+    assert said == "Which network?"
+    assert chat.model.choices == ["auto"] * 4 + ["none"]
+
+    # If it calls one anyway, the chat ends and the draft stands.
+    *_, draft, finished = await chat("hm", *(save(colour=c) for c in "efghi"))
+    assert finished and draft["colour"] == "h"
+
+
+async def test_two_calls_at_once_run_one_at_a_time(chat):
+    both = save(colour="red")
+    both.tool_calls.append(save(brand="Wildcraft").tool_calls[0])
+    *_, draft, _ = await chat("red Wildcraft bag", both, save(brand="Wildcraft"), "Where?")
+    assert (draft["colour"], draft["brand"]) == ("red", "Wildcraft")
+
+
+@pytest.mark.parametrize("failure", [RuntimeError("rate limit"), "", 5])
+async def test_a_failing_or_slow_model_ends_the_chat_and_keeps_the_draft(
+    chat, monkeypatch, failure
+):
+    monkeypatch.setattr(get_settings(), "recovery_assistant_timeout_s", 0.3)
+    said, _, draft, finished = await chat("red bag", save(colour="red"), failure)
+    assert (said, draft["colour"], finished) == ("", "red", True)
+
+
+async def test_the_time_limit_covers_the_whole_chat(chat, monkeypatch):
+    monkeypatch.setattr(get_settings(), "recovery_assistant_timeout_s", 0.5)
+    for _ in range(2):
+        *_, finished = await chat("hm", 0.2)
+        assert not finished
+    assert (await chat("hm", 0.2))[-1]
+
+
+async def test_a_tool_call_cut_off_before_its_result_is_left_out(chat):
+    await chat("my bag", "Which network?")
+    cut_off = [HumanMessage("Delhi Metro"), save(network=DMRC)]
+    await chat.graph.aupdate_state(chat.config, {"messages": cut_off}, as_node="model")
+
+    said, *_ = await chat("hello?", "Which day?")
+
+    assert said == "Which day?"
+    assert [m.text for m in chat.model.sent[-1][1:]] == [
+        "my bag", "Which network?", "Delhi Metro", "hello?",
+    ]  # fmt: skip
+
+
+async def test_the_prompt_has_no_unfilled_parts(chat):
+    await chat("hi", "What did you lose?")
+    prompt = chat.model.sent[0][0].content
+    assert "{" not in prompt and DMRC in prompt and f"{datetime.now(IST):%d %B %Y}" in prompt

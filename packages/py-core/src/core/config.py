@@ -80,6 +80,11 @@ class Settings(BaseSettings):
     recovery_assistant_conversations_per_day: int = 3  # per account, or per browser if signed out
     recovery_anonymous_conversations_per_day_total: int = 200  # all signed-out visitors together
 
+    # Per chat. Saving to the draft doesn't count as a tool call; searches and counter lookups do
+    recovery_assistant_max_questions: int = 5
+    recovery_assistant_max_tool_calls: int = 6
+    recovery_assistant_timeout_s: float = 60  # model time, all replies together
+
     # Matching found items with lost reports (section 8)
     recovery_match_check_top_n: int = 10  # candidates sent to the model, one call each
     recovery_match_days_before_lost: int = 1  # the date lost is only a best guess
