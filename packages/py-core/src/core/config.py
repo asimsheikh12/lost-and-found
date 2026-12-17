@@ -76,6 +76,10 @@ class Settings(BaseSettings):
     recovery_max_new_reports_7_days: int = 5  # withdrawn and expired ones count too
     recovery_report_expiry_warning_days: int = 3  # also how early a report can be renewed
 
+    # Report assistant chats started per day, in Indian time (section 9)
+    recovery_assistant_conversations_per_day: int = 3  # per account, or per browser if signed out
+    recovery_anonymous_conversations_per_day_total: int = 200  # all signed-out visitors together
+
     # Matching found items with lost reports (section 8)
     recovery_match_check_top_n: int = 10  # candidates sent to the model, one call each
     recovery_match_days_before_lost: int = 1  # the date lost is only a best guess

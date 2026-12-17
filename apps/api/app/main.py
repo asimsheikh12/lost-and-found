@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.routing import APIRoute
 
 from app.api.v1 import (
+    assistant,
     auth,
     claims,
     found_items,
@@ -27,6 +28,7 @@ TAGS = [
     {"name": "items", "description": "Public search, item pages and the counter list."},
     {"name": "staff", "description": "Logging found items and the staff home screen."},
     {"name": "claims", "description": "Passengers claiming an item and answering its questions."},
+    {"name": "assistant", "description": "The chat that helps a passenger describe a loss."},
 ]
 
 
@@ -68,6 +70,7 @@ def create_app() -> FastAPI:
     app.include_router(lost_reports.router)
     app.include_router(notifications.router)
     app.include_router(suggestions.router)
+    app.include_router(assistant.router)
     return app
 
 

@@ -459,7 +459,7 @@ class AssistantConversation(_Row, Base):
     )
 
     public_account_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("public_accounts.id"))
-    anonymous_device_id: Mapped[str | None]  # the device id cookie
+    anonymous_device_id: Mapped[str | None]  # sha256 of the device id cookie
     last_message_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 

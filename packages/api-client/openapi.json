@@ -3826,6 +3826,75 @@
           }
         }
       }
+    },
+    "/assistant/conversations": {
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Start",
+        "description": "Starts a chat with the report assistant. No sign-in needed.",
+        "operationId": "assistant-start",
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Device Id"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationStarted"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over a daily limit. The form still works"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4439,6 +4508,20 @@
           "hidden_details"
         ],
         "title": "ConfirmDraft"
+      },
+      "ConversationStarted": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "ConversationStarted"
       },
       "Dispose": {
         "properties": {
@@ -7230,6 +7313,10 @@
     {
       "name": "claims",
       "description": "Passengers claiming an item and answering its questions."
+    },
+    {
+      "name": "assistant",
+      "description": "The chat that helps a passenger describe a loss."
     }
   ]
 }

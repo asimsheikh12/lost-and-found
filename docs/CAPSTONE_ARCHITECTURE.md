@@ -518,10 +518,10 @@ Only `core/lostfound/reports.py` changes a report's status, with conditional upd
 |---|---|---|
 | id | uuid, primary key | The LangGraph thread id |
 | public_account_id | uuid → `public_accounts`, nullable | Null until the passenger signs in |
-| anonymous_device_id | text, nullable | The device id cookie (section 14). A CHECK requires this or `public_account_id` |
+| anonymous_device_id | text, nullable | The sha256 of the device id cookie (section 14). A CHECK requires this or `public_account_id` |
 | last_message_at | timestamptz | |
 
-The API only continues a thread that belongs to the caller's account or device.
+The API only continues a thread that belongs to the caller's account or device. A chat started while signed in needs that account, even in the same browser. Daily limits are counted in Redis and start again at midnight Indian time.
 
 The checkpointer's tables come from LangGraph, not from our models. The boilerplate created them at API startup with `checkpointer.setup()`, which breaks the rule that tables aren't created at runtime. That startup code went with the demo chat, and it mustn't come back. They can't simply move into an Alembic migration either: LangGraph's setup runs `CREATE INDEX CONCURRENTLY`, which can't run inside a migration's transaction, and LangGraph tracks its own schema versions. So a small entry point in the API app, `apps/api/app/migrate.py` (run as `python -m app.migrate`), does two steps. First it runs `alembic.command.upgrade(Config("alembic.ini"), "head")` as a plain synchronous call, with the path resolved from the file's own location. It must not run inside an event loop, because Alembic's `env.py` calls `asyncio.run()` itself. Then it calls `asyncio.run(...)` on a small function that awaits `AsyncPostgresSaver.setup()`. It lives in `apps/api` because Alembic, `alembic.ini` and `migrations/` are all there. `pnpm db:migrate`, `make migrate` and the compose `migrate` service all run it, because the Docker images have no pnpm. The API never calls `setup()` at startup, and `.env.example` changes `CHECKPOINTER=memory` to `postgres`. Alembic's `env.py` already ignores tables it doesn't own, so autogenerate won't try to drop them.
 
@@ -709,7 +709,6 @@ Worth adding once data grows, and cheap to add now:
 | `claims (status, found_item_id)`, `(claimant_id, closed_at)`, `(walk_in_public_account_id)` | Staff queue, attempt limits and flags, and the supervisor's assisted claims per recorded account |
 | `notifications (delivery_status, created_at)` | Retry job |
 | `access_events (staff_account_id, created_at)` | The supervisor's list of views outside any claim |
-| `assistant_conversations (public_account_id, created_at)`, `(anonymous_device_id, created_at)` | The per-day conversation limit |
 
 No index on the vector columns. Vector search applies the status filter and the optional filters (network, line, dates) in the same query, and Postgres compares the query vector with every remaining row, which takes milliseconds and always returns the true nearest rows. An HNSW index would filter after the nearest-neighbour step and could return fewer rows than asked for. It becomes worth it if one operator's inventory reaches tens of thousands of items.
 
@@ -1379,7 +1378,7 @@ New settings go in `core.config.Settings` and `.env.example`. Every new setting 
 | `recovery_assistant_max_questions`, `recovery_assistant_max_tool_calls`, `recovery_assistant_timeout_s` | 5, 6, 60 | Assistant limits per conversation |
 | `recovery_assistant_conversations_per_day`, `recovery_assistant_retention_days` | 3, 30 | Assistant limits per passenger or device, and chat retention |
 | `recovery_search_per_device_minute`, `recovery_search_per_ip_hour` | 30, 2000 | Search limits. The IP limit only stops floods |
-| `recovery_assistant_conversations_per_ip_day` | 300 | Backstop for anonymous chats |
+| `recovery_assistant_conversations_per_ip_day` | 300 | Backstop for anonymous chats. Not built yet: it needs a trusted proxy header to know the visitor's address |
 | `recovery_anonymous_conversations_per_day_total` | 200 | Global daily cap, counted in Redis, that keeps the shared model quota for matching, questions and judging. Past it, anonymous visitors get the form |
 | `recovery_closed_report_retention_days` | 90 | Days after a report closes before its text is blanked |
 | `recovery_unconfirmed_note_days` | 7 | Days before `staff_note_encrypted` is blanked on a draft never confirmed |
