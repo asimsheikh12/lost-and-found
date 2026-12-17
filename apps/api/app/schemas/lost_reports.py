@@ -35,7 +35,6 @@ class ReportCreated(BaseModel):
 class ReportError(BaseModel):
     code: str  # open_report_limit or new_report_limit
     message: str
-    try_again_at: datetime | None = None  # for new_report_limit
 
 
 class ReportErrorResponse(BaseModel):

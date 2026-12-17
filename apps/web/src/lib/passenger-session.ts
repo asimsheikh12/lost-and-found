@@ -14,13 +14,7 @@ export const getPassenger = cache(async (): Promise<Schemas["PassengerMe"] | nul
   return data ?? null;
 });
 
-type Refusal = {
-  code?: string;
-  message: string;
-  claim_id?: string | null;
-  reports?: Schemas["ReportChoice"][];
-  try_again_at?: string | null;
-};
+type Refusal = { code?: string; message: string; claim_id?: string | null; reports?: Schemas["ReportChoice"][] };
 
 /** The message of a typed API refusal ({detail: {code, message}}) or a plain one ({detail}). */
 export function refusal(error: unknown): Refusal {

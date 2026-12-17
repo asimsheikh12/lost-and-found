@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useStrings } from "./language-provider";
 
 export const SEARCH_TEXT_KEY = "report-text";
 
@@ -10,7 +9,7 @@ export const SEARCH_TEXT_KEY = "report-text";
 export function ReportLink({ text }: { text: string }) {
   return (
     <Link href="/report" onClick={() => sessionStorage.setItem(SEARCH_TEXT_KEY, text)} className="font-medium underline">
-      {useStrings().tellUs}
+      Tell us about it
     </Link>
   );
 }

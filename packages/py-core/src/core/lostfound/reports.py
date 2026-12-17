@@ -52,9 +52,9 @@ ACTIVE = ("processing", "open")
 class ReportRefused(Exception):
     """A typed refusal the form explains: `code` is stable, `message` is for people."""
 
-    def __init__(self, code: str, message: str, try_again_at: datetime | None = None) -> None:
+    def __init__(self, code: str, message: str) -> None:
         super().__init__(message)
-        self.code, self.message, self.try_again_at = code, message, try_again_at
+        self.code, self.message = code, message
 
 
 async def file_report(
@@ -147,7 +147,6 @@ async def _check_limits(session: AsyncSession, reporter_id: uuid.UUID) -> None:
             "new_report_limit",
             f"You've sent {settings.recovery_max_new_reports_7_days} reports in 7 days. You can "
             f"send another after {again:%-d %B, %-I:%M %p}.",
-            again,
         )
 
 

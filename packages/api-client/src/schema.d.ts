@@ -2006,8 +2006,6 @@ export interface components {
             code: string;
             /** Message */
             message: string;
-            /** Try Again At */
-            try_again_at?: string | null;
         };
         /** ReportErrorResponse */
         ReportErrorResponse: {

@@ -1,11 +1,9 @@
 import { serverApi } from "@/lib/api";
 import { todayInIndia } from "@/lib/format";
-import { getStrings } from "@/lib/language";
 import { getPassenger } from "@/lib/passenger-session";
 import { ReportForm } from "./report-form";
 
 export default async function ReportPage() {
-  const t = await getStrings();
   const [passenger, { data: counters, response }] = await Promise.all([
     getPassenger(),
     (await serverApi()).GET("/service-counters"),
@@ -15,8 +13,8 @@ export default async function ReportPage() {
 
   return (
     <article className="py-8">
-      <h1 className="text-2xl font-semibold">{t.reportTitle}</h1>
-      <p className="mt-2">{t.reportIntro}</p>
+      <h1 className="text-2xl font-semibold">Tell us what you lost</h1>
+      <p className="mt-2">We&apos;ll check every item handed in against your report.</p>
       <ReportForm networks={networks} today={todayInIndia()} signedIn={passenger !== null} />
     </article>
   );

@@ -1,7 +1,6 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { useStrings } from "@/components/language-provider";
 import { button, SignInFields } from "@/components/sign-in-fields";
 import { claimAction, type ClaimState } from "./actions";
 
@@ -9,7 +8,6 @@ const choice = "block w-full rounded-lg border border-neutral-500 px-4 py-3 text
 
 /** "This is mine". A passenger who isn't signed in does it here, without leaving the page. */
 export function ClaimForm({ referenceCode, signedIn }: { referenceCode: string; signedIn: boolean }) {
-  const t = useStrings();
   const initial: ClaimState = { stage: signedIn ? "start" : "email", email: "" };
   const [state, action, pending] = useActionState(claimAction.bind(null, referenceCode), initial);
   const [showForm, setShowForm] = useState(signedIn);
@@ -23,29 +21,29 @@ export function ClaimForm({ referenceCode, signedIn }: { referenceCode: string; 
       )}
       {!showForm ? (
         <button type="button" onClick={() => setShowForm(true)} className={button}>
-          {t.mine}
+          This is mine
         </button>
       ) : (
         <form action={action} className="space-y-3">
-          <SignInFields state={state} pending={pending} confirmLabel={t.confirmAndClaim} />
+          <SignInFields state={state} pending={pending} confirmLabel="Confirm and claim" />
           {state.stage === "start" && state.reports && (
             <fieldset disabled={pending} className="space-y-3">
-              <legend className="text-lg font-semibold">{t.whichReport}</legend>
-              <p>{t.whichReportHint}</p>
+              <legend className="text-lg font-semibold">Is this item for one of your reports?</legend>
+              <p>If it is, we&apos;ll close the report once you&apos;ve collected the item.</p>
               {state.reports.map((r) => (
                 <button key={r.id} name="lost_report_id" value={r.id} className={choice}>
-                  <span className="font-medium">{t.yesReport(r.report_code)}</span>
+                  <span className="font-medium">Yes, report {r.report_code}</span>
                   <span className="block break-words">{r.text}</span>
                 </button>
               ))}
               <button name="lost_report_id" value="none" className={choice}>
-                <span className="font-medium">{t.noReport}</span>
+                <span className="font-medium">No, it&apos;s something else</span>
               </button>
             </fieldset>
           )}
           {state.stage === "start" && !state.reports && (
             <button disabled={pending} className={button}>
-              {pending ? t.startingClaim : t.mine}
+              {pending ? "Starting your claim…" : "This is mine"}
             </button>
           )}
         </form>

@@ -72,8 +72,6 @@ flowchart TD
   B --> C{"Results?"}
   C -->|Too many| C1["Adds a chip or the date"]
   C1 --> B
-  C -->|Hindi translation fails| C2["Keyword results with a hint"]
-  C2 --> B
   C -->|Nothing matches| N["Tell us about it: journey 2"]
   C -->|A likely match| D["Item page: counter, map link, open now"]
   D --> E{"Item state"}
@@ -97,7 +95,6 @@ flowchart TD
 |---|---|---|
 | Nothing matches | "Nothing like that has been handed in yet. Items often arrive later. Tell us about it and we'll email you if it turns up." | Open the report (journey 2). Their search text goes with them |
 | Too many loose results | The results, with the category and colour chips | Tap a chip to add its word, or add the date they lost it |
-| They search in Hindi and translation fails or the daily cap is used up | Results from keyword search on their own words, with a hint: "Try short words like the colour and the item" | Search again, or open the report, where the assistant handles Hindi |
 | Too many searches from their device | "You've searched a lot in the last minute. Try again in a moment." | Wait, or open the report |
 | The item is at a counter that's closed now | "Closed now, opens at 9 am" on the card and the item page | Start the claim now and answer from home, then go when it opens |
 | The item is being moved to the central office | "On its way to Kashmere Gate. You can start a claim now and collect it there once it arrives." | Start the claim and answer the questions. Once they've answered, they're told when it arrives |
@@ -157,7 +154,7 @@ flowchart TD
 | Wrong code 5 times, or the code expired | "That code no longer works." with "Send a new code" | Ask for a new one. No code is sent without them asking |
 | They lost it somewhere between the metro and the railway | The report asks for one network, since each operator runs its own counters | File one report for each network. Both count towards the limits |
 | They want to change the report after sending it | The report page says it can't be edited, and why: changes made after an item arrives could be guesses | Withdraw and file a new one. Withdrawing warns first that the new report counts towards the limits |
-| Background extraction fails 3 times | Nothing different. The report opens with their own words | Nothing needed. Keyword search still matches on their words, though a Hindi description matches less well than an English one |
+| Background extraction fails 3 times | Nothing different. The report opens with their own words | Nothing needed. Keyword search still matches on their words |
 | The alert points to an item that isn't theirs | The item page they reached from the alert has a "This isn't mine" button | Press it. They get no more alerts about that item, and the report keeps looking |
 | The matched item goes to someone else before they claim it | `match_closed`: "The item we told you about is no longer available. Your report is still open and we'll keep looking." The link opens the report on `/me` | Nothing. The report stays open |
 | The matched item is being moved | `item_moved` with the new counter | Open the item page, which always shows where it is now |

@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 import type { Schemas } from "@repo/api-client";
 import { serverApi } from "@/lib/api";
 import { formText } from "@/lib/form";
-import { getStrings, refusalText } from "@/lib/language";
 import { refusal } from "@/lib/passenger-session";
 import { signInStep, type SignInState } from "@/lib/sign-in";
 
@@ -22,12 +21,12 @@ export async function claimAction(referenceCode: string, state: ClaimState, form
     body: { reference_code: referenceCode, lost_report_id: formText(formData.get("lost_report_id")) || undefined },
   });
   if (data) redirect(`/claims/${data.id}`);
-  if (response.status === 401) return { stage: "email", email: "", error: (await getStrings()).signInAgain };
+  if (response.status === 401) return { stage: "email", email: "", error: "Please sign in again." };
   const refused = refusal(error);
   if (refused.code === "claim_already_open" && refused.claim_id) redirect(`/claims/${refused.claim_id}`);
   if (refused.code === "which_report") return { stage: "start", email: state.email, reports: refused.reports };
   // Signed in by now, so a retry doesn't ask for the used code again.
-  return { stage: "start", email: state.email, error: await refusalText(error, response) };
+  return { stage: "start", email: state.email, error: refused.message };
 }
 
 /** "This isn't mine", from a passenger who was alerted. Ends on /me, because an item

@@ -18,7 +18,6 @@ from app.schemas.auth import PassengerCodeRequest, PassengerVerify
 from app.schemas.lost_reports import (
     MyReport,
     ReportCreated,
-    ReportError,
     ReportErrorResponse,
     ReportIn,
     StaffReport,
@@ -31,11 +30,6 @@ router = APIRouter(prefix="/lost-reports", tags=["lost reports"])
 
 RedisDep = Annotated[Redis, Depends(get_redis)]
 NOT_OURS = {404: {"description": "Not an active walk-in report of your operator"}}
-
-
-def _refused(e: reports.ReportRefused) -> HTTPException:
-    detail = ReportError(code=e.code, message=e.message, try_again_at=e.try_again_at)
-    return HTTPException(409, detail.model_dump(mode="json"))
 
 
 @router.post(
@@ -66,7 +60,7 @@ async def file_report(
     except LookupError as e:
         raise HTTPException(404, "Choose a network from the list.") from e
     except reports.ReportRefused as e:
-        raise _refused(e) from e
+        raise HTTPException(409, {"code": e.code, "message": e.message}) from e
     report_id, code = report.id, report.report_code
     await session.commit()  # before queueing, so the worker always finds the row
     await queue.enqueue_job("extract_lost_report", str(report_id))
@@ -206,4 +200,4 @@ async def attach_email(
     except LookupError as e:
         raise HTTPException(404, "An email can't be added to this report.") from e
     except reports.ReportRefused as e:
-        raise _refused(e) from e
+        raise HTTPException(409, {"code": e.code, "message": e.message}) from e

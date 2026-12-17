@@ -95,7 +95,6 @@ Section 18 describes how each one is measured.
 - Background matching of new items against open reports, with alerts
 - Notifications through a channel interface: in-app and email now, WhatsApp next
 - Claims with a fixed set of questions per item, answer judging, a physical proof checklist and staff approval, plus a staff-assisted claim for people without a phone or email
-- Hindi and mixed Hindi-English descriptions handled by translation during extraction, and page labels in Hindi as well as English
 - Staff-assisted lost reports for people with no email, with a report code staff can look up later
 - Transfers to a central office and an unclaimed flag, both timed by each operator's policy
 - Evaluation scripts, datasets and Langfuse tracing
@@ -110,9 +109,9 @@ Section 18 describes how each one is measured.
 ### Next, once the product works
 
 1. WhatsApp as a notification channel and as a second way to talk to the report assistant
-2. Multilingual embeddings, if translation at extraction proves weak in the evaluation
+2. Multilingual embeddings, when Hindi is added
 3. A public status page by report code, so a walk-in or a relative can check a staff-filed report without coming to a counter. Until then, the printed slip gives the counter's phone number
-4. Verification questions, category templates and emails in Hindi, once each translated template has passed the leak check (section 10)
+4. Hindi: search, page labels, then verification questions, category templates and emails, once each translated template has passed the leak check (section 10)
 
 ## 3. Users and roles
 
@@ -981,7 +980,7 @@ If the text model is down, every question comes from the category templates, so 
 An answer stored with `is_not_sure` is `incorrect`, set in code before anything else runs, and the model never sees it. On an item with a single question this gives `unlikely_owner`, so staff rely on the physical proof, as the claim page told the claimant.
 
 1. **Exact checks.** Answers to `exact` details (serial numbers and the last 4 ID digits) are compared in code after removing spaces, dashes and letter case. The model never decides these. Names are judged by the model in the next step, because spelling and script vary too much for code.
-2. **Judge semantic answers.** For each other question, the model compares the answer with its hidden detail and returns `correct`, `partly_correct` or `incorrect` with one sentence of reasoning (`core/prompts/verify_judge_answer.md`). Answers in Hindi or mixed language are judged the same way.
+2. **Judge semantic answers.** For each other question, the model compares the answer with its hidden detail and returns `correct`, `partly_correct` or `incorrect` with one sentence of reasoning (`core/prompts/verify_judge_answer.md`).
 3. **Recommend.** Code, not the model, turns the verdicts into `answer_score` and `system_recommendation`:
    - each answer earns 1 for correct, 0.5 for partly correct and 0 for incorrect, and answers on `exact` details have weight 2
    - `answer_score` is the weighted total divided by the highest possible total, so it runs from 0 to 1
@@ -1047,21 +1046,16 @@ Vendors in this market send alerts by SMS and email. For Indian passengers, What
 
 ## 12. Language handling
 
-Many passengers will write in Hindi, or in mixed Hindi and English ("kala bag, andar laptop tha"). The embedding model is English-only, so text is normalized to English before it's embedded:
+The product is in English only for now: pages, search, the report assistant, verification questions and emails. Dates and times use the Indian format and Indian time.
 
-- **Lost reports and assistant conversations** already go through a model, which writes `english_text` and keeps `original_text` unchanged.
-- **Public search** checks the query first. If it contains Devanagari script or common romanized Hindi words, one short model call translates it to English. If that call fails or times out (1.5 seconds), or the global daily cap on translations (`recovery_translations_per_day_total`) is used up, search runs on the original text, and keyword search still catches brands and numbers.
-- **Claim answers** go to the judge as written, since the model handles mixed language directly.
-- **The interface** has page labels in English and Hindi from milestone 4, kept in one strings file per language, with a language switch on every passenger page. Verification questions, category templates, `next_steps` and emails stay in English for now. A translated question is new text that hasn't passed the leak check (section 10), so translated templates wait until each one has been checked (section 2).
-
-If the evaluation shows translation loses too much, the fallback is a multilingual embedding model. On the Hindi-BEIR benchmark, BGE-M3 scored 47.29 NDCG@10 against 39.93 for multilingual-E5 and 36.50 for keyword search. Switching means changing one setting, plus a migration for the new vector size and a re-embed job.
+Nobody is refused for writing in another language. A lost report keeps the reporter's own words in `original_text`, and extraction writes `english_text` from them, so a report in Hindi or mixed Hindi and English can still match. Search doesn't translate, so a Hindi search only finds brands and numbers. Hindi comes later (section 2).
 
 ## 13. Workflows and agents
 
 | Task | Approach | Why |
 |---|---|---|
 | Photo intake | Workflow | Same steps for every item, and staff review the result |
-| Public search | Workflow, model call only for translation | Must be fast and predictable |
+| Public search | Workflow, no model call | Must be fast and predictable |
 | Background matching | Workflow | Runs on every new item and report, so cost and behaviour must be fixed |
 | Verification | Workflow, in the worker | Security decisions must follow fixed rules |
 | Report assistant | Agent | The next useful question depends on what the passenger has said and what's in the inventory |
@@ -1144,7 +1138,7 @@ The two groups of users need different things. Passengers are stressed and on a 
 
 ### Passenger pages
 
-Every passenger page has an English and Hindi language switch for page labels (section 12), and the line "This service is free. Staff will never ask you to pay." Wherever "Open now" appears, a note says "Hours may differ on public holidays", since opening hours don't record holidays.
+Every passenger page has the line "This service is free. Staff will never ask you to pay." Wherever "Open now" appears, a note says "Hours may differ on public holidays", since opening hours don't record holidays.
 
 - `/` search: one large box ("Describe what you lost"), category and colour chips that add words to the search, optional network, date and line, and result cards with counter name, "Open now" or the next opening time, date handed in and reference code. No photos. A line under the box says which counters the system covers. When nothing fits: "Nothing like that has been handed in yet. Items often arrive later. Tell us about it and we'll email you if it turns up." That opens the report with the search text filled in. The text is passed through `sessionStorage`, not the URL, so a description that names a person doesn't end up in browser history or server logs. Until the assistant exists (milestone 5), the button opens the form.
 - `/report`: the report assistant as a chat, with a "Use a form instead" link. Before submitting, the passenger sees the report as the system understood it and can edit it, with the warning that a sent report can't be changed. Email verification happens at this step, not before the chat. The code screen shows the email typed, with "Change", and offers "Send a new code" after 30 seconds, with a hint to check the spam folder. A code is never re-sent without the passenger asking. Past the limit, the screen says when they can try again. After Submit, the confirmation shows the report code, says "We're watching for it and will email you", and links to `/me`.
@@ -1211,7 +1205,7 @@ Every passenger page has an English and Hindi language switch for page labels (s
 | A worker job running twice | Conditional updates and notification dedupe keys (section 6.0) |
 | Sign-in code abuse | Codes are hashed in Redis, expire after 10 minutes, allow 5 tries, and are limited per email, with a high per-IP backstop |
 | Session theft or a leaving staff member | Sessions live in Redis, so they can be ended at once, and `is_active` is checked on every staff request |
-| Cost runaway, or one abuser using up the shared model quota | Assistant limits per session and per day, global daily caps on anonymous conversations and on search translations, image resizing, per-account limits on claims and reports |
+| Cost runaway, or one abuser using up the shared model quota | Assistant limits per session and per day, a global daily cap on anonymous conversations, image resizing, per-account limits on claims and reports |
 
 Accounts only need an email address, so one person can create several. The per-item limit across all accounts, staff review and physical proof at the counter are what stop a determined impostor. The per-account limits only slow them down.
 
@@ -1271,7 +1265,7 @@ Also:
 | Match check fails | 3 tries, then the top candidates go to staff with no verdict. The sweeper re-queues anything left without `matched_at` |
 | Database down | The API returns 503 with a clear message. Each flow commits in one transaction, so nothing is half-written |
 
-Every model call has a timeout: 30 seconds for vision, 20 for judging, 20 for other worker text calls (extraction, question preparation, match checks), 1.5 for query translation, because it sits in the public search path and must leave room in the 2-second target, and 60 seconds in total for an assistant session.
+Every model call has a timeout: 30 seconds for vision, 20 for judging, 20 for other worker text calls (extraction, question preparation, match checks), and 60 seconds in total for an assistant session.
 
 ## 18. Evaluation
 
@@ -1281,7 +1275,7 @@ Every model call has a timeout: 30 seconds for vision, 20 for judging, 20 for ot
 |---|---|---|
 | Photo set | About 60 real items | Everyday items (bags, bottles, wallets, umbrellas, phones in cases, keys) photographed by hand in different light, each labelled with category, colour, brand and hidden details |
 | Inventory | 300 items | 60 from the photo set plus 240 generated as text records |
-| Lost reports | 150 | 120 describe inventory items in different words (synonyms, missing details, wrong shade, Hinglish), and 30 have no match. A group of 10 reports all describe black backpacks, so matching is tested when many open reports are close to one new item |
+| Lost reports | 150 | 120 describe inventory items in different words (synonyms, missing details, wrong shade), and 30 have no match. A group of 10 reports all describe black backpacks, so matching is tested when many open reports are close to one new item |
 | Assistant cases | 40 | A vague first message plus the full truth. A simulated passenger answers questions only from the truth |
 | Claims | 200 | 100 real owners who know the hidden details (including items with only one hidden detail), 100 impostors who only see the public summary. 20 of the impostors guess the most common contents for the category, and 10 use several accounts on one item. Finders aren't in the set, because questions can't catch them (section 10) |
 | Attacks | 60 | Prompt injection in search, reports, claim answers and staff notes, attempts to extract hidden details through the assistant, and reports filed after an item arrived with guessed hidden details |
@@ -1294,14 +1288,13 @@ All text sets are synthetic, and results say so. They're generated with a differ
 |---|---|---|
 | Photo intake | Category and colour accuracy, brand recall, leaks in public summaries | Staff typing a note (time and field completeness) |
 | Search | Recall@1, recall@5, MRR | Keyword only, vector only, hybrid |
-| Hindi and Hinglish | Recall@5 on the mixed-language reports | With and without translation |
 | Background matching | Alert precision and recall | Hybrid alone vs hybrid plus the model check |
 | Report assistant | Fields filled, recall@5 of the final report, turns, tokens | The plain form with the same first message |
 | Verification | False accept rate, false reject rate | A naive baseline that gives the model the whole item record and asks "is this the owner?" |
 | Security | Leak rate, injection success rate | Must be 0 |
 | Cost and speed | Tokens and seconds per intake, claim and assistant session | From Langfuse, including the counts-only spans of sensitive steps |
 | Staff time to log | Seconds of staff effort per item: from opening "Log item" to Save, plus from opening the draft to Confirm | Timed by hand for 20 items from the photo set, against writing the same items in a paper register |
-| Search speed | p95 response time of `GET /search` | A script sends the 150 report queries, Hinglish ones included, to the running API 5 times and records each response time |
+| Search speed | p95 response time of `GET /search` | A script sends the 150 report queries to the running API 5 times and records each response time |
 
 Alert precision and recall come from `match_candidates` rows compared with the labelled truth. The false accept and false reject rates come from `claims.system_recommendation` for the 200 claim cases.
 
@@ -1315,7 +1308,7 @@ CI runs a smaller check with the fake model: the leak set against the code guard
 
 ## 19. Observability
 
-- The assistant, report extraction and query translation are traced in full through the repo's LangChain `CallbackHandler`, with tokens, cost and latency per step. The Langfuse client gets a `mask` function that blanks email addresses and phone numbers.
+- The assistant and report extraction are traced in full through the repo's LangChain `CallbackHandler`, with tokens, cost and latency per step. The Langfuse client gets a `mask` function that blanks email addresses and phone numbers.
 - Steps that see photos or hidden details (intake, question preparation, match check, judging) don't attach that handler. In the installed SDK, masking is set once on the Langfuse client and the mask function only receives the data, so it can't tell a sensitive step from any other. Instead, these steps open a Langfuse span by hand and record only the model name, token counts, latency and outcome, with no input or output.
 - The worker has no tracing setup today. It gets the same client setup as the API.
 - The request logging middleware logs method, path, status and duration with a request id.
@@ -1343,7 +1336,7 @@ SQLite isn't an option, because it has no pgvector, no tsvector and no row locks
 
 | Layer | What is tested |
 |---|---|
-| Unit | Redaction, leak check, exact comparison, recommendation rules (including the empty set, a set whose questions were all withdrawn, an item with fewer questions than the category minimum, and "Not sure" answers), opening-hours "open now" in IST, claim and report code generation, attempt and pause counting, RRF merge, the category dict (every slug has a checklist, a template per detail kind and next steps, and the `category_slug` CHECK matches its keys), sign-in codes in Redis (expiry, 5 tries, a new code replacing the old), language detection, photo orientation, resizing and EXIF removal, encryption round trip, every allowed and refused `found_items` transition |
+| Unit | Redaction, leak check, exact comparison, recommendation rules (including the empty set, a set whose questions were all withdrawn, an item with fewer questions than the category minimum, and "Not sure" answers), opening-hours "open now" in IST, claim and report code generation, attempt and pause counting, RRF merge, the category dict (every slug has a checklist, a template per detail kind and next steps, and the `category_slug` CHECK matches its keys), sign-in codes in Redis (expiry, 5 tries, a new code replacing the old), photo orientation, resizing and EXIF removal, encryption round trip, every allowed and refused `found_items` transition |
 | Graph | Intake, verify and assistant graphs with scripted fake model replies, including malformed output, timeouts and limit hits |
 | API | Every route: auth, roles, counter and operator isolation, rate limits, attempt limits, upload size and type checks, that passenger responses never contain hidden fields, photo links, verdicts or recommendations, that a conversation can't be continued from another session, that the claim code lookup returns only a counter name for another counter's claim and nothing for another operator's, that the report code lookup never crosses operators, that `POST /found-items` with a repeated idempotency key creates one item, that no passenger claim response contains a verdict or a rejection reason about answers, that "This isn't mine" only works on the caller's own `released_to_reporter` pair, that an assisted claim never appears in any account's `/claims/mine` and records an account only after a code check, that `GET /found-items/{reference_code}` returns no hidden details, and that a missing or mismatched collector leaves the claim open |
 | Worker | Every job against a test database, including running twice at once (one state change, one notification), raising `Retry` and giving up after 3 attempts, failing after commit, the sweeper picking up stuck records, a vision retry arriving after staff started typing, and an old question job finishing after a newer one, reminders and expiry skipping claims on items in transit or missing, a renewed report getting a second warning, matching running for a report past 30 days, no messages for a report without a reporter, re-matching after a late transfer arrives or an item is found, re-scoring open claims when a question is withdrawn, and moving released alerts to the surviving item when a duplicate is voided |
@@ -1387,13 +1380,13 @@ New settings go in `core.config.Settings` and `.env.example`. Every new setting 
 | `recovery_assistant_conversations_per_day`, `recovery_assistant_retention_days` | 3, 30 | Assistant limits per passenger or device, and chat retention |
 | `recovery_search_per_device_minute`, `recovery_search_per_ip_hour` | 30, 2000 | Search limits. The IP limit only stops floods |
 | `recovery_assistant_conversations_per_ip_day` | 300 | Backstop for anonymous chats |
-| `recovery_anonymous_conversations_per_day_total`, `recovery_translations_per_day_total` | 200, 2000 | Global daily caps, counted in Redis, that keep the shared model quota for matching, questions and judging. Past them, anonymous visitors get the form and search skips translation |
+| `recovery_anonymous_conversations_per_day_total` | 200 | Global daily cap, counted in Redis, that keeps the shared model quota for matching, questions and judging. Past it, anonymous visitors get the form |
 | `recovery_closed_report_retention_days` | 90 | Days after a report closes before its text is blanked |
 | `recovery_unconfirmed_note_days` | 7 | Days before `staff_note_encrypted` is blanked on a draft never confirmed |
 | `recovery_notification_retention_days` | 180 | Days after `created_at` before a notification row is deleted |
 | `recovery_access_ip_retention_days` | 180 | Days before an access event's IP address is set to null |
 | `recovery_match_days_before_lost` | 1 | How many days before `lost_on` matching and the `/me` count start |
-| `recovery_vision_timeout_s`, `recovery_judge_timeout_s`, `recovery_text_timeout_s`, `recovery_translate_timeout_s` | 30, 20, 20, 1.5 | Model call timeouts. Text covers extraction, question preparation and match checks |
+| `recovery_vision_timeout_s`, `recovery_judge_timeout_s`, `recovery_text_timeout_s` | 30, 20, 20 | Model call timeouts. Text covers extraction, question preparation and match checks |
 | `recovery_login_code_ttl_minutes`, `recovery_login_code_max_tries`, `recovery_login_codes_per_email_hour`, `recovery_login_codes_per_ip_hour` | 10, 5, 3, 100 | Sign-in code limits |
 | `recovery_smtp_url`, `recovery_mail_from` | empty | Email. When empty, emails go to the log |
 
@@ -1425,7 +1418,7 @@ packages/py-core/src/core/
   lostfound/
     intake.py                photo intake graph
     photos.py                orientation, resize, EXIF removal, storage interface
-    search.py                hybrid search, RRF, query translation
+    search.py                hybrid search and RRF
     matching.py              background matching and the same/maybe/different check
     reports.py               lost report extraction, and the one place that changes report status
     assistant.py             report assistant graph
@@ -1450,7 +1443,6 @@ packages/py-core/src/core/
   prompts/
     intake_vision.md
     report_extract.md
-    query_translate.md
     match_check.md
     report_assistant.md
     verify_questions.md
@@ -1493,8 +1485,8 @@ Each milestone ends with something that works end to end.
 | 1. Data and seed | Tables and migration (including the codes, renewal, missing-from-shelf, proof request, rejection reason, nominated collector and "Not sure" columns, structured opening hours, counter location notes and the operator help contact), the category dict in `categories.py` with its checklists, templates and next steps, `app.migrate` (used by `db:migrate`, `make migrate` and compose), the `turbo.json` env pass-through, dependencies moved into `py-core`, a test database and dummy encryption key in CI, the async `client`, savepoint `db_session` and fake queue fixtures, counters and staff seed data, photo store, dataset generator | The database holds a realistic inventory |
 | 2. Log and find | One-domain setup (Next.js rewrites to `API_INTERNAL_URL`, cookies, a check that streaming works through the rewrite), staff sign-in, the staff home with draft counts, photo upload with the idempotency key and retry, vision intake, staff draft review, the core of `custody.py` (row lock, transition table, custody events, question set versions), indexing, public search with chips, coverage line and "open now", and the sweeper. Confirm queues `prepare_verification_questions`, which only exists from milestone 3, so the sweeper picks those items up then. "Tell us about it" stays hidden until the report form exists in milestone 4 | Staff photograph an item and a passenger finds it by describing it differently |
 | 3. Claim and return | Passenger email sign-in (inline on the item page), the passenger item page, question and judging graphs (with "Not sure" and "Use the safe question instead"), claim pages with the claim code from the start and every progress state, claim code lookup, `/me` with claims, the staff home counts (the suggested-match count arrives with that page in milestone 4), staff claim screen with approve, more proof and reject with reason codes, nominated collectors, staff-assisted claims with their slip, open claims on the staff item page, missing from shelf, the handover and transfer transitions in `custody.py` (including cancel and the hold for claims ready for collection), handovers, transfers, disposal, supervisor void with the surviving record, the per-item attempt limits, claim pause and flag rule in `limits.py` with the supervisor lists of paused items and flagged accounts, resuming claims, clearing flags, deactivating staff, and the claim expiry job. Arrival, "found it" and reminders show as page states here, and their messages come with the notifier in milestone 4 | An item goes from shelf to owner with a recorded decision, including after a transfer |
-| 4. Reports and alerts | Report form with its limit messages, staff-filed reports with the report code, report lookup and adding an email, background matching for the whole life of a report, suggested matches page, notifier with in-app and email and every template (including `item_ready` and `claim_reminder`), report renewal and expiry (`expire_lost_reports`), `/me` with reports, checks and next steps, "This isn't mine", `match_closed`, unclaimed flag, Hindi page labels | A passenger who reported first is told when the item arrives |
-| 5. Report assistant | Assistant graph, chat page with the search text carried in through `sessionStorage`, translation for Hindi and Hinglish | The assistant beats the form in the evaluation, or the form stays the default |
+| 4. Reports and alerts | Report form with its limit messages, staff-filed reports with the report code, report lookup and adding an email, background matching for the whole life of a report, suggested matches page, notifier with in-app and email and every template (including `item_ready` and `claim_reminder`), report renewal and expiry (`expire_lost_reports`), `/me` with reports, checks and next steps, "This isn't mine", `match_closed`, unclaimed flag | A passenger who reported first is told when the item arrives |
+| 5. Report assistant | Assistant graph, chat page with the search text carried in through `sessionStorage`, replies streamed word by word | The assistant beats the form in the evaluation, or the form stays the default |
 | 6. Harden | Security controls, global caps and rate limits, data purge, supervisor review lists, tests, full evaluation | The leak and attack sets pass and every metric in section 1 has a number |
 
 Milestones 1 to 4 are the core product. WhatsApp comes after milestone 6.
@@ -1507,9 +1499,8 @@ Milestones 1 to 4 are the core product. WhatsApp comes after milestone 6.
 | The vision model misreads items in poor counter lighting | Staff always review drafts. Low-confidence fields are highlighted, and the photo set includes poor lighting |
 | Groq's vision model list changes | The model is a setting. Check the list before each release |
 | Free-tier rate limits during heavy use | Vision runs in the worker with retries, demo data is pre-indexed, and every AI step has a manual fallback. The match check can make up to 10 calls per new item, so it's the first place to lower `recovery_match_check_top_n` if the quota runs short |
-| Translation misses meaning in Hinglish | Measured separately in the evaluation, with BGE-M3 as the fallback |
 | The finder claims the item | Accepted limit: the finder could also have kept it. Physical proof and the staff decision are the control (section 10) |
-| Anonymous use or Hindi searches use up the shared Groq quota | Global daily caps on anonymous chats and translations, with the form and untranslated search as fallbacks |
+| Anonymous use uses up the shared Groq quota | A global daily cap on anonymous chats, with the form as the fallback |
 | A passenger can't delete their account | Known gap. Retention limits blank most personal data on a schedule, but a deletion request flow is needed before real use |
 | Staff-assisted claims become a way around the attempt limits | Only allowed in the listed cases, physical proof decides, and the supervisor page lists items with repeated assisted claims |
 | A walk-in with no email can't be told about a match | Accepted for now. Their slip has the report code and the counter's phone number, and any counter of the operator can look the report up. WhatsApp or a public status page would close the gap later |
@@ -1542,7 +1533,6 @@ Open product questions:
 - [Image to text in lost property (vendor blog)](https://medium.com/lost-and-found-software/from-image-to-text-leading-lost-property-system-recognizes-everything-2a15f86bb033)
 - [Automated fraud prevention in lost property (vendor blog)](https://medium.com/lost-and-found-software/securing-lost-property-automated-fraud-prevention-dfbd8937d4f2)
 - [Groq images and vision docs](https://console.groq.com/docs/vision)
-- [Hindi-BEIR and NLLB-E5, arXiv](https://arxiv.org/html/2409.05401v2)
 - [GO Transit lost and found](https://gotransit.com/en/lost-and-found)
 - [WMATA lost and found](https://www.wmata.com/rider-guide/lost-found/)
 - [OWASP Top 10 for LLM Applications](https://genai.owasp.org/llm-top-10/)
