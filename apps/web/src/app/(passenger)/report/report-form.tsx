@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useActionState, useEffect, useRef } from "react";
+import { useStrings } from "@/components/language-provider";
 import { button, input, SignInFields } from "@/components/sign-in-fields";
 import { ReportFields } from "@/components/report-fields";
 import { SEARCH_TEXT_KEY } from "@/components/report-link";
 import { reportAction, type ReportFormState } from "./actions";
 
 export function ReportForm({ networks, today, signedIn }: { networks: [string, string][]; today: string; signedIn: boolean }) {
+  const t = useStrings();
   const [state, action, pending] = useActionState<ReportFormState, FormData>(reportAction, {
     stage: signedIn ? "start" : "email",
     email: "",
@@ -26,15 +28,14 @@ export function ReportForm({ networks, today, signedIn }: { networks: [string, s
   if (state.sentCode) {
     return (
       <section role="status" className="mt-6">
-        <h2 className="text-xl font-semibold">Report sent</h2>
-        <p className="mt-4 text-sm text-neutral-600 dark:text-neutral-400">Your report code</p>
+        <h2 className="text-xl font-semibold">{t.reportSent}</h2>
+        <p className="mt-4 text-sm text-neutral-600 dark:text-neutral-400">{t.yourReportCode}</p>
         <p className="font-mono text-4xl font-semibold tracking-wider">{state.sentCode}</p>
         <p className="mt-4">
-          We&apos;re watching for it. You can follow your report on{" "}
+          {t.watching}{" "}
           <Link href="/me" className="underline">
-            your page
+            {t.followReport}
           </Link>
-          .
         </p>
       </section>
     );
@@ -47,17 +48,17 @@ export function ReportForm({ networks, today, signedIn }: { networks: [string, s
           {state.error}{" "}
           {state.limit && (
             <Link href="/me" className="underline">
-              See your reports
+              {t.seeReports}
             </Link>
           )}
         </p>
       )}
       <label className="block font-medium">
-        Where did you lose it?
+        {t.whereLost}
         {/* The key remounts the list: React's form reset would put it back on the first option. */}
         <select key={fields.transit_operator_id} name="transit_operator_id" required defaultValue={fields.transit_operator_id} className={input}>
           <option value="" disabled>
-            Choose a network
+            {t.chooseNetwork}
           </option>
           {networks.map(([id, name]) => (
             <option key={id} value={id}>
@@ -67,11 +68,11 @@ export function ReportForm({ networks, today, signedIn }: { networks: [string, s
         </select>
       </label>
       <ReportFields fields={fields} today={today} textRef={textRef} />
-      <p>Check your report before you send it. It can&apos;t be changed afterwards.</p>
-      <SignInFields state={state} pending={pending} confirmLabel="Confirm and send my report" />
+      <p>{t.checkReport}</p>
+      <SignInFields state={state} pending={pending} confirmLabel={t.confirmAndSend} />
       {state.stage === "start" && (
         <button disabled={pending} className={button}>
-          {pending ? "Sending…" : "Send my report"}
+          {pending ? t.sending : t.sendReport}
         </button>
       )}
     </form>

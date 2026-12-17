@@ -40,7 +40,7 @@ def _templates(**overrides: str) -> Mapping[str, str]:
     return MappingProxyType({**_DEFAULT_TEMPLATES, **overrides})
 
 
-_DETAILED_DESCRIPTION = (("detailed_description", "Gives a detailed description"),)
+_DETAILED_DESCRIPTION = (("detailed_description", "Give a detailed description"),)
 _POLICE_REPORT = (
     "If it was valuable, file a lost property report with the police. "
     "Many state police forces accept these online."
@@ -51,7 +51,9 @@ _SEARCH_AGAIN = "Items often arrive later. Search again in a few days."
 @dataclass(frozen=True)
 class Category:
     display_name: str
-    proof_checklist: tuple[tuple[str, str], ...]  # (key, label) pairs staff tick at handover
+    proof_checklist: tuple[
+        tuple[str, str], ...
+    ]  # (key, label) pairs. Staff tick them, claimants read them
     next_steps: tuple[str, ...]  # "Other things you can do", shown to someone still looking
     question_templates: Mapping[str, str] = MappingProxyType(_DEFAULT_TEMPLATES)
     min_details_for_likely_owner: int = 2
@@ -63,8 +65,8 @@ CATEGORIES: Mapping[str, Category] = MappingProxyType(
         "phone": Category(
             display_name="Phone or tablet",
             proof_checklist=(
-                ("unlocked_in_front_of_staff", "Unlocks it in front of staff"),
-                ("imei_from_box_or_carrier", "Shows the IMEI from the box or carrier"),
+                ("unlocked_in_front_of_staff", "Unlock it in front of staff"),
+                ("imei_from_box_or_carrier", "Show the IMEI from the box or carrier"),
             ),
             next_steps=(
                 (
@@ -94,14 +96,14 @@ CATEGORIES: Mapping[str, Category] = MappingProxyType(
             proof_checklist=(
                 (
                     "contents_described_and_checked",
-                    "Describes the contents, then checks them with staff",
+                    "Describe the contents, then check them together with staff",
                 ),
             ),
             next_steps=(_POLICE_REPORT,),
         ),
         "keys": Category(
             display_name="Keys",
-            proof_checklist=(("keyring_described", "Describes the keyring"),),
+            proof_checklist=(("keyring_described", "Describe the keyring"),),
             next_steps=("If they include house or vehicle keys, think about changing the locks.",),
         ),
         "id_document": Category(
@@ -109,7 +111,7 @@ CATEGORIES: Mapping[str, Category] = MappingProxyType(
             proof_checklist=(
                 (
                     "collector_id_matches_document",
-                    "The collector's own photo ID matches the name on the document",
+                    "The collector's own photo ID, with the same name as the document",
                 ),
             ),
             next_steps=(
@@ -125,7 +127,7 @@ CATEGORIES: Mapping[str, Category] = MappingProxyType(
         ),
         "laptop": Category(
             display_name="Laptop",
-            proof_checklist=(("logged_in_in_front_of_staff", "Logs in in front of staff"),),
+            proof_checklist=(("logged_in_in_front_of_staff", "Log in in front of staff"),),
             next_steps=(
                 "Change the passwords of accounts you were signed in to on the laptop.",
                 _POLICE_REPORT,

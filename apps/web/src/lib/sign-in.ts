@@ -1,6 +1,7 @@
 import { serverApi } from "./api";
 import { formText } from "./form";
-import { PASSENGER_SESSION_DAYS, refusal } from "./passenger-session";
+import { getStrings, refusalText } from "./language";
+import { PASSENGER_SESSION_DAYS } from "./passenger-session";
 import { keepSession } from "./session";
 
 export type SignInState = { stage: "start" | "email" | "code"; email: string; error?: string };
@@ -16,7 +17,7 @@ export async function signInStep(
     const email = formText(formData.get("email"));
     const { response, error } = await (await serverApi()).POST("/auth/public/code", { body: { email } });
     if (response.ok) return { show: { stage: "code", email } };
-    const message = response.status === 422 ? "Check the email address." : refusal(error).message;
+    const message = response.status === 422 ? (await getStrings()).checkEmail : await refusalText(error, response);
     return { show: { stage: "email", email, error: message } };
   }
   if (state.stage === "code") {
@@ -26,7 +27,7 @@ export async function signInStep(
     });
     const sessionId = data && (await keepSession(response, PASSENGER_SESSION_DAYS * 24 * 60 * 60));
     if (!sessionId) {
-      return { show: { ...state, error: "That code is wrong or has expired. Ask for a new one." } };
+      return { show: { ...state, error: (await getStrings()).wrongCode } };
     }
     return { sessionId };
   }

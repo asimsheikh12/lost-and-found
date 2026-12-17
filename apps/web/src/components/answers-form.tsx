@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { useStrings } from "./language-provider";
 
 export type AnswersState = { error: string; values: Record<string, string>; notSure: string[] } | null;
 type SendAnswers = (questionIds: string[], previous: AnswersState, formData: FormData) => Promise<AnswersState>;
@@ -9,6 +10,7 @@ type Props = { questions: { id: string; text: string }[]; send: SendAnswers; hin
 /** One answer box and a "Not sure" box per question. The passenger's own claim and a walk-in's
  * claim typed by staff both use it, each with its own server action. */
 export function AnswersForm({ questions, send, hint, submitLabel }: Props) {
+  const t = useStrings();
   const ids = questions.map((q) => q.id);
   const [state, action, pending] = useActionState(send.bind(null, ids), null);
 
@@ -35,7 +37,7 @@ export function AnswersForm({ questions, send, hint, submitLabel }: Props) {
           />
           <label className="mt-1 flex items-center gap-2">
             <input type="checkbox" name={`not-sure-${q.id}`} defaultChecked={state?.notSure.includes(q.id)} />
-            Not sure
+            {t.notSure}
           </label>
         </fieldset>
       ))}
@@ -44,7 +46,7 @@ export function AnswersForm({ questions, send, hint, submitLabel }: Props) {
         disabled={pending}
         className="w-full rounded-lg bg-neutral-900 py-3 text-lg font-semibold text-white disabled:opacity-60 dark:bg-white dark:text-neutral-900"
       >
-        {pending ? "Sending…" : submitLabel}
+        {pending ? t.sending : submitLabel}
       </button>
     </form>
   );

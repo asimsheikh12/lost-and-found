@@ -5866,6 +5866,18 @@
           "message": {
             "type": "string",
             "title": "Message"
+          },
+          "try_again_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Try Again At"
           }
         },
         "type": "object",

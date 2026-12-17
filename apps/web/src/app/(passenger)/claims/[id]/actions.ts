@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { serverApi } from "@/lib/api";
 import { formText } from "@/lib/form";
 import type { AnswersState } from "@/components/answers-form";
-import { refusal } from "@/lib/passenger-session";
+import { getStrings, refusalText } from "@/lib/language";
 import { answersBody } from "@/lib/answers";
 
 // Used with useActionState: a refused send returns the message and what the claimant typed.
@@ -15,12 +15,12 @@ export async function answersAction(
   formData: FormData,
 ): Promise<AnswersState> {
   const { body, values, notSure } = answersBody(questionIds, formData);
-  if (!body) return { error: "Answer every question, or tick Not sure.", values, notSure };
+  if (!body) return { error: (await getStrings()).answerAll, values, notSure };
   const { response, error } = await (await serverApi()).POST("/claims/{claim_id}/answers", {
     params: { path: { claim_id: claimId } },
     body,
   });
-  if (!response.ok) return { error: refusal(error).message, values, notSure };
+  if (!response.ok) return { error: await refusalText(error, response), values, notSure };
   refresh();
   return null;
 }

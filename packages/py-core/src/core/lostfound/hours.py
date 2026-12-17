@@ -18,7 +18,8 @@ def _clock(hhmm: str) -> str:
 
 
 def open_status(hours: dict[str, list[list[str]]], now: datetime) -> str:
-    """ "Open now", "Opens at 9 am", "Opens tomorrow at 6 am" or "Opens Mon at 6 am"."""
+    """ "Open now", "Opens at 9 am", "Opens tomorrow at 6 am" or "Opens Mon at 6 am".
+    apps/web/src/lib/strings/hi.ts translates these words: change both together."""
     now = now.astimezone(IST)
     time_now = now.strftime("%H:%M")
     for offset in range(8):  # today, the next six days, and today next week

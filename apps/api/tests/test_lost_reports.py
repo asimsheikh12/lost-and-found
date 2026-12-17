@@ -131,6 +131,7 @@ async def test_five_reports_in_7_days_are_the_limit_even_when_withdrawn(
     assert refused["code"] == "new_report_limit"
     reopens = datetime.now(IST) + timedelta(days=2)  # when the one from 5 days ago ages out
     assert f"after {reopens:%-d %B}" in refused["message"]
+    assert datetime.fromisoformat(refused["try_again_at"]).date() == reopens.date()
 
 
 async def test_nobody_else_can_withdraw_a_report(client, db_session, redis, op, asha):

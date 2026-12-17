@@ -1,14 +1,16 @@
 import type { Ref } from "react";
+import { useStrings } from "./language-provider";
 import { input } from "./sign-in-fields";
 
 export type LossFields = { text: string; lost_on: string; lost_location: string };
 
 /** What, when and where. The passenger's form and the one staff fill in for a walk-in share it. */
 export function ReportFields({ fields, today, textRef }: { fields: LossFields; today: string; textRef?: Ref<HTMLTextAreaElement> }) {
+  const t = useStrings();
   return (
     <>
       <label className="block font-medium">
-        What did you lose?
+        {t.whatLost}
         <textarea
           ref={textRef}
           name="text"
@@ -22,17 +24,17 @@ export function ReportFields({ fields, today, textRef }: { fields: LossFields; t
         />
       </label>
       <p id="text-hint" className="text-sm text-neutral-600 dark:text-neutral-400">
-        Colour, brand, what was inside, any marks or stickers. Hindi or English, both are fine.
+        {t.whatLostHint}
       </p>
       <label className="block font-medium">
-        When did you lose it?
+        {t.whenLost}
         <input name="lost_on" type="date" required max={today} defaultValue={fields.lost_on} aria-describedby="date-hint" className={input} />
       </label>
       <p id="date-hint" className="text-sm text-neutral-600 dark:text-neutral-400">
-        Not sure? Pick the earliest day it could have been.
+        {t.whenLostHint}
       </p>
       <label className="block font-medium">
-        Station, line or train (optional)
+        {t.station}
         <input name="lost_location" maxLength={200} defaultValue={fields.lost_location} className={input} />
       </label>
     </>
