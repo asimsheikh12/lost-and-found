@@ -12,7 +12,7 @@ from typing import Any, Literal
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import exists, func, select, update
+from sqlalchemy import ColumnElement, exists, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.selectable import ScalarSelect
@@ -27,15 +27,19 @@ from core.db.models import (
     MatchCandidate,
     PublicAccount,
     ServiceCounter,
+    StaffAccount,
     TransitOperator,
 )
 from core.llm import get_chat_model
 from core.lostfound.categories import CATEGORIES, DETAIL_KINDS
-from core.lostfound.codes import new_code, show_code
+from core.lostfound.codes import mask_email, new_code, normalize_code, show_code
 from core.lostfound.guards import id_last4
 from core.lostfound.hours import IST
 from core.lostfound.intake import MAX_ATTEMPTS, TryAgainLater
 from core.lostfound.matching import compared_from
+from core.lostfound.messages import tell_reporter
+from core.lostfound.search import summary, with_counters
+from core.lostfound.transfers import is_overdue
 from core.notify.alerts import notify
 from core.prompts import load_prompt
 
@@ -66,20 +70,41 @@ async def file_report(
     Raises LookupError for an unknown operator."""
     if await session.get(TransitOperator, transit_operator_id) is None:
         raise LookupError(transit_operator_id)
-    # One report at a time per account: two sent at once would both see one report too few.
-    await session.execute(
-        select(PublicAccount.id).where(PublicAccount.id == reporter.id).with_for_update()
-    )
     await _check_limits(session, reporter.id)
-    report = LostReport(
+    return await _save_report(
+        session,
         reporter_id=reporter.id,
-        report_code=await new_code(session, "R", LostReport.report_code),
         transit_operator_id=transit_operator_id,
         original_text=text,
         lost_on=lost_on,
         lost_location=lost_location,
-        status="processing",
     )
+
+
+async def file_walk_in_report(
+    session: AsyncSession,
+    staff: StaffAccount,
+    *,
+    text: str,
+    lost_on: date,
+    lost_location: str | None,
+) -> LostReport:
+    """A report staff type for someone at the counter, on the staff member's own operator. It has
+    no account, so no limits apply: the supervisor page counts them per staff member. The caller
+    queues extract_lost_report after the commit."""
+    return await _save_report(
+        session,
+        filed_by_staff_id=staff.id,
+        transit_operator_id=staff.transit_operator_id,
+        original_text=text,
+        lost_on=lost_on,
+        lost_location=lost_location,
+    )
+
+
+async def _save_report(session: AsyncSession, **fields: Any) -> LostReport:
+    code = await new_code(session, "R", LostReport.report_code)
+    report = LostReport(report_code=code, status="processing", **fields)
     session.add(report)
     await session.flush()
     return report
@@ -87,13 +112,25 @@ async def file_report(
 
 async def _check_limits(session: AsyncSession, reporter_id: uuid.UUID) -> None:
     settings = get_settings()
+    # One report at a time per account: two sent at once would both see one report too few.
+    # key_share lets messages to the account through, so a job sending them can't deadlock with us.
+    await session.execute(
+        select(PublicAccount.id)
+        .where(PublicAccount.id == reporter_id)
+        .with_for_update(key_share=True)
+    )
     mine = LostReport.reporter_id == reporter_id
-    active = await session.scalar(select(func.count()).where(mine, LostReport.status.in_(ACTIVE)))
-    if (active or 0) >= settings.recovery_max_open_reports:
+    codes = await session.scalars(
+        select(LostReport.report_code)
+        .where(mine, LostReport.status.in_(ACTIVE))
+        .order_by(LostReport.created_at)
+    )
+    active = [show_code(code) for code in codes]
+    if len(active) >= settings.recovery_max_open_reports:
         raise ReportRefused(
             "open_report_limit",
-            f"You already have {active} open reports. Withdraw one you no longer need to send "
-            "a new one.",
+            f"You already have {len(active)} open reports: {', '.join(active)}. Withdraw one you "
+            "no longer need to add another.",
         )
     # Withdrawn and expired reports count here, so withdrawing can't be used to keep guessing.
     # The newest reports up to the limit: when the oldest of them is a week old, there's room.
@@ -192,19 +229,27 @@ def _days_open(operator_id: Any) -> ScalarSelect[int]:
     )
 
 
+def sent_by(reporter: PublicAccount) -> ColumnElement[bool]:
+    return LostReport.reporter_id == reporter.id
+
+
+def about_to_close() -> ColumnElement[bool]:
+    return LostReport.expires_at <= func.now() + _warning_days()
+
+
 async def renew_report(
-    session: AsyncSession, report_id: uuid.UUID, reporter: PublicAccount
+    session: AsyncSession, report_id: uuid.UUID, allowed: ColumnElement[bool]
 ) -> None:
-    """ "Keep looking": the same number of days again, once, in the last days before it closes.
-    Raises LookupError otherwise, and for someone else's report."""
+    """ "Keep looking": the same number of days again, once per report. A passenger can do it when
+    it's about_to_close. Staff can at any time, since a walk-in gets no warning. Raises LookupError
+    when `allowed` or these rules say no."""
     renewed = await session.scalar(
         update(LostReport)
         .where(
             LostReport.id == report_id,
-            LostReport.reporter_id == reporter.id,
+            allowed,
             LostReport.status == "open",
             LostReport.renewed_at.is_(None),
-            LostReport.expires_at <= func.now() + _warning_days(),
         )
         .values(
             renewed_at=func.now(),
@@ -269,17 +314,122 @@ def _day(at: datetime) -> str:
     return f"{at.astimezone(IST):%-d %B}"
 
 
-async def withdraw_report(
-    session: AsyncSession, report_id: uuid.UUID, reporter: PublicAccount
-) -> None:
-    """Raises LookupError for someone else's report, or one that has already closed."""
-    withdrawn = await session.scalar(
-        update(LostReport)
+def staff_filed(staff: StaffAccount) -> ColumnElement[bool]:
+    """The reports staff can act on: filed for a walk-in, at any counter of their operator. A
+    report a passenger sent themselves is theirs to manage."""
+    return LostReport.filed_by_staff_id.is_not(None) & (
+        LostReport.transit_operator_id == staff.transit_operator_id
+    )
+
+
+async def staff_report(
+    session: AsyncSession, typed: str, staff: StaffAccount, now: datetime
+) -> dict[str, Any] | None:
+    """A report of the staff member's operator by its code, however it's typed, with the items it
+    was matched with that are still here. None for another operator's code."""
+    row = (
+        await session.execute(
+            select(LostReport, TransitOperator, ServiceCounter, PublicAccount.email)
+            .join(TransitOperator, TransitOperator.id == LostReport.transit_operator_id)
+            .outerjoin(StaffAccount, StaffAccount.id == LostReport.filed_by_staff_id)
+            .outerjoin(ServiceCounter, ServiceCounter.id == StaffAccount.service_counter_id)
+            .outerjoin(PublicAccount, PublicAccount.id == LostReport.reporter_id)
+            .where(
+                LostReport.report_code == normalize_code(typed),
+                LostReport.transit_operator_id == staff.transit_operator_id,
+            )
+        )
+    ).first()
+    if row is None:
+        return None
+    report, operator, filed_at_counter, email = row
+    matches = await session.execute(
+        with_counters()
+        .join(MatchCandidate, MatchCandidate.found_item_id == FoundItem.id)
+        .where(
+            MatchCandidate.lost_report_id == report.id,
+            MatchCandidate.status == "released_to_reporter",
+        )
+        .order_by(MatchCandidate.fused_score.desc())
+    )
+    by_staff = report.filed_by_staff_id is not None
+    days = timedelta(days=operator.lost_report_expires_after_days)
+    return {
+        "id": report.id,
+        "report_code": show_code(report.report_code),
+        "status": report.status,
+        "text": report.original_text,
+        "lost_on": report.lost_on,
+        "lost_location": report.lost_location,
+        "filed_at": report.created_at,
+        "closes_at": report.expires_at or report.created_at + days,  # not set until it's read
+        "filed_by_staff": by_staff,
+        "email": mask_email(email) if email else None,
+        "can_renew": by_staff and report.status == "open" and report.renewed_at is None,
+        "counter_name": filed_at_counter.display_name if filed_at_counter else None,
+        "counter_phone": filed_at_counter.phone if filed_at_counter else None,
+        "help_contact": operator.help_contact,
+        "matches": [
+            summary(item, holder, destination, now)
+            | {
+                "staff_locating": item.missing_from_shelf_at is not None,
+                "delayed": is_overdue(item.transfer_sent_at, now),
+                "at_my_counter": staff.service_counter_id in (None, (destination or holder).id),
+            }
+            for item, holder, destination in matches.all()
+        ],
+    }
+
+
+async def waiting_for_email(
+    session: AsyncSession, report_id: uuid.UUID, staff: StaffAccount
+) -> LostReport:
+    """A walk-in's active report with no account yet, locked. Raises LookupError otherwise."""
+    report = await session.scalar(
+        select(LostReport)
         .where(
             LostReport.id == report_id,
-            LostReport.reporter_id == reporter.id,
+            staff_filed(staff),
+            LostReport.reporter_id.is_(None),
             LostReport.status.in_(ACTIVE),
         )
+        .with_for_update()
+    )
+    if report is None:
+        raise LookupError(report_id)
+    return report
+
+
+async def attach_account(
+    session: AsyncSession, report_id: uuid.UUID, staff: StaffAccount, account_id: uuid.UUID
+) -> None:
+    """The walk-in entered the code sent to their email: the report is theirs from now on, and
+    they get the alerts it already earned. The usual report limits apply to the account. Raises
+    LookupError or ReportRefused."""
+    await _check_limits(session, account_id)
+    # Locked, so matching either releases a pair before this and it's told here, or after and
+    # it sees the account.
+    report = await waiting_for_email(session, report_id, staff)
+    report.reporter_id = account_id
+    await session.flush()
+    released = await session.scalars(
+        select(MatchCandidate.id).where(
+            MatchCandidate.lost_report_id == report_id,
+            MatchCandidate.status == "released_to_reporter",
+        )
+    )
+    for candidate_id in released.all():
+        await tell_reporter(session, candidate_id)
+
+
+async def withdraw_report(
+    session: AsyncSession, report_id: uuid.UUID, allowed: ColumnElement[bool]
+) -> None:
+    """`allowed` says whose report it may be. Raises LookupError for any other report, or one
+    that has already closed."""
+    withdrawn = await session.scalar(
+        update(LostReport)
+        .where(LostReport.id == report_id, allowed, LostReport.status.in_(ACTIVE))
         .values(status="withdrawn", closed_at=func.now())
         .returning(LostReport.id)
     )

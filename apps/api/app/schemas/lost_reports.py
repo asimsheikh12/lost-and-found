@@ -4,6 +4,7 @@ from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, StringConstraints
 
+from app.schemas.items import ItemSummary
 from core.lostfound.hours import IST
 
 
@@ -13,11 +14,18 @@ def _not_in_the_future(day: date) -> date:
     return day
 
 
-class ReportIn(BaseModel):
-    transit_operator_id: uuid.UUID
+class WalkInReport(BaseModel):
+    """What staff type for someone at the counter. The operator is the staff member's own."""
+
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=1000)]
     lost_on: Annotated[date, AfterValidator(_not_in_the_future)]  # the earliest likely day
     lost_location: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] = ""
+
+
+class ReportIn(WalkInReport):
+    """The same from a passenger, who says which network."""
+
+    transit_operator_id: uuid.UUID
 
 
 class ReportCreated(BaseModel):
@@ -56,3 +64,29 @@ class MyReport(BaseModel):
     can_renew: bool  # "Keep looking" works now
     checks: ReportChecks | None  # only while it's open
     next_steps: list[str]  # "Other things you can do"
+
+
+class ReportMatch(ItemSummary):
+    staff_locating: bool  # missing from its shelf: don't send the person there yet
+    delayed: bool
+    at_my_counter: bool  # I can open its staff page
+
+
+class StaffReport(BaseModel):
+    """A report staff looked up by its code."""
+
+    id: uuid.UUID
+    report_code: str
+    status: str
+    text: str | None
+    lost_on: date | None
+    lost_location: str | None
+    filed_at: datetime
+    closes_at: datetime
+    filed_by_staff: bool  # for a walk-in: staff can extend it, withdraw it and add an email
+    email: str | None  # masked
+    can_renew: bool
+    counter_name: str | None  # where it was filed; None for a passenger's own or a supervisor's
+    counter_phone: str | None
+    help_contact: str
+    matches: list[ReportMatch]  # released matches still open

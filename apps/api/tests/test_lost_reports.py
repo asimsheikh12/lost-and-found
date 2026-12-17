@@ -223,7 +223,7 @@ async def test_a_report_withdrawn_while_being_read_stays_withdrawn(
     account, report = await filed(db_session, op)
 
     async def withdrawn_meanwhile(text):
-        await reports.withdraw_report(db_session, report.id, account)
+        await reports.withdraw_report(db_session, report.id, reports.sent_by(account))
         return reports._Extracted.model_validate(FOUND)
 
     monkeypatch.setattr(reports, "_ask_model", withdrawn_meanwhile)

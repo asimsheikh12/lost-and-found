@@ -675,6 +675,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/claims/{claim_id}/staff-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff Report
+         * @description Links a walk-in's lost report to their claim by its code, or clears it.
+         */
+        post: operations["claims-staff_report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/claims/{claim_id}/walk-in-code": {
         parameters: {
             query?: never;
@@ -1012,6 +1032,123 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/lost-reports/assisted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * File For Walk In
+         * @description A report for someone without a phone or email, on your own operator.
+         */
+        post: operations["lost reports-file_for_walk_in"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lost-reports/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lookup
+         * @description Any report of your operator by its code, ignoring letter case and dashes.
+         */
+        get: operations["lost reports-lookup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lost-reports/{report_id}/staff-renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff Renew
+         * @description Extends a walk-in's report, once.
+         */
+        post: operations["lost reports-staff_renew"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lost-reports/{report_id}/staff-withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Staff Withdraw */
+        post: operations["lost reports-staff_withdraw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lost-reports/{report_id}/attach-email/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Attach Email Code
+         * @description Emails a code to the walk-in, who reads it out to get this report's alerts.
+         */
+        post: operations["lost reports-attach_email_code"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lost-reports/{report_id}/attach-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Attach Email
+         * @description Gives the report to the account once the code checks out. Signs nobody in.
+         */
+        post: operations["lost reports-attach_email"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notifications": {
         parameters: {
             query?: never;
@@ -1156,6 +1293,13 @@ export interface components {
             created_at: string;
             /** Is Read */
             is_read: boolean;
+        };
+        /** Alerts */
+        Alerts: {
+            /** Sent */
+            sent: number;
+            /** Not Mine */
+            not_mine: number;
         };
         /** AnswerIn */
         AnswerIn: {
@@ -1399,6 +1543,29 @@ export interface components {
             /** Duplicate Of */
             duplicate_of: string | null;
         };
+        /** FailedEmail */
+        FailedEmail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Email */
+            email: string;
+            /** Message */
+            message: string;
+            /** Code */
+            code: string;
+            /** Reference Code */
+            reference_code: string | null;
+            /** Error */
+            error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** FlaggedAccount */
         FlaggedAccount: {
             /**
@@ -1569,6 +1736,11 @@ export interface components {
             /** Map Url */
             map_url: string | null;
         };
+        /** LinkReport */
+        LinkReport: {
+            /** Report Code */
+            report_code: string;
+        };
         /**
          * MyClaim
          * @description One line on /me.
@@ -1671,6 +1843,11 @@ export interface components {
             views_outside_claims: components["schemas"]["StaffViews"][];
             /** Approvals Against Recommendation */
             approvals_against_recommendation: components["schemas"]["ApprovalAgainst"][];
+            /** Reports By Staff */
+            reports_by_staff: components["schemas"]["StaffReports"][];
+            alerts: components["schemas"]["Alerts"];
+            /** Failed Emails */
+            failed_emails: components["schemas"]["FailedEmail"][];
             /** Staff */
             staff: components["schemas"]["StaffMember"][];
         };
@@ -1834,13 +2011,11 @@ export interface components {
         ReportErrorResponse: {
             detail: components["schemas"]["ReportError"];
         };
-        /** ReportIn */
+        /**
+         * ReportIn
+         * @description The same from a passenger, who says which network.
+         */
         ReportIn: {
-            /**
-             * Transit Operator Id
-             * Format: uuid
-             */
-            transit_operator_id: string;
             /** Text */
             text: string;
             /**
@@ -1853,6 +2028,41 @@ export interface components {
              * @default
              */
             lost_location: string;
+            /**
+             * Transit Operator Id
+             * Format: uuid
+             */
+            transit_operator_id: string;
+        };
+        /** ReportMatch */
+        ReportMatch: {
+            /** Reference Code */
+            reference_code: string;
+            /** Summary */
+            summary: string;
+            /** Category Slug */
+            category_slug: string;
+            /**
+             * Handed In At
+             * Format: date-time
+             */
+            handed_in_at: string;
+            /** Counter Name */
+            counter_name: string;
+            /** In Transit */
+            in_transit: boolean;
+            /** Open Status */
+            open_status: string;
+            /** Location Note */
+            location_note: string;
+            /** Map Url */
+            map_url: string | null;
+            /** Staff Locating */
+            staff_locating: boolean;
+            /** Delayed */
+            delayed: boolean;
+            /** At My Counter */
+            at_my_counter: boolean;
         };
         /** RequestProof */
         RequestProof: {
@@ -1913,6 +2123,10 @@ export interface components {
             assisted: boolean;
             /** Walk In Account */
             walk_in_account: string | null;
+            /** Report Code */
+            report_code: string | null;
+            /** Report Text */
+            report_text: string | null;
             /** Questions To Ask */
             questions_to_ask: components["schemas"]["QuestionToAsk"][];
             /** Counter Name */
@@ -2043,6 +2257,58 @@ export interface components {
             /** Is Active */
             is_active: boolean;
         };
+        /**
+         * StaffReport
+         * @description A report staff looked up by its code.
+         */
+        StaffReport: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Report Code */
+            report_code: string;
+            /** Status */
+            status: string;
+            /** Text */
+            text: string | null;
+            /** Lost On */
+            lost_on: string | null;
+            /** Lost Location */
+            lost_location: string | null;
+            /**
+             * Filed At
+             * Format: date-time
+             */
+            filed_at: string;
+            /**
+             * Closes At
+             * Format: date-time
+             */
+            closes_at: string;
+            /** Filed By Staff */
+            filed_by_staff: boolean;
+            /** Email */
+            email: string | null;
+            /** Can Renew */
+            can_renew: boolean;
+            /** Counter Name */
+            counter_name: string | null;
+            /** Counter Phone */
+            counter_phone: string | null;
+            /** Help Contact */
+            help_contact: string;
+            /** Matches */
+            matches: components["schemas"]["ReportMatch"][];
+        };
+        /** StaffReports */
+        StaffReports: {
+            /** Username */
+            username: string;
+            /** Reports */
+            reports: number;
+        };
         /** StaffViews */
         StaffViews: {
             /** Username */
@@ -2149,6 +2415,24 @@ export interface components {
              * Format: email
              */
             email: string;
+        };
+        /**
+         * WalkInReport
+         * @description What staff type for someone at the counter. The operator is the staff member's own.
+         */
+        WalkInReport: {
+            /** Text */
+            text: string;
+            /**
+             * Lost On
+             * Format: date
+             */
+            lost_on: string;
+            /**
+             * Lost Location
+             * @default
+             */
+            lost_location: string;
         };
         /** WalkInVerify */
         WalkInVerify: {
@@ -3433,6 +3717,57 @@ export interface operations {
             };
         };
     };
+    "claims-staff_report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claim_id: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkReport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such claim of yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused, with a typed code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     "claims-walk_in_code": {
         parameters: {
             query?: never;
@@ -4139,6 +4474,271 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "lost reports-file_for_walk_in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WalkInReport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "lost reports-lookup": {
+        parameters: {
+            query: {
+                code: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffReport"];
+                };
+            };
+            /** @description Not an active walk-in report of your operator */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "lost reports-staff_renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an active walk-in report of your operator */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "lost reports-staff_withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an active walk-in report of your operator */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "lost reports-attach_email_code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PassengerCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an active walk-in report of your operator */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too many codes */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Email down */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "lost reports-attach_email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PassengerVerify"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong or expired code */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an active walk-in report of your operator */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The account is over a report limit */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportErrorResponse"];
+                };
             };
             /** @description Validation Error */
             422: {

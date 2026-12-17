@@ -68,6 +68,26 @@ class ApprovalAgainst(BaseModel):
     decided_at: datetime
 
 
+class StaffReports(BaseModel):
+    username: str
+    reports: int
+
+
+class Alerts(BaseModel):
+    sent: int  # "a possible match" messages
+    not_mine: int  # answered "This isn't mine"
+
+
+class FailedEmail(BaseModel):
+    id: uuid.UUID
+    email: str  # masked
+    message: str  # which message, such as match_found
+    code: str  # the claim's or report's
+    reference_code: str | None  # None when it's only about a report
+    error: str | None  # the error's name
+    created_at: datetime
+
+
 class StaffMember(BaseModel):
     id: uuid.UUID
     username: str
@@ -87,4 +107,7 @@ class Overview(BaseModel):
     assisted_by_account: list[AssistedAccount]
     views_outside_claims: list[StaffViews]  # last 14 days
     approvals_against_recommendation: list[ApprovalAgainst]  # last 30 days
+    reports_by_staff: list[StaffReports]  # filed for walk-ins
+    alerts: Alerts  # last 30 days
+    failed_emails: list[FailedEmail]  # last 30 days, at most 100
     staff: list[StaffMember]

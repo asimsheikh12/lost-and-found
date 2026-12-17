@@ -27,6 +27,7 @@ from app.schemas.claims import (
     ClaimStart,
     Collector,
     Decision,
+    LinkReport,
     MyClaim,
     PassengerClaim,
     QueuedClaim,
@@ -234,6 +235,19 @@ async def staff_collector(
         await claims.set_staff_collector(
             session, claim_id, _visible(staff), body.nominated_collector_name
         )
+    except LookupError as e:
+        raise HTTPException(404, "No such claim on your counters.") from e
+    except ClaimRefused as e:
+        raise _refused(e) from e
+
+
+@router.post("/claims/{claim_id}/staff-report", status_code=204, responses={**REFUSED, **NOT_FOUND})
+async def staff_report(
+    claim_id: uuid.UUID, body: LinkReport, staff: CurrentStaff, session: Session
+):
+    """Links a walk-in's lost report to their claim by its code, or clears it."""
+    try:
+        await claims.set_report(session, claim_id, _visible(staff), staff, body.report_code)
     except LookupError as e:
         raise HTTPException(404, "No such claim on your counters.") from e
     except ClaimRefused as e:

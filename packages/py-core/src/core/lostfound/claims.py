@@ -28,7 +28,7 @@ from core.db.models import (
 )
 from core.lostfound import custody, expiry, limits, messages, reports
 from core.lostfound.categories import CATEGORIES, PROOF_LABELS
-from core.lostfound.codes import new_code, normalize_code, show_code
+from core.lostfound.codes import mask_email, new_code, normalize_code, show_code
 from core.lostfound.guards import id_last4
 from core.lostfound.search import collect_at, searchable, summary, with_counters
 from core.lostfound.transfers import is_overdue
@@ -48,12 +48,6 @@ class ClaimRefused(Exception):
         super().__init__(message)
         self.code, self.message, self.claim_id = code, message, claim_id
         self.reports = reports or []  # the choices, for which_report
-
-
-def mask_email(email: str) -> str:
-    """asha.verma@example.com -> a***@example.com: enough to tell claimants apart."""
-    name, _, domain = email.partition("@")
-    return f"{name[:1]}***@{domain}"
 
 
 def _questions(item_id: uuid.UUID, version: int):
@@ -526,6 +520,7 @@ async def staff_claim(
     counter = await session.get_one(
         ServiceCounter, item.destination_service_counter_id or item.current_service_counter_id
     )
+    report = claim.lost_report_id and await session.get(LostReport, claim.lost_report_id)
     to_answer = []
     if claim.assisted_by_staff_id and claim.status == "awaiting_answers":
         to_answer = [
@@ -536,6 +531,8 @@ async def staff_claim(
         "id": claim.id,
         "assisted": claim.assisted_by_staff_id is not None,
         "walk_in_account": mask_email(walk_in) if walk_in else None,
+        "report_code": show_code(report.report_code) if report else None,
+        "report_text": report.original_text if report else None,
         "questions_to_ask": to_answer,
         "counter_name": counter.display_name,  # where to collect, for the walk-in's slip
         "counter_phone": counter.phone,
@@ -605,6 +602,33 @@ async def set_staff_collector(
 ) -> None:
     """Staff name who will collect for a walk-in."""
     _name_collector(await assisted_claim(session, claim_id, visible), name)
+    await session.flush()
+
+
+async def set_report(
+    session: AsyncSession,
+    claim_id: uuid.UUID,
+    visible: ColumnElement[bool],
+    staff: StaffAccount,
+    typed: str | None,
+) -> None:
+    """Links the walk-in's open report to their claim by its code, so a handover resolves it, or
+    unlinks it. Never evidence that the item is theirs."""
+    claim = await assisted_claim(session, claim_id, visible)
+    if claim.status not in OPEN_CLAIM_STATUSES:
+        raise ClaimRefused("claim_closed", "This claim is closed.")
+    report_id = None
+    if typed:
+        report_id = await session.scalar(
+            select(LostReport.id).where(
+                LostReport.report_code == normalize_code(typed),
+                LostReport.transit_operator_id == staff.transit_operator_id,
+                LostReport.status == "open",
+            )
+        )
+        if report_id is None:
+            raise ClaimRefused("report_not_open", f"No open report with the code {typed}.")
+    claim.lost_report_id = report_id
     await session.flush()
 
 

@@ -26,6 +26,17 @@ function Section<T>({ title, rows, children }: { title: string; rows: T[]; child
   );
 }
 
+const MESSAGE: Record<string, string> = {
+  match_found: "possible match",
+  match_closed: "match no longer available",
+  claim_update: "claim update",
+  claim_reminder: "claim reminder",
+  item_moved: "item moved",
+  item_ready: "item ready",
+  report_expiring: "report closing soon",
+  report_expired: "report closed",
+};
+
 function ItemLink({ code }: { code: string }) {
   return (
     <Link href={`/staff/found-items/${code}`} className="font-mono underline">
@@ -152,6 +163,33 @@ export default async function SupervisorPage({ searchParams }: { searchParams: P
         {(row) => (
           <li key={`${row.username}-${row.day}`} className="py-2">
             {formatDay(row.day)} · {row.username} · {row.views} views
+          </li>
+        )}
+      </Section>
+
+      <Section title="Walk-in reports per staff member, last 30 days" rows={data.reports_by_staff}>
+        {(row) => (
+          <li key={row.username} className="py-2">
+            {row.username} · {row.reports}
+          </li>
+        )}
+      </Section>
+
+      <section className="mt-8">
+        <h2 className="text-lg font-semibold">Match alerts, last 30 days</h2>
+        <p>
+          {data.alerts.sent} sent · {data.alerts.not_mine} answered &ldquo;This isn&apos;t mine&rdquo;
+        </p>
+      </section>
+
+      <Section title="Emails that failed, last 30 days" rows={data.failed_emails}>
+        {(row) => (
+          <li key={row.id} className="py-3">
+            {row.email} · {MESSAGE[row.message] ?? row.message}
+            <p className={muted}>
+              <span className="font-mono">{row.code}</span>
+              {row.reference_code && <> on {row.reference_code}</>} · {formatDay(row.created_at)} · {row.error}
+            </p>
           </li>
         )}
       </Section>

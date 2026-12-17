@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState, useEffect, useRef } from "react";
 import { button, input, SignInFields } from "@/components/sign-in-fields";
+import { ReportFields } from "@/components/report-fields";
 import { SEARCH_TEXT_KEY } from "@/components/report-link";
 import { reportAction, type ReportFormState } from "./actions";
 
@@ -65,34 +66,7 @@ export function ReportForm({ networks, today, signedIn }: { networks: [string, s
           ))}
         </select>
       </label>
-      <label className="block font-medium">
-        What did you lose?
-        <textarea
-          ref={textRef}
-          name="text"
-          required
-          minLength={10}
-          maxLength={1000}
-          rows={5}
-          defaultValue={fields.text}
-          aria-describedby="text-hint"
-          className={input}
-        />
-      </label>
-      <p id="text-hint" className="text-sm text-neutral-600 dark:text-neutral-400">
-        Colour, brand, what was inside, any marks or stickers. Hindi or English, both are fine.
-      </p>
-      <label className="block font-medium">
-        When did you lose it?
-        <input name="lost_on" type="date" required max={today} defaultValue={fields.lost_on} aria-describedby="date-hint" className={input} />
-      </label>
-      <p id="date-hint" className="text-sm text-neutral-600 dark:text-neutral-400">
-        Not sure? Pick the earliest day it could have been.
-      </p>
-      <label className="block font-medium">
-        Station, line or train (optional)
-        <input name="lost_location" maxLength={200} defaultValue={fields.lost_location} className={input} />
-      </label>
+      <ReportFields fields={fields} today={today} textRef={textRef} />
       <p>Check your report before you send it. It can&apos;t be changed afterwards.</p>
       <SignInFields state={state} pending={pending} confirmLabel="Confirm and send my report" />
       {state.stage === "start" && (

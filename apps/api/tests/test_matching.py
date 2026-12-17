@@ -289,7 +289,7 @@ async def test_a_pair_that_closes_while_the_model_answers_is_not_saved(
 
     async def closed_meanwhile(pair):
         if closes == "report":
-            await reports.withdraw_report(db_session, report.id, world.asha)
+            await reports.withdraw_report(db_session, report.id, reports.sent_by(world.asha))
         else:
             missing = update(FoundItem).values(missing_from_shelf_at=NOW)
             await db_session.execute(missing, execution_options={"synchronize_session": False})
@@ -338,7 +338,7 @@ async def test_withdrawing_a_report_closes_its_open_pairs_only(db_session, world
         pair = MatchCandidate(found_item_id=item.id, lost_report_id=report.id, status=status)
         await factories.add(db_session, pair)
 
-    await reports.withdraw_report(db_session, report.id, world.asha)
+    await reports.withdraw_report(db_session, report.id, reports.sent_by(world.asha))
 
     statuses = await db_session.scalars(select(MatchCandidate.status))
     assert sorted(statuses) == ["closed_report_ended", "closed_report_ended", "dismissed_by_staff"]
@@ -408,7 +408,7 @@ async def test_a_report_withdrawn_during_the_save_keeps_no_open_pair(db_engine, 
     async def withdraw():
         await asyncio.sleep(0.1)
         async with AsyncSession(db_engine) as session:
-            await reports.withdraw_report(session, report.id, account)
+            await reports.withdraw_report(session, report.id, reports.sent_by(account))
             await session.commit()
 
     await asyncio.gather(save(), withdraw())
@@ -427,7 +427,7 @@ async def test_a_pair_that_closes_while_staff_confirm_sends_no_alert(db_engine, 
 
     async def withdraw():
         async with AsyncSession(db_engine) as session:
-            await reports.withdraw_report(session, report.id, account)
+            await reports.withdraw_report(session, report.id, reports.sent_by(account))
             await asyncio.sleep(0.3)
             await session.commit()
 

@@ -1961,6 +1961,82 @@
         }
       }
     },
+    "/claims/{claim_id}/staff-report": {
+      "post": {
+        "tags": [
+          "claims"
+        ],
+        "summary": "Staff Report",
+        "description": "Links a walk-in's lost report to their claim by its code, or clears it.",
+        "operationId": "claims-staff_report",
+        "parameters": [
+          {
+            "name": "claim_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Claim Id"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkReport"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "Refused, with a typed code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such claim of yours"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/claims/{claim_id}/walk-in-code": {
       "post": {
         "tags": [
@@ -3035,6 +3111,392 @@
         }
       }
     },
+    "/lost-reports/assisted": {
+      "post": {
+        "tags": [
+          "lost reports"
+        ],
+        "summary": "File For Walk In",
+        "description": "A report for someone without a phone or email, on your own operator.",
+        "operationId": "lost reports-file_for_walk_in",
+        "parameters": [
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WalkInReport"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportCreated"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/lost-reports/lookup": {
+      "get": {
+        "tags": [
+          "lost reports"
+        ],
+        "summary": "Lookup",
+        "description": "Any report of your operator by its code, ignoring letter case and dashes.",
+        "operationId": "lost reports-lookup",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20,
+              "title": "Code"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffReport"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not an active walk-in report of your operator"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/lost-reports/{report_id}/staff-renew": {
+      "post": {
+        "tags": [
+          "lost reports"
+        ],
+        "summary": "Staff Renew",
+        "description": "Extends a walk-in's report, once.",
+        "operationId": "lost reports-staff_renew",
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Report Id"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not an active walk-in report of your operator"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/lost-reports/{report_id}/staff-withdraw": {
+      "post": {
+        "tags": [
+          "lost reports"
+        ],
+        "summary": "Staff Withdraw",
+        "operationId": "lost reports-staff_withdraw",
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Report Id"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not an active walk-in report of your operator"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/lost-reports/{report_id}/attach-email/code": {
+      "post": {
+        "tags": [
+          "lost reports"
+        ],
+        "summary": "Attach Email Code",
+        "description": "Emails a code to the walk-in, who reads it out to get this report's alerts.",
+        "operationId": "lost reports-attach_email_code",
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Report Id"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassengerCodeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not an active walk-in report of your operator"
+          },
+          "429": {
+            "description": "Too many codes"
+          },
+          "503": {
+            "description": "Email down"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/lost-reports/{report_id}/attach-email": {
+      "post": {
+        "tags": [
+          "lost reports"
+        ],
+        "summary": "Attach Email",
+        "description": "Gives the report to the account once the code checks out. Signs nobody in.",
+        "operationId": "lost reports-attach_email",
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Report Id"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassengerVerify"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not an active walk-in report of your operator"
+          },
+          "401": {
+            "description": "Wrong or expired code"
+          },
+          "409": {
+            "description": "The account is over a report limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/notifications": {
       "get": {
         "tags": [
@@ -3408,6 +3870,24 @@
         ],
         "title": "Alert",
         "description": "One alert on /me."
+      },
+      "Alerts": {
+        "properties": {
+          "sent": {
+            "type": "integer",
+            "title": "Sent"
+          },
+          "not_mine": {
+            "type": "integer",
+            "title": "Not Mine"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sent",
+          "not_mine"
+        ],
+        "title": "Alerts"
       },
       "AnswerIn": {
         "properties": {
@@ -4160,6 +4640,65 @@
         "title": "DraftOut",
         "description": "A draft as staff review it. Hidden details are here, so every listing is logged."
       },
+      "FailedEmail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "reference_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Code"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "message",
+          "code",
+          "reference_code",
+          "error",
+          "created_at"
+        ],
+        "title": "FailedEmail"
+      },
       "FlaggedAccount": {
         "properties": {
           "id": {
@@ -4593,6 +5132,20 @@
         "title": "ItemSummary",
         "description": "A found item as passengers see it. Only public fields: never hidden details or photos."
       },
+      "LinkReport": {
+        "properties": {
+          "report_code": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Report Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "report_code"
+        ],
+        "title": "LinkReport"
+      },
       "MyClaim": {
         "properties": {
           "id": {
@@ -4863,6 +5416,23 @@
             "type": "array",
             "title": "Approvals Against Recommendation"
           },
+          "reports_by_staff": {
+            "items": {
+              "$ref": "#/components/schemas/StaffReports"
+            },
+            "type": "array",
+            "title": "Reports By Staff"
+          },
+          "alerts": {
+            "$ref": "#/components/schemas/Alerts"
+          },
+          "failed_emails": {
+            "items": {
+              "$ref": "#/components/schemas/FailedEmail"
+            },
+            "type": "array",
+            "title": "Failed Emails"
+          },
           "staff": {
             "items": {
               "$ref": "#/components/schemas/StaffMember"
@@ -4883,6 +5453,9 @@
           "assisted_by_account",
           "views_outside_claims",
           "approvals_against_recommendation",
+          "reports_by_staff",
+          "alerts",
+          "failed_emails",
           "staff"
         ],
         "title": "Overview"
@@ -5316,11 +5889,6 @@
       },
       "ReportIn": {
         "properties": {
-          "transit_operator_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Transit Operator Id"
-          },
           "text": {
             "type": "string",
             "maxLength": 1000,
@@ -5337,15 +5905,97 @@
             "maxLength": 200,
             "title": "Lost Location",
             "default": ""
+          },
+          "transit_operator_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Transit Operator Id"
           }
         },
         "type": "object",
         "required": [
-          "transit_operator_id",
           "text",
-          "lost_on"
+          "lost_on",
+          "transit_operator_id"
         ],
-        "title": "ReportIn"
+        "title": "ReportIn",
+        "description": "The same from a passenger, who says which network."
+      },
+      "ReportMatch": {
+        "properties": {
+          "reference_code": {
+            "type": "string",
+            "title": "Reference Code"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "category_slug": {
+            "type": "string",
+            "title": "Category Slug"
+          },
+          "handed_in_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Handed In At"
+          },
+          "counter_name": {
+            "type": "string",
+            "title": "Counter Name"
+          },
+          "in_transit": {
+            "type": "boolean",
+            "title": "In Transit"
+          },
+          "open_status": {
+            "type": "string",
+            "title": "Open Status"
+          },
+          "location_note": {
+            "type": "string",
+            "title": "Location Note"
+          },
+          "map_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Map Url"
+          },
+          "staff_locating": {
+            "type": "boolean",
+            "title": "Staff Locating"
+          },
+          "delayed": {
+            "type": "boolean",
+            "title": "Delayed"
+          },
+          "at_my_counter": {
+            "type": "boolean",
+            "title": "At My Counter"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reference_code",
+          "summary",
+          "category_slug",
+          "handed_in_at",
+          "counter_name",
+          "in_transit",
+          "open_status",
+          "location_note",
+          "map_url",
+          "staff_locating",
+          "delayed",
+          "at_my_counter"
+        ],
+        "title": "ReportMatch"
       },
       "RequestProof": {
         "properties": {
@@ -5511,6 +6161,28 @@
             ],
             "title": "Walk In Account"
           },
+          "report_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Code"
+          },
+          "report_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Text"
+          },
           "questions_to_ask": {
             "items": {
               "$ref": "#/components/schemas/QuestionToAsk"
@@ -5673,6 +6345,8 @@
           "id",
           "assisted",
           "walk_in_account",
+          "report_code",
+          "report_text",
           "questions_to_ask",
           "counter_name",
           "counter_phone",
@@ -6005,6 +6679,157 @@
         ],
         "title": "StaffMember"
       },
+      "StaffReport": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "report_code": {
+            "type": "string",
+            "title": "Report Code"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "lost_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lost On"
+          },
+          "lost_location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lost Location"
+          },
+          "filed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Filed At"
+          },
+          "closes_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Closes At"
+          },
+          "filed_by_staff": {
+            "type": "boolean",
+            "title": "Filed By Staff"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "can_renew": {
+            "type": "boolean",
+            "title": "Can Renew"
+          },
+          "counter_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counter Name"
+          },
+          "counter_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counter Phone"
+          },
+          "help_contact": {
+            "type": "string",
+            "title": "Help Contact"
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/ReportMatch"
+            },
+            "type": "array",
+            "title": "Matches"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "report_code",
+          "status",
+          "text",
+          "lost_on",
+          "lost_location",
+          "filed_at",
+          "closes_at",
+          "filed_by_staff",
+          "email",
+          "can_renew",
+          "counter_name",
+          "counter_phone",
+          "help_contact",
+          "matches"
+        ],
+        "title": "StaffReport",
+        "description": "A report staff looked up by its code."
+      },
+      "StaffReports": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "reports": {
+            "type": "integer",
+            "title": "Reports"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "reports"
+        ],
+        "title": "StaffReports"
+      },
       "StaffViews": {
         "properties": {
           "username": {
@@ -6334,6 +7159,34 @@
           "email"
         ],
         "title": "WalkInCode"
+      },
+      "WalkInReport": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 10,
+            "title": "Text"
+          },
+          "lost_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Lost On"
+          },
+          "lost_location": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Lost Location",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "lost_on"
+        ],
+        "title": "WalkInReport",
+        "description": "What staff type for someone at the counter. The operator is the staff member's own."
       },
       "WalkInVerify": {
         "properties": {

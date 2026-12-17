@@ -106,6 +106,15 @@ export async function staffCollectorAction(claimId: string, formData: FormData) 
   done(claimId, response, error);
 }
 
+export async function staffReportAction(claimId: string, formData: FormData) {
+  await requireStaff();
+  const { response, error } = await (await serverApi()).POST("/claims/{claim_id}/staff-report", {
+    params: { path: { claim_id: claimId } },
+    body: { report_code: formText(formData.get("report_code")) },
+  });
+  done(claimId, response, error);
+}
+
 export async function walkInCodeAction(claimId: string, formData: FormData) {
   await requireStaff();
   const email = formText(formData.get("email"));

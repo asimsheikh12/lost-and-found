@@ -1,5 +1,5 @@
 """Claim codes (C-K7Q-3MP) and report codes (R-4MX-9TP). Random, so nobody can step through them,
-and never evidence of ownership."""
+and never evidence of ownership. Also how staff see an email."""
 
 import secrets
 from typing import Literal
@@ -29,3 +29,9 @@ async def new_code(
         code = prefix + "".join(secrets.choice(_ALPHABET) for _ in range(6))
         if await session.scalar(select(column).where(column == code)) is None:
             return code
+
+
+def mask_email(email: str) -> str:
+    """asha.verma@example.com -> a***@example.com: enough to tell claimants apart."""
+    name, _, domain = email.partition("@")
+    return f"{name[:1]}***@{domain}"

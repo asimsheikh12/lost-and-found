@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { serverApi } from "@/lib/api";
 import { formatDay } from "@/lib/format";
 import { requireStaff } from "@/lib/staff-session";
-import { PrintButton } from "./print-button";
+import { PrintButton } from "@/components/print-button";
 
 /** The walk-in's slip: the claim code and what to bring, so "come back with more proof" reaches
  * someone without a phone. Shows nothing secret: no answers, no hidden details. */

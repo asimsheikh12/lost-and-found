@@ -51,6 +51,10 @@ class WalkInVerify(BaseModel):
     code: str = Field(pattern=r"^\d{6}$")
 
 
+class LinkReport(BaseModel):
+    report_code: Annotated[str, StringConstraints(strip_whitespace=True, max_length=20)]  # or ""
+
+
 class QuestionToAsk(BaseModel):
     id: uuid.UUID
     text: str
@@ -163,6 +167,8 @@ class StaffClaim(BaseModel):
     id: uuid.UUID
     assisted: bool  # a claim staff run for a walk-in
     walk_in_account: str | None  # masked email, once the walk-in entered a code
+    report_code: str | None  # the lost report a handover resolves
+    report_text: str | None
     questions_to_ask: list[QuestionToAsk]  # an assisted claim waiting for answers: read them out
     counter_name: str  # where to collect: the destination while in transit
     counter_phone: str

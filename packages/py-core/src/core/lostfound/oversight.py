@@ -1,9 +1,6 @@
 """The supervisor page (CAPSTONE_ARCHITECTURE.md section 14, GET /supervisor/overview): lists a
 supervisor reads to spot stuck items and misuse, scoped to their operator. Nothing here decides
 anything by itself; a person reads the lists.
-
-shortcut: staff-filed reports, "This isn't mine" counts and failed notifications join these lists
-with reports and the notifier (milestone 4).
 """
 
 import uuid
@@ -21,12 +18,14 @@ from core.db.models import (
     AccessEvent,
     Claim,
     FoundItem,
+    LostReport,
+    MatchCandidate,
+    Notification,
     PublicAccount,
     ServiceCounter,
     StaffAccount,
 )
-from core.lostfound.claims import mask_email
-from core.lostfound.codes import show_code
+from core.lostfound.codes import mask_email, show_code
 
 Visible = Callable[[Any], ColumnElement[bool]]  # scopes a counter column to the supervisor
 
@@ -37,6 +36,9 @@ _going = aliased(ServiceCounter)
 AGAINST_RECOMMENDATION = ("unlikely_owner", "needs_more_proof", "manual_check")
 VIEWS_DAYS = 14  # hidden-detail views outside a claim, per staff member per day
 APPROVALS_DAYS = 30
+REPORTS_DAYS = 30  # walk-in reports per staff member
+ALERTS_DAYS = 30  # alerts passengers ruled out, and emails that never went out
+FAILED_SHOWN = 100  # a mail outage can fail every email at once
 
 
 async def overview(
@@ -56,6 +58,9 @@ async def overview(
         "assisted_by_account": await _assisted_by_account(session, on_shelf),
         "views_outside_claims": await _views(session, on_shelf, now),
         "approvals_against_recommendation": await _approvals(session, on_shelf, now),
+        "reports_by_staff": await _reports_by_staff(session, operator_id, now),
+        "alerts": await _alerts(session, on_shelf, now),
+        "failed_emails": await _failed_emails(session, on_shelf, operator_id, now),
         "staff": await _staff(session, operator_id),
     }
 
@@ -241,6 +246,96 @@ async def _approvals(
             "decided_at": claim.closed_at,
         }
         for claim, username, ref in rows
+    ]
+
+
+async def _reports_by_staff(
+    session: AsyncSession, operator_id: uuid.UUID, now: datetime
+) -> list[dict[str, Any]]:
+    """Reports filed for walk-ins lately. They have no limit per person, so a person reads this."""
+    reports = func.count(LostReport.id)
+    rows = await session.execute(
+        select(StaffAccount.username, reports)
+        .join(LostReport, LostReport.filed_by_staff_id == StaffAccount.id)
+        .where(
+            StaffAccount.transit_operator_id == operator_id,
+            LostReport.created_at > now - timedelta(days=REPORTS_DAYS),
+        )
+        .group_by(StaffAccount.id)
+        .order_by(reports.desc())
+    )
+    return [{"username": u, "reports": n} for u, n in rows]
+
+
+async def _alerts(
+    session: AsyncSession, on_shelf: ColumnElement[bool], now: datetime
+) -> dict[str, int]:
+    """Match alerts sent, and how many of them the passenger answered with "This isn't mine"."""
+    sent, not_mine = (
+        await session.execute(
+            select(
+                func.count(),
+                func.count().filter(MatchCandidate.status == "dismissed_by_reporter"),
+            )
+            .select_from(Notification)
+            .join(MatchCandidate, MatchCandidate.id == Notification.match_candidate_id)
+            .join(FoundItem, FoundItem.id == MatchCandidate.found_item_id)
+            .where(
+                on_shelf,
+                Notification.message_template == "match_found",
+                Notification.channel == "in_app",  # each message has one row per channel
+                Notification.created_at > now - timedelta(days=ALERTS_DAYS),
+            )
+        )
+    ).one()
+    return {"sent": sent, "not_mine": not_mine}
+
+
+async def _failed_emails(
+    session: AsyncSession, on_shelf: ColumnElement[bool], operator_id: uuid.UUID, now: datetime
+) -> list[dict[str, Any]]:
+    """Emails given up on after the last try, newest first. The passenger still has the message on
+    their own page, but may not know to look."""
+    rows = await session.execute(
+        select(
+            Notification,
+            PublicAccount.email,
+            Claim.claim_code,
+            LostReport.report_code,
+            FoundItem.reference_code,
+        )
+        .join(PublicAccount, PublicAccount.id == Notification.public_account_id)
+        .outerjoin(Claim, Claim.id == Notification.claim_id)
+        .outerjoin(MatchCandidate, MatchCandidate.id == Notification.match_candidate_id)
+        .outerjoin(
+            LostReport,
+            LostReport.id
+            == func.coalesce(Notification.lost_report_id, MatchCandidate.lost_report_id),
+        )
+        .outerjoin(
+            FoundItem,
+            FoundItem.id == func.coalesce(Claim.found_item_id, MatchCandidate.found_item_id),
+        )
+        .where(
+            or_(on_shelf, LostReport.transit_operator_id == operator_id),
+            Notification.channel == "email",
+            Notification.delivery_status == "failed",
+            Notification.created_at > now - timedelta(days=ALERTS_DAYS),
+        )
+        .order_by(Notification.created_at.desc())
+        .limit(FAILED_SHOWN)
+    )
+    return [
+        {
+            "id": row.id,
+            "email": mask_email(email),
+            "message": row.message_template,
+            "code": show_code(claim_code or report_code),
+            "reference_code": ref,
+            "error": row.last_error,
+            "created_at": row.created_at,
+        }
+        for row, email, claim_code, report_code, ref in rows
     ]
 
 

@@ -14,6 +14,7 @@ import {
   rejectAction,
   requestProofAction,
   staffCollectorAction,
+  staffReportAction,
   verifyWalkInAction,
   walkInCodeAction,
 } from "./actions";
@@ -123,16 +124,31 @@ export default async function StaffClaimPage({
             <input name="nominated_collector_name" maxLength={100} defaultValue={claim.nominated_collector_name ?? ""} placeholder="Name on their photo ID" aria-label="Name of the person collecting" className="min-w-0 flex-1 rounded-lg border border-neutral-500 px-3 py-2" />
             <button className="rounded-lg border border-neutral-500 px-4 py-2 font-medium">Save</button>
           </form>
+          <h2 className="mt-5 text-lg font-semibold">Their lost report (optional)</h2>
+          <p className="mt-1 text-sm">
+            {claim.report_code
+              ? `Linked to ${claim.report_code}: "${claim.report_text}". Handing the item over closes it as found.`
+              : "If they reported it lost, type the report code so handing the item over closes the report."}
+          </p>
+          <form action={staffReportAction.bind(null, claim.id)} className="mt-2 flex gap-2">
+            <input name="report_code" maxLength={20} defaultValue={claim.report_code ?? ""} placeholder="R-4MX-9TP" aria-label="Report code" autoCapitalize="characters" className="min-w-0 flex-1 rounded-lg border border-neutral-500 px-3 py-2 font-mono" />
+            <button className="rounded-lg border border-neutral-500 px-4 py-2 font-medium">Save report</button>
+          </form>
           {!claim.walk_in_account && (
             <>
               <h2 className="mt-5 text-lg font-semibold">Record their account (optional)</h2>
               <p className="mt-1 text-sm">If they have an email, send a code and type the code they read out. This doesn&apos;t sign them in or show them this claim.</p>
               {codeSent ? (
-                <form action={verifyWalkInAction.bind(null, claim.id)} className="mt-2 flex gap-2">
-                  <input type="hidden" name="email" value={codeSent} />
-                  <input name="code" required inputMode="numeric" placeholder="6-digit code" aria-label={`Code sent to ${codeSent}`} className="min-w-0 flex-1 rounded-lg border border-neutral-500 px-3 py-2 font-mono" />
-                  <button className="rounded-lg border border-neutral-500 px-4 py-2 font-medium">Check</button>
-                </form>
+                <>
+                  <form action={verifyWalkInAction.bind(null, claim.id)} className="mt-2 flex gap-2">
+                    <input type="hidden" name="email" value={codeSent} />
+                    <input name="code" required inputMode="numeric" placeholder="6-digit code" aria-label={`Code sent to ${codeSent}`} className="min-w-0 flex-1 rounded-lg border border-neutral-500 px-3 py-2 font-mono" />
+                    <button className="rounded-lg border border-neutral-500 px-4 py-2 font-medium">Check</button>
+                  </form>
+                  <Link href={`/staff/claims/${claim.id}`} className="mt-2 inline-block text-sm underline">
+                    Send a new code or change the email
+                  </Link>
+                </>
               ) : (
                 <form action={walkInCodeAction.bind(null, claim.id)} className="mt-2 flex gap-2">
                   <input name="email" type="email" required placeholder="their@email.com" aria-label="Their email" className="min-w-0 flex-1 rounded-lg border border-neutral-500 px-3 py-2" />
