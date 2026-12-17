@@ -136,6 +136,16 @@ async def match_lost_report(session: AsyncSession, report_id: uuid.UUID) -> None
     )
     if report is None:
         return
+    best = await likely_items(session, report)
+    items = {
+        i.id: i for i in await session.scalars(select(FoundItem).where(FoundItem.id.in_(best)))
+    }
+    await _check(session, report, [_Pair(items[i], report, s) for i, s in best.items()])
+
+
+async def likely_items(session: AsyncSession, report: LostReport) -> dict[uuid.UUID, float]:
+    """The items an indexed report is checked against, best first. evals/lostfound/run.py measures
+    how often the right one is near the top."""
     could_match = and_(
         searchable(),
         FoundItem.current_service_counter_id.in_(
@@ -146,15 +156,11 @@ async def match_lost_report(session: AsyncSession, report_id: uuid.UUID) -> None
         FoundItem.handed_in_at >= compared_from(report),
         FoundItem.handed_in_at <= report.created_at,
         ~exists().where(
-            MatchCandidate.lost_report_id == report_id, MatchCandidate.found_item_id == FoundItem.id
+            MatchCandidate.lost_report_id == report.id, MatchCandidate.found_item_id == FoundItem.id
         ),
     )
     query = await any_word(session, report.search_text or "")
-    best = _best(await hybrid(session, FoundItem, could_match, query, report.embedding))
-    items = {
-        i.id: i for i in await session.scalars(select(FoundItem).where(FoundItem.id.in_(best)))
-    }
-    await _check(session, report, [_Pair(items[i], report, s) for i, s in best.items()])
+    return _best(await hybrid(session, FoundItem, could_match, query, report.embedding))
 
 
 async def _ask_model(pair: _Pair) -> _Check:

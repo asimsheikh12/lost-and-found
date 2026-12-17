@@ -1,4 +1,4 @@
-.PHONY: setup services migrate seed revision dev test lint gen
+.PHONY: setup services migrate seed revision dev test lint gen eval
 
 setup:            ## install all JS and Python deps
 	pnpm install
@@ -27,6 +27,9 @@ test:
 
 lint:
 	pnpm lint && pnpm typecheck
+
+eval:             ## score lost reports with the real model; args=--no-model is free
+	cd apps/api && PYTHONPATH=. uv run python ../../evals/lostfound/run.py $(args)
 
 gen:              ## regenerate the TS client after changing API schemas
 	pnpm gen:client
