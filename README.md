@@ -70,7 +70,7 @@ The first embedding call downloads the FastEmbed model (about 70 MB) into the te
 | `pnpm db:migrate` / `make migrate` | applies Alembic migrations to `DATABASE_URL` |
 | `pnpm db:revision "add users"` | autogenerates a migration from changes in `core/db/models.py` |
 | `pnpm gen:client` | exports the API's OpenAPI schema and regenerates `packages/api-client/src/schema.d.ts` |
-| `docker compose up --build` | runs the whole stack in containers; a one-off `migrate` service applies migrations before the api and worker start |
+| `docker compose up --build` | runs the whole stack in containers; a one-off `migrate` service applies migrations before the api and worker start. Open https://localhost: Caddy serves it with a certificate from its own local authority, so the browser warns until you trust it. On a server, point the domain's DNS at it, open ports 80 and 443, and set `SITE_ADDRESS` to the domain; Caddy gets a real certificate by itself |
 
 Run `pnpm gen:client` whenever you change a Pydantic schema in `apps/api/app/schemas`. CI fails if the generated client is out of date.
 

@@ -7,7 +7,8 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: app
-    ports: ["5432:5432"]
+    # This machine only: the password is the well-known default.
+    ports: ["127.0.0.1:5432:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
@@ -16,7 +17,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    ports: ["6379:6379"]
+    ports: ["127.0.0.1:6379:6379"]  # no password, so this machine only
 
   # Applies Alembic migrations and creates the checkpointer tables, then exits.
   # api and worker start after it succeeds.
@@ -60,9 +61,23 @@ services:
       context: .
       dockerfile: apps/web/Dockerfile
       args: { API_INTERNAL_URL: "http://api:8000" }
-    ports: ["3000:3000"]
+    # Visitors come in through the proxy. A request sent here directly could carry a made-up
+    # X-Forwarded-For, so this port is published to this machine only.
+    ports: ["127.0.0.1:3000:3000"]
     depends_on: [api]
+
+  # HTTPS in front of the web app: see Caddyfile. Set SITE_ADDRESS to the domain in production.
+  proxy:
+    image: caddy:2-alpine
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data  # certificates: lose them and every restart asks Let's Encrypt again
+    ports: ["80:80", "443:443"]
+    depends_on: [web]
 
 volumes:
   pgdata:
   photos:
+  caddy_data:

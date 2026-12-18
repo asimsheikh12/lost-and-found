@@ -1,0 +1,11 @@
+# The only door in from the internet. Caddy gets an HTTPS certificate for SITE_ADDRESS by itself
+# (from Let's Encrypt for a real domain, from its own local authority for localhost) and
+# redirects http to https. The sign-in cookies are marked Secure, so they need it.
+{$SITE_ADDRESS:localhost} {
+	encode zstd gzip
+	# Browsers that have been here once use https even when someone types http.
+	header Strict-Transport-Security "max-age=31536000"
+	# Caddy drops any X-Forwarded-For a visitor sends and writes the address it saw, so nobody
+	# can dodge the per-address limits with a made-up one.
+	reverse_proxy web:3000
+}
