@@ -29,6 +29,8 @@ from core.db.models import EMBEDDING_DIM
 from core.lostfound import search
 from core.lostfound.assistant import build_assistant
 
+ONE_TEST_RUN_AT_A_TIME = 7_420_001  # any number no other code locks on
+
 
 @pytest.fixture(scope="session")
 def database_url():
@@ -42,15 +44,19 @@ def database_url():
 
     server = url.set(drivername="postgresql", database="postgres")
     with psycopg.connect(server.render_as_string(hide_password=False), autocommit=True) as conn:
+        # One run at a time: runs share this database and Redis database 15, and a second run would
+        # drop the database under the first. Postgres frees the lock when this connection closes,
+        # even if the run is killed.
+        conn.execute("SELECT pg_advisory_lock(%s)", (ONE_TEST_RUN_AT_A_TIME,))
         conn.execute(f'DROP DATABASE IF EXISTS "{test_db}" WITH (FORCE)')
         conn.execute(f'CREATE DATABASE "{test_db}"')
 
-    with pytest.MonkeyPatch.context() as mp:
-        mp.setenv("DATABASE_URL", test_url)
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setenv("DATABASE_URL", test_url)
+            get_settings.cache_clear()
+            migrate_module.main()
+            yield test_url
         get_settings.cache_clear()
-        migrate_module.main()
-        yield test_url
-    get_settings.cache_clear()
 
 
 @pytest.fixture(scope="session")
