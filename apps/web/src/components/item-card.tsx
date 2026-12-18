@@ -1,18 +1,57 @@
-import Link from "next/link";
 import type { Schemas } from "@repo/api-client";
+import { Backpack, ChevronRight, Gem, IdCard, KeyRound, Laptop, type LucideIcon, Milk, Package, Shirt, Smartphone, Truck, Umbrella, Wallet } from "lucide-react";
+import Link from "next/link";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
 import { formatDay } from "@/lib/format";
+import { OpenBadge } from "./passenger-info";
+
+const ICON: Record<string, LucideIcon> = {
+  phone: Smartphone,
+  wallet: Wallet,
+  bag: Backpack,
+  keys: KeyRound,
+  id_document: IdCard,
+  laptop: Laptop,
+  bottle: Milk,
+  umbrella: Umbrella,
+  clothing: Shirt,
+  jewellery: Gem,
+};
 
 /** A found item in a list: search results and the report assistant's. */
 export function ItemCard({ item }: { item: Schemas["ItemSummary"] }) {
+  const Icon = ICON[item.category_slug] ?? Package;
   return (
-    <li className="rounded-lg border border-neutral-300 p-4 dark:border-neutral-700">
-      <Link href={`/items/${item.reference_code}`} className="font-medium underline">
-        {item.summary}
+    <li>
+      <Link href={`/items/${item.reference_code}`} className="group block rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+        <Card className="transition-all group-hover:-translate-y-0.5 group-hover:shadow-lg group-hover:shadow-foreground/5 group-hover:ring-sky-ink/30">
+          <CardContent className="flex items-center gap-4">
+            <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-accent text-accent-foreground">
+              <Icon className="size-6" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="font-medium text-base group-hover:text-primary">{item.summary}</p>
+              <div className="mt-1.5 flex flex-wrap items-center gap-2 text-muted-foreground">
+                {item.in_transit ? (
+                  <Badge variant="secondary" className="gap-1">
+                    <Truck /> On its way to {item.counter_name}
+                  </Badge>
+                ) : (
+                  <>
+                    <span>{item.counter_name}</span>
+                    <OpenBadge status={item.open_status} />
+                  </>
+                )}
+              </div>
+              <p className="mt-1.5 text-xs text-muted-foreground">
+                Handed in {formatDay(item.handed_in_at)} · Ref {item.reference_code}
+              </p>
+            </div>
+            <ChevronRight className="size-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+          </CardContent>
+        </Card>
       </Link>
-      <p className="mt-1 text-sm">{item.in_transit ? `On its way to ${item.counter_name}` : `${item.counter_name} · ${item.open_status}`}</p>
-      <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
-        Handed in {formatDay(item.handed_in_at)} · Ref {item.reference_code}
-      </p>
     </li>
   );
 }
