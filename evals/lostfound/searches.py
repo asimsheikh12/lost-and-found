@@ -10,7 +10,9 @@ demo item each, in other words than its own, and 30 are for things nobody handed
 has to come back itself: an identical one at another counter doesn't count.
 
 Quality compares keywords alone, meaning (vectors) alone, and both, which is what the app does.
-Speed starts the real API on the same data and times GET /search, with every query sent 5 times.
+Speed starts the real API on the same data and times GET /search, with every query sent 5 times:
+once with the words alone, and once with the right item's network and its hand-in day as the day
+lost, as a passenger who fills in both would send them.
 
 The data is synthetic. Uses its own throwaway database, `<name>_eval`, and Redis database 13.
 """
@@ -37,7 +39,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app import seed
 from core.config import get_settings
-from core.db.models import FoundItem
+from core.db.models import FoundItem, ServiceCounter
 from core.llm import get_embeddings
 from core.lostfound import indexing
 from core.lostfound.hours import IST
@@ -46,6 +48,7 @@ from core.lostfound.search import hybrid, searchable
 SEARCHES = [json.loads(x) for x in (HERE / "datasets/searches.jsonl").read_text().splitlines()]
 PORT, REPEATS, VISITORS = 8013, 5, 20
 WAYS = ("Keywords only", "Meaning only", "Both (the app)")
+FILTERS: dict[str, dict[str, str]] = {}  # query -> its right item's network and day, from quality()
 
 
 async def ranks(session: AsyncSession, query: str, item: FoundItem | None) -> dict[str, int | None]:
@@ -84,6 +87,11 @@ async def quality() -> list[str]:
             item = None
             if line := search["inventory_line"]:
                 [item] = [i for i in rows if is_row(i, INVENTORY[line - 1])]
+                counter = await session.get(ServiceCounter, item.current_service_counter_id)
+                FILTERS[search["query"]] = {
+                    "operator_id": str(counter.transit_operator_id),
+                    "lost_on": item.handed_in_at.astimezone(IST).date().isoformat(),
+                }
             results.append((search, await ranks(session, search["query"], item)))
     await engine.dispose()
 
@@ -108,8 +116,10 @@ async def quality() -> list[str]:
     return table
 
 
-async def timings(send: Callable[[str], Awaitable[float]], at_once: int) -> list[float]:
-    queue = [s["query"] for s in SEARCHES] * REPEATS
+async def timings(
+    send: Callable[[str], Awaitable[float]], at_once: int, queries: list[str]
+) -> list[float]:
+    queue = queries * REPEATS
     seconds: list[float] = []
 
     async def visitor() -> None:
@@ -135,7 +145,10 @@ def speed() -> list[str]:
 
 
 async def time_searches() -> list[str]:
-    table = ["| Visitors at once | Half are under | 95% are under | Slowest |", "|---|---|---|---|"]
+    table = [
+        "| Visitors at once | Network and day | Half are under | 95% are under | Slowest |",
+        "|---|---|---|---|---|",
+    ]
     async with httpx.AsyncClient(base_url=f"http://127.0.0.1:{PORT}", timeout=60) as client:
         for _ in range(120):  # it loads the embedding model before it answers
             try:
@@ -144,16 +157,20 @@ async def time_searches() -> list[str]:
             except httpx.TransportError:
                 await asyncio.sleep(0.5)
 
-        async def send(query: str) -> float:
-            start = time.perf_counter()
-            (await client.get("/search", params={"q": query})).raise_for_status()
-            return time.perf_counter() - start
+        for filtered in (False, True):
 
-        for at_once in (1, VISITORS):
-            took = await timings(send, at_once)
-            p50, p95 = (took[math.ceil(len(took) * p) - 1] for p in (0.5, 0.95))
-            cells = " | ".join(f"{s * 1000:.0f} ms" for s in (p50, p95, took[-1]))
-            table.append(f"| {at_once} | {cells} |")
+            async def send(query: str, filtered: bool = filtered) -> float:
+                params = {"q": query} | (FILTERS[query] if filtered else {})
+                start = time.perf_counter()
+                (await client.get("/search", params=params)).raise_for_status()
+                return time.perf_counter() - start
+
+            queries = list(FILTERS) if filtered else [s["query"] for s in SEARCHES]
+            for at_once in (1, VISITORS):
+                took = await timings(send, at_once, queries)
+                p50, p95 = (took[math.ceil(len(took) * p) - 1] for p in (0.5, 0.95))
+                cells = " | ".join(f"{s * 1000:.0f} ms" for s in (p50, p95, took[-1]))
+                table.append(f"| {at_once} | {'yes' if filtered else 'no'} | {cells} |")
     return table
 
 
