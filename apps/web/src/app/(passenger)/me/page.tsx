@@ -1,5 +1,8 @@
+import { UserRound } from "lucide-react";
 import Link from "next/link";
 import { ConfirmButton } from "@/components/confirm-button";
+import { buttonVariants } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { serverApi } from "@/lib/api";
 import { getPassenger } from "@/lib/passenger-session";
 import { deleteAccountAction, openAlertAction, renewReportAction, withdrawReportAction } from "./actions";
@@ -46,13 +49,25 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
             Your account is deleted.
           </p>
         )}
-        <p className="mt-2">
-          You&apos;ll sign in with your email when you claim an item or report one lost.{" "}
-          <Link href="/" className="underline">
-            Search for what you lost
-          </Link>
-          .
-        </p>
+        <Card className="mt-6">
+          <CardContent className="flex flex-col items-center py-8 text-center">
+            <span className="grid size-14 place-items-center rounded-2xl bg-accent text-accent-foreground">
+              <UserRound className="size-7" />
+            </span>
+            <p className="mt-4 text-lg font-medium">Nothing here yet</p>
+            <p className="mt-1 max-w-md text-muted-foreground">
+              You&apos;ll sign in with your email when you claim an item or report one lost. Your claims and reports then show up here.
+            </p>
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
+              <Link href="/" className={buttonVariants({ size: "lg" })}>
+                Search for what you lost
+              </Link>
+              <Link href="/report" className={buttonVariants({ variant: "outline", size: "lg" })}>
+                Report it lost
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
       </article>
     );
   }
@@ -67,7 +82,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
   return (
     <article className="py-8">
       <h1 className="text-2xl font-semibold">Your items</h1>
-      <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">Signed in as {passenger.email}</p>
+      <p className="mt-1 text-sm text-muted-foreground">Signed in as {passenger.email}</p>
 
       {not_mine && (
         <p role="status" className="mt-4">
@@ -78,7 +93,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
       {alerts.length > 0 && (
         <>
           <h2 className="mt-8 text-lg font-semibold">Alerts</h2>
-          <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
+          <ul className="divide-y divide-border">
             {alerts.map((a) => (
               <li key={a.id} className="py-3">
                 <form action={openAlertAction.bind(null, a.id, a.link)}>
@@ -88,7 +103,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
                       {!a.is_read && <span className="shrink-0 text-sm font-medium">New</span>}
                     </span>
                     <span className="block break-words">{a.body}</span>
-                    <span className="text-sm text-neutral-600 dark:text-neutral-400">{dateFormat.format(new Date(a.created_at))}</span>
+                    <span className="text-sm text-muted-foreground">{dateFormat.format(new Date(a.created_at))}</span>
                   </button>
                 </form>
               </li>
@@ -107,14 +122,14 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
           .
         </p>
       )}
-      <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
+      <ul className="divide-y divide-border">
         {reports.map((r) => (
           <li key={r.id} className="py-3">
             <div className="flex items-baseline justify-between gap-4">
               <span className="min-w-0 break-words">{r.text ?? "Description deleted to protect your privacy"}</span>
               <span className="shrink-0 text-sm font-medium">{REPORT_STATUS[r.status] ?? r.status}</span>
             </div>
-            <p className="text-sm text-neutral-600 dark:text-neutral-400">
+            <p className="text-sm text-muted-foreground">
               <span className="font-mono">{r.report_code}</span> · {r.operator_name} · sent {dateFormat.format(new Date(r.filed_at))}
               {r.status === "open" && r.expires_at && <> · open until {dateFormat.format(new Date(r.expires_at))}</>}
             </p>
@@ -129,7 +144,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
             )}
             {r.can_renew && (
               <form action={renewReportAction.bind(null, r.id)} className="mt-2">
-                <button className="rounded-lg border border-neutral-500 px-4 py-2 font-medium">Keep looking</button>
+                <button className="rounded-lg border border-input bg-card px-4 py-2 font-medium">Keep looking</button>
               </form>
             )}
             {r.next_steps.length > 0 && (
@@ -163,14 +178,14 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
           .
         </p>
       ) : (
-        <ul className="mt-4 divide-y divide-neutral-200 dark:divide-neutral-800">
+        <ul className="mt-4 divide-y divide-border">
           {claims.map((c) => (
             <li key={c.id}>
               <Link href={`/claims/${c.id}`} className="flex items-baseline justify-between gap-4 py-3">
                 <span>
                   <span className="block">{c.item.summary}</span>
                   <span className="font-mono text-sm">{c.claim_code}</span>
-                  <span className="text-sm text-neutral-600 dark:text-neutral-400">
+                  <span className="text-sm text-muted-foreground">
                     {" "}
                     · started {dateFormat.format(new Date(c.started_at))}
                   </span>
@@ -188,12 +203,12 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
         their record of your claims until its usual deletion date. You can sign in again with the same email later, as a new account.
       </p>
       {refused && (
-        <p role="alert" className="mt-2 rounded-lg bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-300">
+        <p role="alert" className="mt-2 rounded-lg bg-red-50 p-3 text-red-800">
           One of your claims is still open. Withdraw it, or wait until it closes.
         </p>
       )}
       <form action={deleteAccountAction} className="mt-3">
-        <ConfirmButton question="Delete your account? This can't be undone." className="rounded-lg border border-red-700 px-4 py-2 font-medium text-red-800 dark:text-red-300">
+        <ConfirmButton question="Delete your account? This can't be undone." className="rounded-lg border border-red-700 px-4 py-2 font-medium text-red-800">
           Delete my account
         </ConfirmButton>
       </form>

@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { getStaff } from "@/lib/staff-session";
 import { signInAction } from "../actions";
 
-const input = "mt-1 w-full rounded-lg border border-neutral-500 px-3 py-3 text-lg";
+const input = "mt-1 w-full rounded-lg border border-input bg-card px-3 py-3 text-lg";
 
 export default async function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   if (await getStaff()) redirect("/staff");
@@ -11,9 +11,9 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   return (
     <div className="mx-auto max-w-sm px-4 py-16">
       <h1 className="text-2xl font-semibold">Staff sign in</h1>
-      <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">Lost and found counters</p>
+      <p className="mt-1 text-sm text-muted-foreground">Lost and found counters</p>
       {error && (
-        <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-300">
+        <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-red-800">
           {error === "tries"
             ? "There were too many tries to sign in. Wait a while and try again, or ask your supervisor."
             : "That username and password don't match. Try again, or ask your supervisor if you can't sign in."}
@@ -32,7 +32,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
           </label>
           <input id="password" name="password" type="password" required autoComplete="current-password" className={input} />
         </div>
-        <button type="submit" className="w-full rounded-lg bg-neutral-900 py-3 text-lg font-semibold text-white dark:bg-white dark:text-neutral-900">
+        <button type="submit" className="w-full rounded-lg bg-primary py-3 text-lg font-semibold text-primary-foreground">
           Sign in
         </button>
       </form>

@@ -20,11 +20,11 @@ export default async function StaffLayout({ children }: { children: React.ReactN
               Supervisor
             </Link>
           )}
-          <span className="text-neutral-600 dark:text-neutral-400">
+          <span className="text-muted-foreground">
             {staff.username} · {staff.counter_name ?? staff.operator_name}
           </span>
           <form action={signOutAction}>
-            <button type="submit" className="rounded-lg border border-neutral-500 px-3 py-1">
+            <button type="submit" className="rounded-lg border border-input bg-card px-3 py-1">
               Sign out
             </button>
           </form>

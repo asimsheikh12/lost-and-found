@@ -50,7 +50,7 @@ export default async function ClaimPage({ params }: { params: Promise<{ id: stri
 
   return (
     <article className="py-8">
-      <p className="text-sm text-neutral-600 dark:text-neutral-400">Your claim code</p>
+      <p className="text-sm text-muted-foreground">Your claim code</p>
       <p className="font-mono text-4xl font-semibold tracking-wider">{claim.claim_code}</p>
       <p className="mt-2">
         For <Link href={`/items/${claim.item.reference_code}`} className="underline">{claim.item.summary}</Link>
@@ -66,7 +66,7 @@ export default async function ClaimPage({ params }: { params: Promise<{ id: stri
         </p>
       )}
       {(claim.staff_locating || claim.delayed) && (
-        <p role="status" className="mt-6 rounded-lg bg-amber-50 p-4 text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+        <p role="status" className="mt-6 rounded-lg bg-amber-50 p-4 text-amber-950">
           {claim.staff_locating
             ? "Staff are locating this item. Please don't travel to the counter yet. Check back here."
             : `Delayed on its way to ${claim.item.counter_name}. Staff are following it up. Check back here before you travel.`}
@@ -79,7 +79,7 @@ export default async function ClaimPage({ params }: { params: Promise<{ id: stri
         </p>
       )}
       {!closed && claim.proof_requested.length > 0 && (
-        <section className="mt-6 rounded-lg bg-amber-50 p-4 text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+        <section className="mt-6 rounded-lg bg-amber-50 p-4 text-amber-950">
           <h2 className="text-lg font-semibold">Come back with more proof</h2>
           <ul className="mt-2 list-disc pl-5">
             {claim.proof_requested.map((p) => (
@@ -146,16 +146,16 @@ export default async function ClaimPage({ params }: { params: Promise<{ id: stri
               defaultValue={claim.nominated_collector_name ?? ""}
               placeholder="Name on their photo ID"
               aria-label="Name of the person collecting"
-              className="min-w-0 flex-1 rounded-lg border border-neutral-500 px-3 py-2"
+              className="min-w-0 flex-1 rounded-lg border border-input bg-card px-3 py-2"
             />
-            <button className="rounded-lg border border-neutral-500 px-4 py-2 font-medium">Save</button>
+            <button className="rounded-lg border border-input bg-card px-4 py-2 font-medium">Save</button>
           </form>
-          <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">Leave it empty and save if you&apos;ll collect it yourself.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Leave it empty and save if you&apos;ll collect it yourself.</p>
         </section>
       )}
 
       {!closed && (
-        <section className="mt-8 rounded-lg border border-neutral-300 p-4 dark:border-neutral-700">
+        <section className="mt-8 rounded-lg border border-border p-4">
           <h2 className="text-lg font-semibold">What to bring</h2>
           <ul className="mt-2 list-disc pl-5">
             {claim.what_to_bring.map((thing) => (

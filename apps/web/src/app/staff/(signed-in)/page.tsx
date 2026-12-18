@@ -50,12 +50,12 @@ export default async function StaffHome({ searchParams }: { searchParams: Promis
       <AutoRefresh seconds={30} />
       {/* Supervisors cover every counter and log nothing themselves. */}
       {staff.role === "counter_staff" && (
-        <Link href="/staff/log" className="block w-full rounded-lg bg-neutral-900 py-5 text-center text-xl font-semibold text-white dark:bg-white dark:text-neutral-900">
+        <Link href="/staff/log" className="block w-full rounded-lg bg-primary py-5 text-center text-xl font-semibold text-primary-foreground">
           Log item
         </Link>
       )}
 
-      <Link href="/staff/reports/new" className="mt-3 block w-full rounded-lg border border-neutral-500 py-3 text-center font-semibold">
+      <Link href="/staff/reports/new" className="mt-3 block w-full rounded-lg border border-input bg-card py-3 text-center font-semibold">
         Report for a walk-in
       </Link>
 
@@ -64,8 +64,8 @@ export default async function StaffHome({ searchParams }: { searchParams: Promis
           Claim, report or reference code
         </label>
         <div className="mt-1 flex gap-2">
-          <input id="code" name="code" required placeholder="C-K7Q-3MP, R-4MX-9TP, LF-2026-00412" autoCapitalize="characters" className="min-w-0 flex-1 rounded-lg border border-neutral-500 px-3 py-2 font-mono text-lg" />
-          <button className="rounded-lg border border-neutral-500 px-4 py-2 font-medium">Find</button>
+          <input id="code" name="code" required placeholder="C-K7Q-3MP, R-4MX-9TP, LF-2026-00412" autoCapitalize="characters" className="min-w-0 flex-1 rounded-lg border border-input bg-card px-3 py-2 font-mono text-lg" />
+          <button className="rounded-lg border border-input bg-card px-4 py-2 font-medium">Find</button>
         </div>
         {lookup && (
           <p role="status" className="mt-2">
@@ -75,15 +75,15 @@ export default async function StaffHome({ searchParams }: { searchParams: Promis
       </form>
 
       <h1 className="mt-8 text-lg font-semibold">Needs attention</h1>
-      <ul className="mt-3 divide-y divide-neutral-300 rounded-lg border border-neutral-300 dark:divide-neutral-700 dark:border-neutral-700">
+      <ul className="mt-3 divide-y divide-border rounded-lg border border-border">
         {counts.map((c) => {
           const row = (
             <>
               <span>
                 {c.label}
-                {c.note && <span className="block text-sm text-neutral-600 dark:text-neutral-400">{c.note}</span>}
+                {c.note && <span className="block text-sm text-muted-foreground">{c.note}</span>}
               </span>
-              <span className={`text-2xl font-semibold ${c.value === 0 ? "text-neutral-500" : ""}`}>
+              <span className={`text-2xl font-semibold ${c.value === 0 ? "text-muted-foreground" : ""}`}>
                 {c.value}
                 {c.href && <span aria-hidden="true"> ›</span>}
               </span>

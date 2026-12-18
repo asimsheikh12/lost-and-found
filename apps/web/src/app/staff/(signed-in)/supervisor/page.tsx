@@ -7,8 +7,8 @@ import { requireStaff } from "@/lib/staff-session";
 import { RECOMMENDATION } from "../claims/labels";
 import { clearFlagAction, deactivateAction } from "./actions";
 
-const button = "rounded-lg border border-neutral-500 px-3 py-1 text-sm font-medium";
-const muted = "text-sm text-neutral-600 dark:text-neutral-400";
+const button = "rounded-lg border border-input bg-card px-3 py-1 text-sm font-medium";
+const muted = "text-sm text-muted-foreground";
 
 // One list on the page: a heading with its count, then rows, or a line saying it's empty.
 function Section<T>({ title, rows, children }: { title: string; rows: T[]; children: (row: T) => React.ReactNode }) {
@@ -20,7 +20,7 @@ function Section<T>({ title, rows, children }: { title: string; rows: T[]; child
       {rows.length === 0 ? (
         <p className={muted}>Nothing here.</p>
       ) : (
-        <ul className="divide-y divide-neutral-300 dark:divide-neutral-700">{rows.map(children)}</ul>
+        <ul className="divide-y divide-border">{rows.map(children)}</ul>
       )}
     </section>
   );
@@ -62,7 +62,7 @@ export default async function SupervisorPage({ searchParams }: { searchParams: P
     <div className="py-6">
       <h1 className="text-2xl font-semibold">Supervisor</h1>
       {error && (
-        <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-red-900 dark:bg-red-950 dark:text-red-100">
+        <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-red-900">
           {error}
         </p>
       )}

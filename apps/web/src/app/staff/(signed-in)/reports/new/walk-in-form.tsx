@@ -12,7 +12,7 @@ export function WalkInForm({ today }: { today: string }) {
   return (
     <form action={action} className="mt-6 space-y-4">
       {state.error && (
-        <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-300">
+        <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">
           {state.error}
         </p>
       )}

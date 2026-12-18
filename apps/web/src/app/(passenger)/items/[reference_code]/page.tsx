@@ -1,8 +1,12 @@
+import { MapPin } from "lucide-react";
 import { notFound } from "next/navigation";
 import { serverApi } from "@/lib/api";
 import { formatDay } from "@/lib/format";
 import { getPassenger } from "@/lib/passenger-session";
 import { ConfirmButton } from "@/components/confirm-button";
+import { OpenBadge } from "@/components/passenger-info";
+import { buttonVariants } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { notMineAction } from "./actions";
 import { ClaimForm } from "./claim-form";
 
@@ -18,37 +22,44 @@ export default async function ItemPage({ params }: { params: Promise<{ reference
 
   return (
     <article className="py-8">
-      <p className="text-sm text-neutral-600 dark:text-neutral-400">Ref {item.reference_code}</p>
+      <p className="text-sm text-muted-foreground">Ref {item.reference_code}</p>
       <h1 className="mt-1 text-3xl font-semibold">{item.summary}</h1>
       <p className="mt-2">Handed in {formatDay(item.handed_in_at)}</p>
 
       {unavailable && (
-        <p role="status" className="mt-6 rounded-lg bg-amber-50 p-4 text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+        <p role="status" className="mt-6 rounded-lg bg-amber-50 p-4 text-amber-950">
           {item.staff_locating
             ? "Staff are locating this item. Please don't travel to the counter yet. Check back here."
             : `Delayed on its way to ${item.counter_name}. Staff are following it up. Check back here before you travel.`}
         </p>
       )}
 
-      <section className="mt-8 rounded-lg border border-neutral-300 p-4 dark:border-neutral-700">
-        <h2 className="text-lg font-semibold">Where to collect it</h2>
-        {item.in_transit ? (
-          <p className="mt-2">On its way to {item.counter_name}</p>
-        ) : (
-          <p className="mt-2">
-            {item.counter_name} · {item.open_status}
-          </p>
-        )}
-        <p className="mt-1">{item.location_note}</p>
-        {item.map_url && (
-          <a href={item.map_url} className="mt-2 inline-block underline">
-            Open in maps
-          </a>
-        )}
-        {!item.in_transit && (
-          <p className="mt-3 text-sm text-neutral-600 dark:text-neutral-400">Hours may differ on public holidays.</p>
-        )}
-      </section>
+      <Card className="mt-8">
+        <CardContent className="flex gap-4">
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-accent text-accent-foreground">
+            <MapPin className="size-5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-lg font-semibold">Where to collect it</h2>
+            {item.in_transit ? (
+              <p className="mt-2">On its way to {item.counter_name}</p>
+            ) : (
+              <p className="mt-2 flex flex-wrap items-center gap-2">
+                {item.counter_name} <OpenBadge status={item.open_status} />
+              </p>
+            )}
+            <p className="mt-1 text-muted-foreground">{item.location_note}</p>
+            {item.map_url && (
+              <a href={item.map_url} className={buttonVariants({ variant: "outline", className: "mt-3" })}>
+                Open in maps
+              </a>
+            )}
+            {!item.in_transit && (
+              <p className="mt-3 text-sm text-muted-foreground">Hours may differ on public holidays.</p>
+            )}
+          </div>
+        </CardContent>
+      </Card>
 
       {!unavailable && <ClaimForm referenceCode={item.reference_code} signedIn={passenger !== null} />}
       {item.your_match === "possible" && (

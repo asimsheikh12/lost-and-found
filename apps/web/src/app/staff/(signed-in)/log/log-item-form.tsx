@@ -78,7 +78,7 @@ export function LogItemForm() {
       <div className="mt-8 text-center">
         <p>Saved. Write this on the tag:</p>
         <p className="mt-2 text-5xl font-bold tracking-wider">{referenceCode}</p>
-        <button type="button" onClick={startNext} className="mt-8 w-full rounded-lg bg-neutral-900 py-4 text-lg font-semibold text-white dark:bg-white dark:text-neutral-900">
+        <button type="button" onClick={startNext} className="mt-8 w-full rounded-lg bg-primary py-4 text-lg font-semibold text-primary-foreground">
           Log next item
         </button>
       </div>
@@ -92,7 +92,7 @@ export function LogItemForm() {
     <div className="mt-6 space-y-6">
       <div className="grid grid-cols-3 gap-2">
         {photos.map((photo, i) => (
-          <div key={photo.url} className="relative aspect-square overflow-hidden rounded-lg border border-neutral-300 dark:border-neutral-700">
+          <div key={photo.url} className="relative aspect-square overflow-hidden rounded-lg border border-border">
             <Image src={photo.url} alt={`Photo ${i + 1}`} fill unoptimized className="object-cover" />
             <button
               type="button"
@@ -108,7 +108,7 @@ export function LogItemForm() {
       </div>
 
       {photos.length < MAX_PHOTOS && (
-        <label className="block w-full cursor-pointer rounded-lg border-2 border-dashed border-neutral-500 py-6 text-center text-lg font-medium">
+        <label className="block w-full cursor-pointer rounded-lg border-2 border-dashed border-input bg-card py-6 text-center text-lg font-medium">
           {photos.length === 0 ? "Take a photo" : `Add another photo (${photos.length} of ${MAX_PHOTOS})`}
           <input
             type="file"
@@ -135,12 +135,12 @@ export function LogItemForm() {
           disabled={busy}
           rows={3}
           placeholder="For example: found on platform 2, contains two bank cards"
-          className="mt-1 w-full rounded-lg border border-neutral-500 px-3 py-2"
+          className="mt-1 w-full rounded-lg border border-input bg-card px-3 py-2"
         />
       </div>
 
       {status === "failed" && (
-        <p role="alert" className="text-red-700 dark:text-red-400">
+        <p role="alert" className="text-red-700">
           Couldn&apos;t save. Your photos are still here. Check the connection and try again.
         </p>
       )}
@@ -149,7 +149,7 @@ export function LogItemForm() {
         type="button"
         onClick={save}
         disabled={photos.length === 0 || busy}
-        className="w-full rounded-lg bg-neutral-900 py-4 text-lg font-semibold text-white disabled:opacity-60 dark:bg-white dark:text-neutral-900"
+        className="w-full rounded-lg bg-primary py-4 text-lg font-semibold text-primary-foreground disabled:opacity-60"
       >
         {saveLabel}
       </button>

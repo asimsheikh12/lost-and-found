@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 import { button, SignInFields } from "@/components/sign-in-fields";
 import { claimAction, type ClaimState } from "./actions";
 
-const choice = "block w-full rounded-lg border border-neutral-500 px-4 py-3 text-left disabled:opacity-60";
+const choice = "block w-full rounded-lg border border-input bg-card px-4 py-3 text-left disabled:opacity-60";
 
 /** "This is mine". A passenger who isn't signed in does it here, without leaving the page. */
 export function ClaimForm({ referenceCode, signedIn }: { referenceCode: string; signedIn: boolean }) {
@@ -15,7 +15,7 @@ export function ClaimForm({ referenceCode, signedIn }: { referenceCode: string; 
   return (
     <section className="mt-8">
       {state.error && (
-        <p role="alert" className="mb-3 rounded-lg bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-300">
+        <p role="alert" className="mb-3 rounded-lg bg-red-50 p-3 text-red-800">
           {state.error}
         </p>
       )}

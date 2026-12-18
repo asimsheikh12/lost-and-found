@@ -39,8 +39,8 @@ const ACTIONS = [
     title: "Counters and hours",
     text: "Where to collect, and when they're open.",
     Icon: Clock,
-    icon: "bg-sky-ink/15",
-    card: "bg-sky ring-sky-ink/15",
+    icon: "bg-leaf/15",
+    card: "bg-leaf-soft ring-leaf/20",
   },
 ];
 
@@ -83,7 +83,7 @@ export default async function Home({
           <>
             <div aria-hidden className="pointer-events-none absolute -top-24 -right-16 size-80 rounded-full bg-butter/45 blur-3xl" />
             <div aria-hidden className="pointer-events-none absolute -bottom-32 -left-20 size-80 rounded-full bg-card/70 blur-3xl" />
-            <Badge className="relative mb-4 gap-1.5 bg-card/70 px-3 py-1 text-foreground ring-1 ring-foreground/10 backdrop-blur">
+            <Badge className="relative mb-4 h-7 gap-1.5 bg-card/70 px-3 text-foreground ring-1 ring-foreground/10 backdrop-blur">
               <Sparkles /> Metro and railway lost and found
             </Badge>
             <h1 className="relative max-w-2xl text-4xl font-semibold tracking-tight text-balance sm:text-5xl">Lost something on the metro or a train?</h1>
@@ -104,7 +104,7 @@ export default async function Home({
               required
               defaultValue={q}
               placeholder="e.g. black wallet"
-              className="h-14 rounded-2xl border-0 bg-card pr-28 pl-12 text-base shadow-md shadow-foreground/5 md:text-base dark:bg-card"
+              className="h-14 rounded-2xl border-0 bg-card pr-28 pl-12 text-base shadow-md shadow-foreground/5 md:text-base"
             />
             <Button type="submit" size="lg" className="absolute top-2 right-2 h-10 rounded-xl px-5">
               Search
@@ -121,7 +121,7 @@ export default async function Home({
                 variant="outline"
                 size="sm"
                 aria-label={`Add "${word}" to the search`}
-                className={cn("rounded-full", !q && "border-foreground/10 bg-card/60 backdrop-blur hover:bg-card dark:bg-card/40")}
+                className={cn("rounded-full", !q && "border-foreground/10 bg-card/60 backdrop-blur hover:bg-card")}
               >
                 + {word}
               </Button>

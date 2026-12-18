@@ -14,12 +14,12 @@ export default async function ClaimQueue() {
       <AutoRefresh seconds={30} />
       <h1 className="text-2xl font-semibold">Claims to decide</h1>
       {claims.length === 0 && <p className="mt-4">No claims are waiting.</p>}
-      <ul className="mt-4 divide-y divide-neutral-300 rounded-lg border border-neutral-300 dark:divide-neutral-700 dark:border-neutral-700">
+      <ul className="mt-4 divide-y divide-border rounded-lg border border-border">
         {claims.map((c) => (
           <li key={c.id}>
             <Link href={`/staff/claims/${c.id}`} className="block p-4 hover:underline">
               <span className="font-mono">{c.claim_code}</span> · {c.summary ?? c.reference_code}
-              <span className="block text-sm text-neutral-600 dark:text-neutral-400">
+              <span className="block text-sm text-muted-foreground">
                 {c.system_recommendation ? RECOMMENDATION[c.system_recommendation] : "Checking the answers…"}
                 {c.proof_requested && " · asked for more proof"}
               </span>

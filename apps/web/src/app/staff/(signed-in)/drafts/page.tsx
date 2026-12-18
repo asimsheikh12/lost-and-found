@@ -6,7 +6,7 @@ import { formatWait } from "@/lib/format";
 import { describeAgainAction, voidDraftAction } from "./actions";
 import { ConfirmForm } from "./confirm-form";
 
-const input = "mt-1 w-full rounded-lg border border-neutral-500 px-3 py-2";
+const input = "mt-1 w-full rounded-lg border border-input bg-card px-3 py-2";
 
 type Draft = Schemas["DraftOut"];
 type Category = Schemas["CategoryOut"];
@@ -21,7 +21,7 @@ export default async function DraftsPage({ searchParams }: { searchParams: Promi
   return (
     <div className="py-6">
       <h1 className="text-2xl font-semibold">Drafts to review</h1>
-      <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
+      <p className="mt-1 text-sm text-muted-foreground">
         Oldest first. A draft isn&apos;t searchable until you confirm it.
       </p>
       {drafts.length === 0 && <p className="mt-6">No drafts to review.</p>}
@@ -44,13 +44,13 @@ function DraftCard({ draft, categories, error }: { draft: Draft; categories: Cat
   const title = (
     <h2 id={`${code}-title`} className="text-xl font-semibold">
       {code}{" "}
-      <span className="text-sm font-normal text-neutral-600 dark:text-neutral-400">logged {formatWait(draft.waiting_minutes)} ago</span>
+      <span className="text-sm font-normal text-muted-foreground">logged {formatWait(draft.waiting_minutes)} ago</span>
     </h2>
   );
 
   if (draft.is_describing) {
     return (
-      <section aria-labelledby={`${code}-title`} className="rounded-lg border border-neutral-300 p-4 dark:border-neutral-700">
+      <section aria-labelledby={`${code}-title`} className="rounded-lg border border-border p-4">
         {title}
         <p className="mt-2">Describing again from the photos. This usually takes under a minute. Reload the page to check.</p>
       </section>
@@ -58,26 +58,26 @@ function DraftCard({ draft, categories, error }: { draft: Draft; categories: Cat
   }
 
   return (
-    <section aria-labelledby={`${code}-title`} className="rounded-lg border border-neutral-300 p-4 dark:border-neutral-700">
+    <section aria-labelledby={`${code}-title`} className="rounded-lg border border-border p-4">
       {title}
 
       {error && (
-        <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-300">
+        <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">
           {error}
         </p>
       )}
       {draft.vision_failed && (
-        <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm dark:bg-amber-950">
+        <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm">
           The description failed. Fill in the fields yourself, or try the description again.
         </p>
       )}
       {draft.has_redaction_warning && (
-        <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm dark:bg-amber-950">
+        <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm">
           The summary was rebuilt because it mentioned a hidden detail. Check that it gives nothing away.
         </p>
       )}
       {draft.duplicate_of && (
-        <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm dark:bg-amber-950">
+        <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm">
           A photo looks the same as {draft.duplicate_of}. If it&apos;s the same item, void this draft.
         </p>
       )}
@@ -85,7 +85,7 @@ function DraftCard({ draft, categories, error }: { draft: Draft; categories: Cat
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         <div className="grid grid-cols-3 gap-2 self-start md:grid-cols-2">
           {draft.photo_ids.map((id, i) => (
-            <div key={id} className="relative aspect-square overflow-hidden rounded-lg bg-neutral-200 dark:bg-neutral-800">
+            <div key={id} className="relative aspect-square overflow-hidden rounded-lg bg-muted">
               {/* Through the /api rewrite: the browser sends the session cookie, and each view is logged. */}
               <Image src={`/api/found-items/${code}/photos/${id}`} alt={`Photo ${i + 1}`} fill unoptimized className="object-cover" />
             </div>
@@ -95,21 +95,21 @@ function DraftCard({ draft, categories, error }: { draft: Draft; categories: Cat
         <ConfirmForm draft={draft} categories={categories} />
       </div>
 
-      <div className="mt-4 space-y-3 border-t border-neutral-300 pt-4 dark:border-neutral-700">
+      <div className="mt-4 space-y-3 border-t border-border pt-4">
         <details>
           <summary className="cursor-pointer font-medium">Try the description again</summary>
           <form action={describeAgainAction.bind(null, code)} className="mt-3 space-y-2">
             <p className="text-sm">The fields are filled in again from the photos. Changes you haven&apos;t confirmed will be lost.</p>
-            <button type="submit" className="w-full rounded-lg border border-neutral-500 py-2 font-medium">
+            <button type="submit" className="w-full rounded-lg border border-input bg-card py-2 font-medium">
               Describe {code} again
             </button>
           </form>
         </details>
         <details>
-          <summary className="cursor-pointer font-medium text-red-700 dark:text-red-400">Void this draft</summary>
+          <summary className="cursor-pointer font-medium text-red-700">Void this draft</summary>
           <form action={voidDraftAction.bind(null, code)} className="mt-3 space-y-2">
             <label htmlFor={`${code}-reason`} className="block font-medium">
-              Why? <span className="text-sm font-normal text-neutral-600 dark:text-neutral-400">(staff only)</span>
+              Why? <span className="text-sm font-normal text-muted-foreground">(staff only)</span>
             </label>
             <input
               id={`${code}-reason`}

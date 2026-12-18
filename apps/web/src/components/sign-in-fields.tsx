@@ -1,8 +1,8 @@
 import type { SignInState } from "@/lib/sign-in";
 
 export const button =
-  "w-full rounded-lg bg-neutral-900 py-3 text-lg font-semibold text-white disabled:opacity-60 dark:bg-white dark:text-neutral-900";
-export const input = "mt-1 w-full rounded-lg border border-neutral-500 px-3 py-2 text-lg";
+  "w-full rounded-lg bg-primary py-3 text-lg font-semibold text-primary-foreground disabled:opacity-60";
+export const input = "mt-1 w-full rounded-lg border border-input bg-card px-3 py-2 text-lg";
 
 /** The email and code steps of a form that signs the visitor in on the way. */
 export function SignInFields({ state, pending, confirmLabel }: { state: SignInState; pending: boolean; confirmLabel: string }) {

@@ -7,18 +7,18 @@ import { cancelAction, receiveAction, sendAction } from "./actions";
 
 type Row = Schemas["TransferRow"];
 
-const button = "rounded-lg border border-neutral-500 px-3 py-2 font-medium";
-const input = "min-w-0 flex-1 rounded-lg border border-neutral-500 px-3 py-2";
+const button = "rounded-lg border border-input bg-card px-3 py-2 font-medium";
+const input = "min-w-0 flex-1 rounded-lg border border-input bg-card px-3 py-2";
 
 function Item({ row, children }: { row: Row; children: React.ReactNode }) {
   return (
     <li className="py-4">
       <p className="font-medium">{row.summary}</p>
-      <p className="text-sm text-neutral-600 dark:text-neutral-400">
+      <p className="text-sm text-muted-foreground">
         <span className="font-mono">{row.reference_code}</span>
         {row.shelf_location && <> · {row.shelf_location}</>}
         {row.sent_at ? <> · sent {formatDay(row.sent_at)}</> : <> · handed in {formatDay(row.handed_in_at)}</>}
-        {row.overdue && <strong className="text-red-700 dark:text-red-400"> · overdue</strong>}
+        {row.overdue && <strong className="text-red-700"> · overdue</strong>}
       </p>
       <div className="mt-2">{children}</div>
     </li>
@@ -46,13 +46,13 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
     <div className="py-6">
       <h1 className="text-2xl font-semibold">Transfers</h1>
       {error && (
-        <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-red-900 dark:bg-red-950 dark:text-red-100">
+        <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-red-900">
           {error}
         </p>
       )}
 
       <h2 className="mt-6 text-lg font-semibold">Arriving here ({data.arriving.length})</h2>
-      <ul className="divide-y divide-neutral-300 dark:divide-neutral-700">
+      <ul className="divide-y divide-border">
         {data.arriving.map((row) => (
           <Item key={row.reference_code} row={row}>
             <p className="mb-2 text-sm">From {row.counter_name}</p>
@@ -62,7 +62,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
       </ul>
 
       <h2 className="mt-6 text-lg font-semibold">Due to be sent ({data.due.length})</h2>
-      <ul className="divide-y divide-neutral-300 dark:divide-neutral-700">
+      <ul className="divide-y divide-border">
         {data.due.map((row) => (
           <Item key={row.reference_code} row={row}>
             <form action={sendAction.bind(null, row.reference_code, row.counter_id ?? "")}>
@@ -75,7 +75,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
       </ul>
 
       <h2 className="mt-6 text-lg font-semibold">Sent, not arrived yet ({data.sent.length})</h2>
-      <ul className="divide-y divide-neutral-300 dark:divide-neutral-700">
+      <ul className="divide-y divide-border">
         {data.sent.map((row) => (
           <Item key={row.reference_code} row={row}>
             <p className="mb-2 text-sm">To {row.counter_name}</p>

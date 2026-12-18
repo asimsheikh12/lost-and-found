@@ -7,8 +7,8 @@ import { requireStaff } from "@/lib/staff-session";
 import { DISPOSAL_METHODS, STATUS_LABELS } from "../labels";
 import { disposeAction, markFoundAction, markMissingAction, resumeClaimsAction, startWalkInAction, voidDuplicateAction } from "./actions";
 
-const button = "rounded-lg border border-neutral-500 px-4 py-2 font-medium";
-const field = "mt-1 w-full rounded-lg border border-neutral-500 px-3 py-2";
+const button = "rounded-lg border border-input bg-card px-4 py-2 font-medium";
+const field = "mt-1 w-full rounded-lg border border-input bg-card px-3 py-2";
 
 export default async function StaffItemPage({
   params,
@@ -40,7 +40,7 @@ export default async function StaffItemPage({
         <p className="mt-1">
           On its way to {item.destination_name}
           {item.sent_at && <>, sent {formatDay(item.sent_at)}</>}
-          {item.overdue && <strong className="text-red-700 dark:text-red-400"> · overdue</strong>}
+          {item.overdue && <strong className="text-red-700"> · overdue</strong>}
         </p>
       )}
       {item.status_reason && (
@@ -58,13 +58,13 @@ export default async function StaffItemPage({
         </p>
       )}
       {error && (
-        <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-red-900 dark:bg-red-950 dark:text-red-100">
+        <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-red-900">
           {error}
         </p>
       )}
 
       {item.claims_paused_since && (
-        <div className="mt-6 rounded-lg bg-amber-50 p-4 text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+        <div className="mt-6 rounded-lg bg-amber-50 p-4 text-amber-950">
           <p>
             Online claims paused since {formatDay(item.claims_paused_since)}, after many answered claims. Walk-ins can still
             claim at the counter.
@@ -82,7 +82,7 @@ export default async function StaffItemPage({
       {onShelf && (
         <section className="mt-6">
           {item.missing_since ? (
-            <div className="rounded-lg bg-amber-50 p-4 text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+            <div className="rounded-lg bg-amber-50 p-4 text-amber-950">
               <p>Marked missing since {formatDay(item.missing_since)}. It&apos;s out of search and can&apos;t be handed over or sent.</p>
               <form action={markFoundAction.bind(null, item.reference_code)} className="mt-2">
                 <button className={button}>Found it</button>
@@ -100,7 +100,7 @@ export default async function StaffItemPage({
 
       <section className="mt-8">
         <h2 className="text-lg font-semibold">Open claims ({item.claims.length})</h2>
-        <ul className="mt-2 divide-y divide-neutral-300 dark:divide-neutral-700">
+        <ul className="mt-2 divide-y divide-border">
           {item.claims.map((c) => (
             <li key={c.id}>
               <Link href={`/staff/claims/${c.id}?from=item`} className="flex justify-between gap-4 py-3">
@@ -131,7 +131,7 @@ export default async function StaffItemPage({
       )}
 
       {supervisor && (onShelf || item.overdue) && (
-        <section className="mt-8 rounded-lg border border-neutral-300 p-4 dark:border-neutral-700">
+        <section className="mt-8 rounded-lg border border-border p-4">
           <h2 className="text-lg font-semibold">Dispose of this item</h2>
           <p className="mt-1 text-sm">Closes its open claims. Can&apos;t be undone.</p>
           <form action={disposeAction.bind(null, item.reference_code)} className="mt-3">
@@ -160,7 +160,7 @@ export default async function StaffItemPage({
       )}
 
       {supervisor && onShelf && (
-        <section className="mt-6 rounded-lg border border-neutral-300 p-4 dark:border-neutral-700">
+        <section className="mt-6 rounded-lg border border-border p-4">
           <h2 className="text-lg font-semibold">Void as a duplicate</h2>
           <p className="mt-1 text-sm">For the same item logged twice. Its claimants are pointed to the record that stays.</p>
           <form action={voidDuplicateAction.bind(null, item.reference_code)} className="mt-3">

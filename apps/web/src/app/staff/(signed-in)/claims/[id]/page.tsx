@@ -20,10 +20,10 @@ import {
 } from "./actions";
 import { ConfirmButton } from "@/components/confirm-button";
 
-const input = "mt-1 w-full rounded-lg border border-neutral-500 px-3 py-2";
-const box = "mt-6 rounded-lg border border-neutral-300 p-4 dark:border-neutral-700";
-const primary = "mt-3 w-full rounded-lg bg-neutral-900 py-3 font-semibold text-white dark:bg-white dark:text-neutral-900";
-const secondary = "mt-3 w-full rounded-lg border border-neutral-500 py-3 font-semibold";
+const input = "mt-1 w-full rounded-lg border border-input bg-card px-3 py-2";
+const box = "mt-6 rounded-lg border border-border p-4";
+const primary = "mt-3 w-full rounded-lg bg-primary py-3 font-semibold text-primary-foreground";
+const secondary = "mt-3 w-full rounded-lg border border-input bg-card py-3 font-semibold";
 
 function ProofBoxes({ items }: { items: Schemas["ProofItem"][] }) {
   return items.map((p) => (
@@ -84,12 +84,12 @@ export default async function StaffClaimPage({
       )}
       {claim.collect_by && <p className="mt-2 text-sm">Collect by {formatDay(claim.collect_by)}, or the claim closes.</p>}
       {from === "item" && !claim.assisted && (
-        <p className="mt-3 rounded-lg bg-amber-50 p-3 text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+        <p className="mt-3 rounded-lg bg-amber-50 p-3 text-amber-900">
           This person hasn&apos;t shown they own this account. The recommendation reflects the account holder&apos;s answers.
         </p>
       )}
       {claim.claimant_flagged && (
-        <p className="mt-3 rounded-lg bg-amber-50 p-3 text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+        <p className="mt-3 rounded-lg bg-amber-50 p-3 text-amber-900">
           This account is flagged for review after earlier rejected claims. Check the proof carefully.
         </p>
       )}
@@ -99,7 +99,7 @@ export default async function StaffClaimPage({
         </p>
       )}
       {error && (
-        <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-300">
+        <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-red-800">
           {error}
         </p>
       )}
@@ -121,8 +121,8 @@ export default async function StaffClaimPage({
         <section className={box}>
           <h2 className="text-lg font-semibold">Someone else collecting?</h2>
           <form action={staffCollectorAction.bind(null, claim.id)} className="mt-2 flex gap-2">
-            <input name="nominated_collector_name" maxLength={100} defaultValue={claim.nominated_collector_name ?? ""} placeholder="Name on their photo ID" aria-label="Name of the person collecting" className="min-w-0 flex-1 rounded-lg border border-neutral-500 px-3 py-2" />
-            <button className="rounded-lg border border-neutral-500 px-4 py-2 font-medium">Save</button>
+            <input name="nominated_collector_name" maxLength={100} defaultValue={claim.nominated_collector_name ?? ""} placeholder="Name on their photo ID" aria-label="Name of the person collecting" className="min-w-0 flex-1 rounded-lg border border-input bg-card px-3 py-2" />
+            <button className="rounded-lg border border-input bg-card px-4 py-2 font-medium">Save</button>
           </form>
           <h2 className="mt-5 text-lg font-semibold">Their lost report (optional)</h2>
           <p className="mt-1 text-sm">
@@ -131,8 +131,8 @@ export default async function StaffClaimPage({
               : "If they reported it lost, type the report code so handing the item over closes the report."}
           </p>
           <form action={staffReportAction.bind(null, claim.id)} className="mt-2 flex gap-2">
-            <input name="report_code" maxLength={20} defaultValue={claim.report_code ?? ""} placeholder="R-4MX-9TP" aria-label="Report code" autoCapitalize="characters" className="min-w-0 flex-1 rounded-lg border border-neutral-500 px-3 py-2 font-mono" />
-            <button className="rounded-lg border border-neutral-500 px-4 py-2 font-medium">Save report</button>
+            <input name="report_code" maxLength={20} defaultValue={claim.report_code ?? ""} placeholder="R-4MX-9TP" aria-label="Report code" autoCapitalize="characters" className="min-w-0 flex-1 rounded-lg border border-input bg-card px-3 py-2 font-mono" />
+            <button className="rounded-lg border border-input bg-card px-4 py-2 font-medium">Save report</button>
           </form>
           {!claim.walk_in_account && (
             <>
@@ -142,8 +142,8 @@ export default async function StaffClaimPage({
                 <>
                   <form action={verifyWalkInAction.bind(null, claim.id)} className="mt-2 flex gap-2">
                     <input type="hidden" name="email" value={codeSent} />
-                    <input name="code" required inputMode="numeric" placeholder="6-digit code" aria-label={`Code sent to ${codeSent}`} className="min-w-0 flex-1 rounded-lg border border-neutral-500 px-3 py-2 font-mono" />
-                    <button className="rounded-lg border border-neutral-500 px-4 py-2 font-medium">Check</button>
+                    <input name="code" required inputMode="numeric" placeholder="6-digit code" aria-label={`Code sent to ${codeSent}`} className="min-w-0 flex-1 rounded-lg border border-input bg-card px-3 py-2 font-mono" />
+                    <button className="rounded-lg border border-input bg-card px-4 py-2 font-medium">Check</button>
                   </form>
                   <Link href={`/staff/claims/${claim.id}`} className="mt-2 inline-block text-sm underline">
                     Send a new code or change the email
@@ -151,8 +151,8 @@ export default async function StaffClaimPage({
                 </>
               ) : (
                 <form action={walkInCodeAction.bind(null, claim.id)} className="mt-2 flex gap-2">
-                  <input name="email" type="email" required placeholder="their@email.com" aria-label="Their email" className="min-w-0 flex-1 rounded-lg border border-neutral-500 px-3 py-2" />
-                  <button className="rounded-lg border border-neutral-500 px-4 py-2 font-medium">Send code</button>
+                  <input name="email" type="email" required placeholder="their@email.com" aria-label="Their email" className="min-w-0 flex-1 rounded-lg border border-input bg-card px-3 py-2" />
+                  <button className="rounded-lg border border-input bg-card px-4 py-2 font-medium">Send code</button>
                 </form>
               )}
             </>
@@ -180,14 +180,14 @@ export default async function StaffClaimPage({
           <h2 className="text-lg font-semibold">
             {claim.system_recommendation ? RECOMMENDATION[claim.system_recommendation] : "Not checked yet"}
           </h2>
-          <p className="text-sm text-neutral-600 dark:text-neutral-400">Advice only. You decide, from the proof.</p>
+          <p className="text-sm text-muted-foreground">Advice only. You decide, from the proof.</p>
           <dl className="mt-3 space-y-3">
             {claim.answers.map((a) => (
               <div key={a.question}>
                 <dt className="font-medium">{a.question}</dt>
                 <dd>
                   Answer: {a.not_sure ? <em>Not sure</em> : (a.answer ?? "removed")}
-                  <span className="block text-sm text-neutral-600 dark:text-neutral-400">
+                  <span className="block text-sm text-muted-foreground">
                     Hidden detail: {a.hidden_detail ?? "removed"}
                     {a.withdrawn
                       ? " · question gave its answer away, not counted"

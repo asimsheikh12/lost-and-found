@@ -35,7 +35,7 @@ export function ReportForm({ fields: initial, networks, today, signedIn }: Props
     return (
       <section role="status" className="mt-6">
         <h2 className="text-xl font-semibold">Report sent</h2>
-        <p className="mt-4 text-sm text-neutral-600 dark:text-neutral-400">Your report code</p>
+        <p className="mt-4 text-sm text-muted-foreground">Your report code</p>
         <p className="font-mono text-4xl font-semibold tracking-wider">{state.sentCode}</p>
         <p className="mt-4">
           We&apos;re watching for it. You can follow your report on{" "}
@@ -61,7 +61,7 @@ export function ReportForm({ fields: initial, networks, today, signedIn }: Props
         </p>
       )}
       {state.error && (
-        <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-300">
+        <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">
           {state.error}{" "}
           {state.limit && (
             <Link href="/me" className="underline">

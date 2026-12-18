@@ -16,7 +16,7 @@ export function AnswersForm({ questions, send, hint, submitLabel }: Props) {
     // key: React resets a form after an action, so remount it with what was typed.
     <form key={JSON.stringify(state)} action={action} className="space-y-5">
       {state?.error && (
-        <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-300">
+        <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">
           {state.error}
         </p>
       )}
@@ -31,7 +31,7 @@ export function AnswersForm({ questions, send, hint, submitLabel }: Props) {
             rows={2}
             maxLength={500}
             defaultValue={state?.values[q.id] ?? ""}
-            className="mt-1 w-full rounded-lg border border-neutral-500 px-3 py-2"
+            className="mt-1 w-full rounded-lg border border-input bg-card px-3 py-2"
           />
           <label className="mt-1 flex items-center gap-2">
             <input type="checkbox" name={`not-sure-${q.id}`} defaultChecked={state?.notSure.includes(q.id)} />
@@ -39,10 +39,10 @@ export function AnswersForm({ questions, send, hint, submitLabel }: Props) {
           </label>
         </fieldset>
       ))}
-      <p className="text-sm text-neutral-600 dark:text-neutral-400">{hint}</p>
+      <p className="text-sm text-muted-foreground">{hint}</p>
       <button
         disabled={pending}
-        className="w-full rounded-lg bg-neutral-900 py-3 text-lg font-semibold text-white disabled:opacity-60 dark:bg-white dark:text-neutral-900"
+        className="w-full rounded-lg bg-primary py-3 text-lg font-semibold text-primary-foreground disabled:opacity-60"
       >
         {pending ? "Sending…" : submitLabel}
       </button>

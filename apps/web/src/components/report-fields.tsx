@@ -21,14 +21,14 @@ export function ReportFields({ fields, today, textRef }: { fields: LossFields; t
           className={input}
         />
       </label>
-      <p id="text-hint" className="text-sm text-neutral-600 dark:text-neutral-400">
+      <p id="text-hint" className="text-sm text-muted-foreground">
         Colour, brand, what was inside, any marks or stickers.
       </p>
       <label className="block font-medium">
         When did you lose it?
         <input name="lost_on" type="date" required max={today} defaultValue={fields.lost_on} aria-describedby="date-hint" className={input} />
       </label>
-      <p id="date-hint" className="text-sm text-neutral-600 dark:text-neutral-400">
+      <p id="date-hint" className="text-sm text-muted-foreground">
         Not sure? Pick the earliest day it could have been.
       </p>
       <label className="block font-medium">

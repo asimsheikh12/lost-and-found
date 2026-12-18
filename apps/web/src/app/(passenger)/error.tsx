@@ -18,7 +18,7 @@ export default function PassengerError({ error, retry }: { error: unknown; retry
       <button
         type="button"
         onClick={() => retry()}
-        className="mt-6 rounded-lg bg-neutral-900 px-5 py-3 text-lg font-medium text-white dark:bg-white dark:text-neutral-900"
+        className="mt-6 rounded-lg bg-primary px-5 py-3 text-lg font-medium text-primary-foreground"
       >
         Try again
       </button>

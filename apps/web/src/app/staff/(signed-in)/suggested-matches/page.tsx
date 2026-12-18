@@ -5,8 +5,8 @@ import { formatDay } from "@/lib/format";
 import { requireStaff } from "@/lib/staff-session";
 import { decideAction } from "./actions";
 
-const button = "rounded-lg border border-neutral-500 px-3 py-2 font-medium";
-const muted = "text-sm text-neutral-600 dark:text-neutral-400";
+const button = "rounded-lg border border-input bg-card px-3 py-2 font-medium";
+const muted = "text-sm text-muted-foreground";
 
 export default async function SuggestedMatchesPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   await requireStaff();
@@ -19,14 +19,14 @@ export default async function SuggestedMatchesPage({ searchParams }: { searchPar
       <h1 className="text-2xl font-semibold">Suggested matches</h1>
       <p className="mt-1">Could the item be what the passenger lost? If so, we&apos;ll tell them where it is. They still have to prove it&apos;s theirs.</p>
       {error && (
-        <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-red-900 dark:bg-red-950 dark:text-red-100">
+        <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-red-900">
           {error}
         </p>
       )}
       {matches.length === 0 && <p className="mt-4">Nothing to compare right now.</p>}
       <ul className="mt-4 space-y-4">
         {matches.map((m) => (
-          <li key={m.id} className="rounded-lg border border-neutral-300 p-4 dark:border-neutral-700">
+          <li key={m.id} className="rounded-lg border border-border p-4">
             <h2 className={muted}>Found item</h2>
             <p className="font-medium">
               <Link href={`/staff/found-items/${m.reference_code}`} className="underline">

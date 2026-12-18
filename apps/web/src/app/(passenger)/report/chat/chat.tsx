@@ -106,7 +106,7 @@ export function Chat() {
             {(m.text || (busy && i === messages.length - 1)) && (
               <p
                 className={`rounded-lg p-3 break-words whitespace-pre-line ${
-                  m.role === "passenger" ? "bg-neutral-200 dark:bg-neutral-800" : "border border-neutral-300 dark:border-neutral-700"
+                  m.role === "passenger" ? "bg-muted" : "border border-border"
                 }`}
               >
                 {m.text.trim() || "Writing…"}
@@ -125,7 +125,7 @@ export function Chat() {
       <div ref={end} />
 
       {error && (
-        <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-300">
+        <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-red-800">
           {error}
         </p>
       )}

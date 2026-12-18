@@ -4,8 +4,8 @@ import { useActionState } from "react";
 import type { Schemas } from "@repo/api-client";
 import { confirmDraftAction } from "./actions";
 
-const input = "mt-1 w-full rounded-lg border border-neutral-500 px-3 py-2";
-const unsureInput = "mt-1 w-full rounded-lg border-2 border-amber-600 bg-amber-50 px-3 py-2 dark:bg-amber-950";
+const input = "mt-1 w-full rounded-lg border border-input bg-card px-3 py-2";
+const unsureInput = "mt-1 w-full rounded-lg border-2 border-amber-600 bg-amber-50 px-3 py-2";
 const LOW_CONFIDENCE = 0.7; // below this, the field is highlighted for staff to check
 
 type Props = { draft: Schemas["DraftOut"]; categories: Schemas["CategoryOut"][] };
@@ -22,13 +22,13 @@ export function ConfirmForm({ draft, categories }: Props) {
   return (
     <form key={formKey} action={formAction} className="space-y-3">
       {state?.error && (
-        <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-300">
+        <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">
           {state.error}
         </p>
       )}
       <div>
         <label htmlFor={`${code}-category`} className="font-medium">
-          Category {unsure("category") && <span className="text-sm font-normal text-amber-800 dark:text-amber-300">(check this)</span>}
+          Category {unsure("category") && <span className="text-sm font-normal text-amber-800">(check this)</span>}
         </label>
         <select id={`${code}-category`} name="category_slug" required defaultValue={value("category_slug", draft.category_slug)} className={unsure("category") ? unsureInput : input}>
           <option value="" disabled>
@@ -43,7 +43,7 @@ export function ConfirmForm({ draft, categories }: Props) {
       </div>
       <div>
         <label htmlFor={`${code}-colour`} className="font-medium">
-          Colour {unsure("colour") && <span className="text-sm font-normal text-amber-800 dark:text-amber-300">(check this)</span>}
+          Colour {unsure("colour") && <span className="text-sm font-normal text-amber-800">(check this)</span>}
         </label>
         <input id={`${code}-colour`} name="colour" defaultValue={value("colour", draft.colour)} className={unsure("colour") ? unsureInput : input} />
       </div>
@@ -73,12 +73,12 @@ export function ConfirmForm({ draft, categories }: Props) {
       </div>
       <div>
         <label htmlFor={`${code}-hidden`} className="font-medium">
-          Hidden details <span className="text-sm font-normal text-neutral-600 dark:text-neutral-400">(one per line, never shown to passengers)</span>
+          Hidden details <span className="text-sm font-normal text-muted-foreground">(one per line, never shown to passengers)</span>
         </label>
         <textarea id={`${code}-hidden`} name="hidden_details" rows={3} defaultValue={value("hidden_details", draft.hidden_details.map((d) => d.value).join("\n"))} className={input} />
         <input type="hidden" name="hidden_kinds" value={JSON.stringify(kinds)} />
       </div>
-      <button type="submit" disabled={pending} className="w-full rounded-lg bg-neutral-900 py-3 text-lg font-semibold text-white disabled:opacity-60 dark:bg-white dark:text-neutral-900">
+      <button type="submit" disabled={pending} className="w-full rounded-lg bg-primary py-3 text-lg font-semibold text-primary-foreground disabled:opacity-60">
         {pending ? "Confirming…" : "Confirm"}
       </button>
     </form>
