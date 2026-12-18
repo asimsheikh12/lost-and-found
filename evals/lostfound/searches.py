@@ -9,7 +9,8 @@ datasets/searches.jsonl has 150 queries written by hand the way people type them
 demo item each, in other words than its own, and 30 are for things nobody handed in. The right item
 has to come back itself: an identical one at another counter doesn't count.
 
-Quality compares keywords alone, meaning (vectors) alone, and both, which is what the app does.
+Quality compares keywords alone, meaning (vectors) alone, and both, which is what the app does,
+then both again narrowed to the right item's network and its hand-in day as the day lost.
 Speed starts the real API on the same data and times GET /search, with every query sent 5 times:
 once with the words alone, and once with the right item's network and its hand-in day as the day
 lost, as a passenger who fills in both would send them.
@@ -33,25 +34,28 @@ from pathlib import Path
 import generate  # evals/lostfound/generate.py
 import httpx
 from run import HERE, INVENTORY, is_row, use_throwaway_database
-from sqlalchemy import cast, func, literal, make_url, select
+from sqlalchemy import ColumnElement, and_, cast, func, literal, make_url, select
 from sqlalchemy.dialects.postgresql import TSQUERY
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app import seed
 from core.config import get_settings
-from core.db.models import FoundItem, ServiceCounter
+from core.db.models import FoundItem, ServiceCounter, TransitOperator
 from core.llm import get_embeddings
 from core.lostfound import indexing
 from core.lostfound.hours import IST
-from core.lostfound.search import hybrid, searchable
+from core.lostfound.search import hybrid, narrowed, searchable
 
 SEARCHES = [json.loads(x) for x in (HERE / "datasets/searches.jsonl").read_text().splitlines()]
 PORT, REPEATS, VISITORS = 8013, 5, 20
 WAYS = ("Keywords only", "Meaning only", "Both (the app)")
+NARROWED = "Both, with network and day"
 FILTERS: dict[str, dict[str, str]] = {}  # query -> its right item's network and day, from quality()
 
 
-async def ranks(session: AsyncSession, query: str, item: FoundItem | None) -> dict[str, int | None]:
+async def ranks(
+    session: AsyncSession, query: str, item: FoundItem | None, narrow: list[ColumnElement[bool]]
+) -> dict[str, int | None]:
     """The item's place in each way of searching, or for a query with no right item, 0 when
     nothing came back and None when something did."""
     settings = get_settings()
@@ -70,6 +74,9 @@ async def ranks(session: AsyncSession, query: str, item: FoundItem | None) -> di
             places[way] = None if found else 0
         else:
             places[way] = found.index(item.id) + 1 if item.id in found else None
+    if item is not None:
+        found = list(await hybrid(session, FoundItem, and_(searchable(), *narrow), words, vector))
+        places[NARROWED] = found.index(item.id) + 1 if item.id in found[:10] else None
     return places
 
 
@@ -84,15 +91,17 @@ async def quality() -> list[str]:
             await indexing.index_found_item(session, row.id)
         await session.commit()
         for search in SEARCHES:
-            item = None
+            item, narrow = None, []
             if line := search["inventory_line"]:
                 [item] = [i for i in rows if is_row(i, INVENTORY[line - 1])]
                 counter = await session.get(ServiceCounter, item.current_service_counter_id)
+                lost_on = item.handed_in_at.astimezone(IST).date()
                 FILTERS[search["query"]] = {
                     "operator_id": str(counter.transit_operator_id),
-                    "lost_on": item.handed_in_at.astimezone(IST).date().isoformat(),
+                    "lost_on": lost_on.isoformat(),
                 }
-            results.append((search, await ranks(session, search["query"], item)))
+                narrow = narrowed(TransitOperator.id == counter.transit_operator_id, lost_on)
+            results.append((search, await ranks(session, search["query"], item, narrow)))
     await engine.dispose()
 
     wanted = [(s["query"], r) for s, r in results if s["inventory_line"]]
@@ -104,13 +113,13 @@ async def quality() -> list[str]:
         "| Finds nothing when there is nothing |",
         "|---|---|---|---|---|---|",
     ]
-    for way in WAYS:
+    for way in (*WAYS, NARROWED):
         places = [r[way] for _, r in wanted]
         hits = [sum(1 for p in places if p and p <= k) for k in (1, 5, 10)]
         cells = [f"{h}/{len(places)} ({h / len(places):.0%})" for h in hits]
         mrr = sum(1 / p for p in places if p) / len(places)
-        empty = sum(r[way] == 0 for r in nothing)
-        table.append(f"| {way} | {' | '.join(cells)} | {mrr:.2f} | {empty}/{len(nothing)} |")
+        empty = f"{sum(r[way] == 0 for r in nothing)}/{len(nothing)}" if way in WAYS else "n/a"
+        table.append(f"| {way} | {' | '.join(cells)} | {mrr:.2f} | {empty} |")
     missed = [q for q, r in wanted if not r[WAYS[2]] or r[WAYS[2]] > 5]
     print("Not in the top 5:\n" + "\n".join(f"  {q}" for q in missed))
     return table
