@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getStaff } from "@/lib/staff-session";
 import { signInAction } from "../actions";
@@ -11,7 +12,13 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   return (
     <div className="mx-auto max-w-sm px-4 py-16">
       <h1 className="text-2xl font-semibold">Staff sign in</h1>
-      <p className="mt-1 text-sm text-muted-foreground">Lost and found counters</p>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Lost and found counters. Looking for something you lost?{" "}
+        <Link href="/" className="underline underline-offset-4 hover:text-foreground">
+          Search here
+        </Link>
+        .
+      </p>
       {error && (
         <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-red-800">
           {error === "tries"

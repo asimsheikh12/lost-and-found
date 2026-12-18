@@ -87,7 +87,7 @@ export function Counters({ counters }: { counters: Schemas["ServiceCounterOut"][
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">{c.station_name}</p>
-                  <p className="truncate text-muted-foreground">{c.operator_name}</p>
+                  <p className="text-muted-foreground">{c.operator_name}</p>
                 </div>
                 <OpenBadge status={c.open_status} />
               </CardContent>

@@ -1,6 +1,7 @@
-import { ShieldCheck } from "lucide-react";
+import { LogIn, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { PassengerNav } from "@/components/passenger-nav";
+import { buttonVariants } from "@/components/ui/button";
 
 export default function PassengerLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -13,7 +14,16 @@ export default function PassengerLayout({ children }: { children: React.ReactNod
             </span>
             <span className="text-lg">Lost and found</span>
           </Link>
-          <PassengerNav />
+          <div className="flex items-center gap-3">
+            <PassengerNav />
+            {/* /staff opens the dashboard when signed in, the sign-in page otherwise. */}
+            <Link href="/staff" className={buttonVariants({ variant: "outline", size: "sm" })}>
+              <LogIn aria-hidden />
+              {/* Tablets show the tabs too, so the label is short there. */}
+              <span className="sm:hidden lg:inline">Staff sign in</span>
+              <span className="hidden sm:inline lg:hidden">Staff</span>
+            </Link>
+          </div>
         </div>
       </header>
       {/* Bottom padding on phones keeps the last line clear of the tab bar. */}
