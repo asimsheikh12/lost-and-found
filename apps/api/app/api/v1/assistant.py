@@ -1,6 +1,6 @@
 import uuid
 from collections.abc import AsyncIterable, AsyncIterator
-from typing import Annotated
+from typing import Annotated, Any
 
 import anyio
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -18,7 +18,9 @@ router = APIRouter(prefix="/assistant", tags=["assistant"])
 
 RedisDep = Annotated[Redis, Depends(get_redis)]
 Assistant = Annotated[AssistantGraph, Depends(get_assistant)]
-NOT_YOURS = {404: {"description": "Not your chat, or it never existed"}}
+NOT_YOURS: dict[int | str, dict[str, Any]] = {
+    404: {"description": "Not your chat, or it never existed"}
+}
 
 
 @router.post(

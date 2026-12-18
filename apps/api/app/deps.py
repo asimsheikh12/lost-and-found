@@ -10,7 +10,8 @@ from arq.connections import ArqRedis, RedisSettings
 from fastapi import Depends, FastAPI, Request
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
-from psycopg.rows import dict_row
+from psycopg import AsyncConnection
+from psycopg.rows import DictRow, dict_row
 from psycopg_pool import AsyncConnectionPool
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -42,15 +43,17 @@ async def lifespan_resources(app: FastAPI):
         yield
 
 
-def _chat_pool() -> AsyncConnectionPool:
+def _chat_pool() -> AsyncConnectionPool[AsyncConnection[DictRow]]:
     """Where chats are stored. `app.migrate` makes the tables. The settings are the ones
     AsyncPostgresSaver needs; a pool lets several chats go on at once."""
-    return AsyncConnectionPool(
+    return AsyncConnectionPool[AsyncConnection[DictRow]](
         get_settings().psycopg_url,
         kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row},
         min_size=1,
         max_size=5,
-        check=AsyncConnectionPool.check_connection,  # replaces one the database has closed
+        check=AsyncConnectionPool[
+            AsyncConnection[DictRow]
+        ].check_connection,  # replaces one the database has closed
         open=False,
     )
 

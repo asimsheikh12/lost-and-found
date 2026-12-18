@@ -1,6 +1,6 @@
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Any
 
 from arq.connections import ArqRedis
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -31,6 +31,7 @@ from app.schemas.claims import (
     MyClaim,
     PassengerClaim,
     QueuedClaim,
+    ReportChoice,
     RequestProof,
     StaffClaim,
     WalkInCode,
@@ -44,12 +45,19 @@ from core.lostfound.search import collect_at
 router = APIRouter(tags=["claims"])
 
 RedisDep = Annotated[Redis, Depends(get_redis)]
-REFUSED = {409: {"model": ClaimErrorResponse, "description": "Refused, with a typed code"}}
-NOT_FOUND = {404: {"description": "No such claim of yours"}}
+REFUSED: dict[int | str, dict[str, Any]] = {
+    409: {"model": ClaimErrorResponse, "description": "Refused, with a typed code"}
+}
+NOT_FOUND: dict[int | str, dict[str, Any]] = {404: {"description": "No such claim of yours"}}
 
 
 def _refused(e: ClaimRefused) -> HTTPException:
-    detail = ClaimError(code=e.code, message=e.message, claim_id=e.claim_id, reports=e.reports)
+    detail = ClaimError(
+        code=e.code,
+        message=e.message,
+        claim_id=e.claim_id,
+        reports=[ReportChoice.model_validate(r) for r in e.reports],
+    )
     return HTTPException(409, detail.model_dump(mode="json"))
 
 

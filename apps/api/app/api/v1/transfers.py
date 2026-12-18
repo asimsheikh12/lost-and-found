@@ -1,5 +1,5 @@
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Any
 
 from arq.connections import ArqRedis
 from fastapi import APIRouter, Depends, HTTPException
@@ -13,7 +13,9 @@ from core.lostfound import custody, transfers
 
 router = APIRouter(tags=["staff"])
 
-REFUSED = {409: {"description": "The item isn't in a state that allows this"}}
+REFUSED: dict[int | str, dict[str, Any]] = {
+    409: {"description": "The item isn't in a state that allows this"}
+}
 
 
 def mine(staff: StaffAccount):

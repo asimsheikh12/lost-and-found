@@ -18,7 +18,9 @@ async def over_limit(redis: Redis, key: str, limit: int, seconds: int) -> bool:
     """Counts one more for `key`. The count starts again `seconds` after its first. Counting
     before comparing means requests at the same moment can't all slip under the limit."""
     async with redis.pipeline(transaction=True) as pipe:
-        count, _ = await pipe.incr(key).expire(key, seconds, nx=True).execute()
+        pipe.incr(key)
+        pipe.expire(key, seconds, nx=True)
+        count, _ = await pipe.execute()
     return count > limit
 
 

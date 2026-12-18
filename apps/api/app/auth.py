@@ -136,21 +136,26 @@ async def issue_login_code(redis: Redis, email: str) -> str | None:
     settings = get_settings()
     sent = f"login_codes_sent:{email}"
     async with redis.pipeline(transaction=True) as pipe:
-        count, _ = await pipe.incr(sent).expire(sent, 3600, nx=True).execute()
+        pipe.incr(sent)
+        pipe.expire(sent, 3600, nx=True)
+        count, _ = await pipe.execute()
     if count > settings.recovery_login_codes_per_email_hour:
         return None
     code = f"{secrets.randbelow(10**6):06d}"
     key = _code_key(email)
     async with redis.pipeline(transaction=True) as pipe:
         pipe.hset(key, mapping={"hash": _code_hash(email, code), "tries": 0})  # replaces both
-        await pipe.expire(key, settings.recovery_login_code_ttl_minutes * 60).execute()
+        pipe.expire(key, settings.recovery_login_code_ttl_minutes * 60)
+        await pipe.execute()
     return code
 
 
 async def refund_login_code(redis: Redis, email: str) -> None:
     """The email never went out: the code doesn't count towards the hour, and it can't be used."""
     async with redis.pipeline(transaction=True) as pipe:
-        await pipe.decr(f"login_codes_sent:{email}").delete(_code_key(email)).execute()
+        pipe.decr(f"login_codes_sent:{email}")
+        pipe.delete(_code_key(email))
+        await pipe.execute()
 
 
 async def check_login_code(redis: Redis, email: str, code: str) -> bool:
@@ -158,7 +163,9 @@ async def check_login_code(redis: Redis, email: str, code: str) -> bool:
     sent at the same moment can't get past the limit."""
     key = _code_key(email)
     async with redis.pipeline(transaction=True) as pipe:
-        tries, stored = await pipe.hincrby(key, "tries", 1).hget(key, "hash").execute()
+        pipe.hincrby(key, "tries", 1)
+        pipe.hget(key, "hash")
+        tries, stored = await pipe.execute()
     if stored is None or tries > get_settings().recovery_login_code_max_tries:
         await redis.delete(key)  # also removes the bare counter hincrby made for a missing code
         return False
@@ -202,7 +209,7 @@ async def email_code(redis: Redis, email: str, what: str) -> None:
 async def verified_account(session: AsyncSession, email: str) -> uuid.UUID:
     """The account for an email that just passed a code check, made or marked verified. One
     statement, so two checks at the same moment can't both insert the email."""
-    return await session.scalar(
+    account_id = await session.scalar(
         insert(PublicAccount)
         .values(email=email, is_email_verified=True)
         .on_conflict_do_update(
@@ -210,3 +217,5 @@ async def verified_account(session: AsyncSession, email: str) -> uuid.UUID:
         )
         .returning(PublicAccount.id)
     )
+    assert account_id is not None  # an upsert with RETURNING always gives back the row
+    return account_id

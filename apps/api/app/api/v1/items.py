@@ -26,7 +26,8 @@ async def search(
     session: Session,
     q: Annotated[str, Query(min_length=1, max_length=200)],
     operator_id: uuid.UUID | None = None,
-    lost_on: Annotated[date | None, Query(ge=date(2000, 1, 1))] = None,
+    # pydantic compares dates with ge too; FastAPI's type hint only allows numbers.
+    lost_on: Annotated[date | None, Query(ge=date(2000, 1, 1))] = None,  # pyright: ignore[reportArgumentType]
 ):
     """Publicly searchable items matching a description, best first, at most 10. They can be
     narrowed to one network, and to items handed in since the day before `lost_on`."""

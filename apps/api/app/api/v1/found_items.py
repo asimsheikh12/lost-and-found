@@ -1,7 +1,7 @@
 import asyncio
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Any, cast
 
 from arq.connections import ArqRedis
 from fastapi import (
@@ -50,7 +50,7 @@ from core.db.models import (
     StaffAccount,
 )
 from core.lostfound import custody, inventory, limits, suggestions, transfers
-from core.lostfound.categories import CATEGORIES
+from core.lostfound.categories import CATEGORIES, DetailKind
 from core.lostfound.guards import leaking_fields
 from core.lostfound.intake import MAX_ATTEMPTS
 from core.lostfound.photos import delete_photo, prepare_photo, read_photo, save_photo
@@ -58,8 +58,10 @@ from core.lostfound.search import collect_at
 
 router = APIRouter(tags=["staff"])
 
-REFUSED = {409: {"description": "The item isn't in a state that allows this"}}
-NOT_FOUND = {404: {"description": "No such item at your counter"}}
+REFUSED: dict[int | str, dict[str, Any]] = {
+    409: {"description": "The item isn't in a state that allows this"}
+}
+NOT_FOUND: dict[int | str, dict[str, Any]] = {404: {"description": "No such item at your counter"}}
 
 # How the drafts page names each public field, for the redaction message.
 FIELD_LABELS = {
@@ -226,7 +228,10 @@ async def list_drafts(staff: CurrentStaff, session: Session, request: Request) -
             None,
         )  # fmt: skip
         hidden = [
-            HiddenDetailIn(detail_kind=d.detail_kind, value=decrypt(d.value_encrypted))
+            HiddenDetailIn(
+                detail_kind=cast(DetailKind, d.detail_kind),  # the table only allows these
+                value=decrypt(d.value_encrypted),
+            )
             for d in details
             if d.found_item_id == item.id and d.value_encrypted is not None
         ]

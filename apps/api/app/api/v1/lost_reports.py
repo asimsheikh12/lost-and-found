@@ -1,7 +1,7 @@
 import uuid
 from contextlib import suppress
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Any
 
 from arq.connections import ArqRedis
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -32,7 +32,9 @@ from core.lostfound.codes import show_code
 router = APIRouter(prefix="/lost-reports", tags=["lost reports"])
 
 RedisDep = Annotated[Redis, Depends(get_redis)]
-NOT_OURS = {404: {"description": "Not an active walk-in report of your operator"}}
+NOT_OURS: dict[int | str, dict[str, Any]] = {
+    404: {"description": "Not an active walk-in report of your operator"}
+}
 
 
 @router.post(

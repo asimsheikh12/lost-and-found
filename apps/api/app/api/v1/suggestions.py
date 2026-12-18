@@ -1,4 +1,5 @@
 import uuid
+from typing import Any
 
 from fastapi import APIRouter, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,7 +13,9 @@ from core.lostfound.search import collect_at
 
 router = APIRouter(tags=["matches"])
 
-GONE = {404: {"description": "Not waiting at your counter any more"}}
+GONE: dict[int | str, dict[str, Any]] = {
+    404: {"description": "Not waiting at your counter any more"}
+}
 
 
 @router.get("/match-candidates", response_model=list[SuggestedMatch])

@@ -1,5 +1,6 @@
 import uuid
 from datetime import UTC, datetime
+from typing import Any
 
 from fastapi import APIRouter, HTTPException
 
@@ -11,7 +12,7 @@ from core.lostfound import limits, oversight
 
 router = APIRouter(prefix="/supervisor", tags=["supervisor"])
 
-NOT_FOUND = {404: {"description": "Not found for your operator"}}
+NOT_FOUND: dict[int | str, dict[str, Any]] = {404: {"description": "Not found for your operator"}}
 
 
 @router.get("/overview", response_model=Overview)
