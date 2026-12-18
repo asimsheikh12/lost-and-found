@@ -34,7 +34,7 @@ export default async function ItemPage({ params }: { params: Promise<{ reference
         </p>
       )}
 
-      <Card className="mt-8">
+      <Card className="mt-8 text-base">
         <CardContent className="flex gap-4">
           <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-accent text-accent-foreground">
             <MapPin className="size-5" />

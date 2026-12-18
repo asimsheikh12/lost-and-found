@@ -1,9 +1,13 @@
+import { MapPin } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Schemas } from "@repo/api-client";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { serverApi } from "@/lib/api";
 import { formatDay } from "@/lib/format";
+import { OpenBadge } from "@/components/passenger-info";
+import { buttonVariants } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { answersAction, collectorAction, withdrawAction } from "./actions";
 import { AnswersForm } from "@/components/answers-form";
 
@@ -24,17 +28,20 @@ function GoToCounter({ item, claim }: { item: Claim["item"]; claim: Claim }) {
     return <p className="mt-2">On its way to {item.counter_name}. Check back here before you travel.</p>;
   }
   return (
-    <>
-      <p className="mt-2">
-        {item.counter_name} · {item.open_status}
-      </p>
-      <p className="mt-1">{item.location_note}</p>
-      {item.map_url && (
-        <a href={item.map_url} className="mt-2 inline-block underline">
-          Open in maps
-        </a>
-      )}
-    </>
+    <div className="mt-4 flex gap-3 rounded-xl bg-muted p-3">
+      <MapPin aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
+      <div className="min-w-0">
+        <p className="flex flex-wrap items-center gap-2 font-medium">
+          {item.counter_name} <OpenBadge status={item.open_status} />
+        </p>
+        <p className="mt-1 text-muted-foreground">{item.location_note}</p>
+        {item.map_url && (
+          <a href={item.map_url} className={buttonVariants({ variant: "outline", size: "sm", className: "mt-2" })}>
+            Open in maps
+          </a>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -50,11 +57,16 @@ export default async function ClaimPage({ params }: { params: Promise<{ id: stri
 
   return (
     <article className="py-8">
-      <p className="text-sm text-muted-foreground">Your claim code</p>
-      <p className="font-mono text-4xl font-semibold tracking-wider">{claim.claim_code}</p>
-      <p className="mt-2">
-        For <Link href={`/items/${claim.item.reference_code}`} className="underline">{claim.item.summary}</Link>
-      </p>
+      <div className="rounded-3xl bg-accent p-5 text-accent-foreground sm:p-6">
+        <p className="text-sm">Your claim code{!closed && ". Show it at the counter."}</p>
+        <p className="mt-1 font-mono text-4xl font-semibold tracking-wider text-foreground">{claim.claim_code}</p>
+        <p className="mt-2">
+          For{" "}
+          <Link href={`/items/${claim.item.reference_code}`} className="font-medium underline">
+            {claim.item.summary}
+          </Link>
+        </p>
+      </div>
 
       {closed && <p className="mt-6 text-lg">{claim.closed_reason ?? closed}</p>}
       {claim.same_item_reference_code && (
@@ -90,7 +102,7 @@ export default async function ClaimPage({ params }: { params: Promise<{ id: stri
       )}
 
       {claim.status === "awaiting_answers" && (
-        <section className="mt-8">
+        <Card className="mt-6 text-base"><CardContent>
           <h1 className="text-2xl font-semibold">Answer these questions</h1>
           <p className="mb-4 mt-1">
             Everyone who claims this item answers the same questions.
@@ -105,20 +117,20 @@ export default async function ClaimPage({ params }: { params: Promise<{ id: stri
           <form action={withdrawAction.bind(null, claim.id)} className="mt-4">
             <button className="underline">This isn&apos;t mine. Withdraw the claim.</button>
           </form>
-        </section>
+        </CardContent></Card>
       )}
 
       {claim.status === "judging_answers" && (
-        <section className="mt-8">
+        <Card className="mt-6 text-base"><CardContent>
           <AutoRefresh seconds={10} />
           <h1 className="text-2xl font-semibold">Checking your answers</h1>
           <p className="mt-1">This usually takes under a minute. You can head to the counter while we do.</p>
           <GoToCounter item={claim.item} claim={claim} />
-        </section>
+        </CardContent></Card>
       )}
 
       {claim.status === "awaiting_staff_decision" && (
-        <section className="mt-8">
+        <Card className="mt-6 text-base"><CardContent>
           <h1 className="text-2xl font-semibold">Go to the counter</h1>
           <p className="mt-1">Show staff your claim code. They&apos;ll check your proof and decide.</p>
           {claim.collect_by && (
@@ -128,11 +140,11 @@ export default async function ClaimPage({ params }: { params: Promise<{ id: stri
             </p>
           )}
           <GoToCounter item={claim.item} claim={claim} />
-        </section>
+        </CardContent></Card>
       )}
 
       {!closed && (
-        <section className="mt-8">
+        <Card className="mt-6 text-base"><CardContent>
           <h2 className="text-lg font-semibold">Who will collect</h2>
           <p className="mt-1">
             {claim.nominated_collector_name
@@ -151,11 +163,11 @@ export default async function ClaimPage({ params }: { params: Promise<{ id: stri
             <button className="rounded-lg border border-input bg-card px-4 py-2 font-medium">Save</button>
           </form>
           <p className="mt-1 text-sm text-muted-foreground">Leave it empty and save if you&apos;ll collect it yourself.</p>
-        </section>
+        </CardContent></Card>
       )}
 
       {!closed && (
-        <section className="mt-8 rounded-lg border border-border p-4">
+        <Card className="mt-6 text-base"><CardContent>
           <h2 className="text-lg font-semibold">What to bring</h2>
           <ul className="mt-2 list-disc pl-5">
             {claim.what_to_bring.map((thing) => (
@@ -163,7 +175,7 @@ export default async function ClaimPage({ params }: { params: Promise<{ id: stri
             ))}
           </ul>
           <p className="mt-2 text-sm">Your claim code alone isn&apos;t enough. Staff always check the proof.</p>
-        </section>
+        </CardContent></Card>
       )}
     </article>
   );

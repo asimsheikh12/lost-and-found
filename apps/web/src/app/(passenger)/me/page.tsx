@@ -1,9 +1,11 @@
 import { UserRound } from "lucide-react";
 import Link from "next/link";
 import { ConfirmButton } from "@/components/confirm-button";
+import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { serverApi } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import { getPassenger } from "@/lib/passenger-session";
 import { deleteAccountAction, openAlertAction, renewReportAction, withdrawReportAction } from "./actions";
 
@@ -34,6 +36,8 @@ const timeFormat = new Intl.DateTimeFormat("en-IN", {
   minute: "2-digit",
   timeZone: "Asia/Kolkata",
 });
+// One alert, report or claim: the same white card as a search result.
+const row = "block rounded-xl bg-card p-4 ring-1 ring-foreground/10";
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const dateFormat = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", timeZone: "Asia/Kolkata" });
 
@@ -93,14 +97,14 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
       {alerts.length > 0 && (
         <>
           <h2 className="mt-8 text-lg font-semibold">Alerts</h2>
-          <ul className="divide-y divide-border">
+          <ul className="mt-3 space-y-3">
             {alerts.map((a) => (
-              <li key={a.id} className="py-3">
+              <li key={a.id} className={cn(row, !a.is_read && "ring-primary/40")}>
                 <form action={openAlertAction.bind(null, a.id, a.link)}>
                   <button className="w-full text-left">
                     <span className="flex items-baseline justify-between gap-4">
                       <span className={a.is_read ? "underline" : "font-semibold underline"}>{a.title}</span>
-                      {!a.is_read && <span className="shrink-0 text-sm font-medium">New</span>}
+                      {!a.is_read && <Badge className="shrink-0">New</Badge>}
                     </span>
                     <span className="block break-words">{a.body}</span>
                     <span className="text-sm text-muted-foreground">{dateFormat.format(new Date(a.created_at))}</span>
@@ -122,12 +126,12 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
           .
         </p>
       )}
-      <ul className="divide-y divide-border">
+      <ul className="mt-3 space-y-3">
         {reports.map((r) => (
-          <li key={r.id} className="py-3">
+          <li key={r.id} className={row}>
             <div className="flex items-baseline justify-between gap-4">
               <span className="min-w-0 break-words">{r.text ?? "Description deleted to protect your privacy"}</span>
-              <span className="shrink-0 text-sm font-medium">{REPORT_STATUS[r.status] ?? r.status}</span>
+              <Badge variant="secondary" className="shrink-0">{REPORT_STATUS[r.status] ?? r.status}</Badge>
             </div>
             <p className="text-sm text-muted-foreground">
               <span className="font-mono">{r.report_code}</span> · {r.operator_name} · sent {dateFormat.format(new Date(r.filed_at))}
@@ -178,10 +182,10 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
           .
         </p>
       ) : (
-        <ul className="mt-4 divide-y divide-border">
+        <ul className="mt-3 space-y-3">
           {claims.map((c) => (
             <li key={c.id}>
-              <Link href={`/claims/${c.id}`} className="flex items-baseline justify-between gap-4 py-3">
+              <Link href={`/claims/${c.id}`} className={cn(row, "flex items-start justify-between gap-4 transition-shadow hover:shadow-md")}>
                 <span>
                   <span className="block">{c.item.summary}</span>
                   <span className="font-mono text-sm">{c.claim_code}</span>
@@ -190,7 +194,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
                     · started {dateFormat.format(new Date(c.started_at))}
                   </span>
                 </span>
-                <span className="shrink-0 text-sm font-medium">{STATUS[c.status] ?? c.status}</span>
+                <Badge variant="secondary" className="shrink-0">{STATUS[c.status] ?? c.status}</Badge>
               </Link>
             </li>
           ))}
