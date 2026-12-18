@@ -7,11 +7,17 @@ export default async function StaffLayout({ children }: { children: React.ReactN
 
   return (
     <div className="mx-auto min-h-dvh max-w-2xl px-4">
-      <header className="flex items-center justify-between gap-4 py-4">
-        <Link href="/staff" className="text-lg font-semibold">
+      {/* Phones get two rows: the title and Sign out, then the links and who's signed in. */}
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
+        <Link href="/staff" className="whitespace-nowrap text-lg font-semibold">
           Lost and found · Staff
         </Link>
-        <div className="flex items-center gap-3 text-sm">
+        <form action={signOutAction} className="ml-auto text-sm sm:order-last sm:ml-0">
+          <button type="submit" className="rounded-lg border border-input bg-card px-3 py-1">
+            Sign out
+          </button>
+        </form>
+        <div className="flex w-full items-center gap-3 text-sm sm:w-auto sm:flex-1 sm:basis-0 sm:justify-end">
           <Link href="/staff/found-items" className="underline">
             Items
           </Link>
@@ -20,14 +26,9 @@ export default async function StaffLayout({ children }: { children: React.ReactN
               Supervisor
             </Link>
           )}
-          <span className="text-muted-foreground">
+          <span className="ml-auto text-right text-muted-foreground sm:ml-0">
             {staff.username} · {staff.counter_name ?? staff.operator_name}
           </span>
-          <form action={signOutAction}>
-            <button type="submit" className="rounded-lg border border-input bg-card px-3 py-1">
-              Sign out
-            </button>
-          </form>
         </div>
       </header>
       <main>{children}</main>
