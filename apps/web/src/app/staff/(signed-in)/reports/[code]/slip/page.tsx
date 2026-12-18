@@ -3,6 +3,7 @@ import { PrintButton } from "@/components/print-button";
 import { serverApi } from "@/lib/api";
 import { formatDay } from "@/lib/format";
 import { requireStaff } from "@/lib/staff-session";
+import { BackLink } from "@/components/back-link";
 
 const CHECK_BACK_DAYS = 7;
 
@@ -19,6 +20,7 @@ export default async function ReportSlipPage({ params }: { params: Promise<{ cod
 
   return (
     <article className="py-6">
+      <BackLink href={`/staff/reports/${code}`}>Report</BackLink>
       <PrintButton />
       <h1 className="mt-4 text-xl font-semibold">Lost item report</h1>
       <p className="mt-4 text-sm">Your report code</p>

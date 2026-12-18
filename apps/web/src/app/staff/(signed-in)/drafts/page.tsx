@@ -5,6 +5,7 @@ import { requireStaff } from "@/lib/staff-session";
 import { formatWait } from "@/lib/format";
 import { describeAgainAction, voidDraftAction } from "./actions";
 import { ConfirmForm } from "./confirm-form";
+import { BackLink } from "@/components/back-link";
 
 const input = "mt-1 w-full rounded-lg border border-input bg-card px-3 py-2";
 
@@ -20,6 +21,7 @@ export default async function DraftsPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="py-6">
+      <BackLink href="/staff">Staff home</BackLink>
       <h1 className="text-2xl font-semibold">Drafts to review</h1>
       <p className="mt-1 text-sm text-muted-foreground">
         Oldest first. A draft isn&apos;t searchable until you confirm it.

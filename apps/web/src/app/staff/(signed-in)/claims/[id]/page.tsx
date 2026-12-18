@@ -19,6 +19,7 @@ import {
   walkInCodeAction,
 } from "./actions";
 import { ConfirmButton } from "@/components/confirm-button";
+import { BackLink } from "@/components/back-link";
 
 const input = "mt-1 w-full rounded-lg border border-input bg-card px-3 py-2";
 const box = "mt-6 rounded-lg border border-border p-4";
@@ -65,9 +66,7 @@ export default async function StaffClaimPage({
 
   return (
     <div className="py-6">
-      <Link href="/staff/claims" className="text-sm underline">
-        ‹ Claims to decide
-      </Link>
+      <BackLink href="/staff/claims">Claims to decide</BackLink>
       <h1 className="mt-2 font-mono text-3xl font-semibold">{claim.claim_code}</h1>
       <p className="mt-1">
         {claim.summary} · Ref {claim.reference_code}

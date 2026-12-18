@@ -3,6 +3,7 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { serverApi } from "@/lib/api";
 import { requireStaff } from "@/lib/staff-session";
 import { RECOMMENDATION } from "./labels";
+import { BackLink } from "@/components/back-link";
 
 export default async function ClaimQueue() {
   await requireStaff();
@@ -12,6 +13,7 @@ export default async function ClaimQueue() {
   return (
     <div className="py-6">
       <AutoRefresh seconds={30} />
+      <BackLink href="/staff">Staff home</BackLink>
       <h1 className="text-2xl font-semibold">Claims to decide</h1>
       {claims.length === 0 && <p className="mt-4">No claims are waiting.</p>}
       <ul className="mt-4 divide-y divide-border rounded-lg border border-border">

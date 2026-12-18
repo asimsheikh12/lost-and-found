@@ -6,6 +6,7 @@ import { formatDay } from "@/lib/format";
 import { requireStaff } from "@/lib/staff-session";
 import { DISPOSAL_METHODS, STATUS_LABELS } from "../labels";
 import { disposeAction, markFoundAction, markMissingAction, resumeClaimsAction, startWalkInAction, voidDuplicateAction } from "./actions";
+import { BackLink } from "@/components/back-link";
 
 const button = "rounded-lg border border-input bg-card px-4 py-2 font-medium";
 const field = "mt-1 w-full rounded-lg border border-input bg-card px-3 py-2";
@@ -30,6 +31,7 @@ export default async function StaffItemPage({
 
   return (
     <div className="py-6">
+      <BackLink href="/staff/found-items">Items</BackLink>
       <p className="font-mono text-sm">{item.reference_code}</p>
       <h1 className="text-2xl font-semibold">{item.summary}</h1>
       <p className="mt-1">

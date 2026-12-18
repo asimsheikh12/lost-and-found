@@ -6,6 +6,7 @@ import { formatDay } from "@/lib/format";
 import { requireStaff } from "@/lib/staff-session";
 import { RECOMMENDATION } from "../claims/labels";
 import { clearFlagAction, deactivateAction } from "./actions";
+import { BackLink } from "@/components/back-link";
 
 const button = "rounded-lg border border-input bg-card px-3 py-1 text-sm font-medium";
 const muted = "text-sm text-muted-foreground";
@@ -60,6 +61,7 @@ export default async function SupervisorPage({ searchParams }: { searchParams: P
 
   return (
     <div className="py-6">
+      <BackLink href="/staff">Staff home</BackLink>
       <h1 className="text-2xl font-semibold">Supervisor</h1>
       {error && (
         <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-red-900">

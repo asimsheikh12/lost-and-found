@@ -10,6 +10,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { answersAction, collectorAction, withdrawAction } from "./actions";
 import { AnswersForm } from "@/components/answers-form";
+import { BackLink } from "@/components/back-link";
 
 type Claim = Schemas["PassengerClaim"];
 
@@ -57,6 +58,7 @@ export default async function ClaimPage({ params }: { params: Promise<{ id: stri
 
   return (
     <article className="py-8">
+      <BackLink href="/me">Your items</BackLink>
       <div className="rounded-3xl bg-accent p-5 text-accent-foreground sm:p-6">
         <p className="text-sm">Your claim code{!closed && ". Show it at the counter."}</p>
         <p className="mt-1 font-mono text-4xl font-semibold tracking-wider text-foreground">{claim.claim_code}</p>

@@ -6,6 +6,7 @@ import { serverApi } from "@/lib/api";
 import { formatDay } from "@/lib/format";
 import { requireStaff } from "@/lib/staff-session";
 import { attachEmailAction, reportCodeAction, staffRenewAction, staffWithdrawAction } from "../actions";
+import { BackLink } from "@/components/back-link";
 
 const STATUS: Record<string, string> = {
   processing: "Being read",
@@ -36,9 +37,7 @@ export default async function StaffReportPage({
   return (
     <div className="py-6">
       {report.status === "processing" && <AutoRefresh seconds={10} />}
-      <Link href="/staff" className="text-sm underline">
-        ‹ Staff home
-      </Link>
+      <BackLink href="/staff">Staff home</BackLink>
       <p className="mt-2 text-sm">Lost report</p>
       <h1 className="font-mono text-3xl font-semibold">{report.report_code}</h1>
       <p className="mt-1 font-medium">{STATUS[report.status] ?? report.status}</p>

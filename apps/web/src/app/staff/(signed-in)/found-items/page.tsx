@@ -3,6 +3,7 @@ import { serverApi } from "@/lib/api";
 import { formatDay } from "@/lib/format";
 import { requireStaff } from "@/lib/staff-session";
 import { STATUS_LABELS } from "./labels";
+import { BackLink } from "@/components/back-link";
 
 export default async function InventoryPage() {
   await requireStaff();
@@ -11,6 +12,7 @@ export default async function InventoryPage() {
 
   return (
     <div className="py-6">
+      <BackLink href="/staff">Staff home</BackLink>
       <h1 className="text-2xl font-semibold">Items</h1>
       <p className="mt-1 text-sm text-muted-foreground">On the shelf or on their way here. Missing items come first.</p>
       <ul className="mt-4 divide-y divide-border">

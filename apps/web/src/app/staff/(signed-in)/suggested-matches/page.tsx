@@ -4,6 +4,7 @@ import { serverApi } from "@/lib/api";
 import { formatDay } from "@/lib/format";
 import { requireStaff } from "@/lib/staff-session";
 import { decideAction } from "./actions";
+import { BackLink } from "@/components/back-link";
 
 const button = "rounded-lg border border-input bg-card px-3 py-2 font-medium";
 const muted = "text-sm text-muted-foreground";
@@ -16,6 +17,7 @@ export default async function SuggestedMatchesPage({ searchParams }: { searchPar
 
   return (
     <div className="py-6">
+      <BackLink href="/staff">Staff home</BackLink>
       <h1 className="text-2xl font-semibold">Suggested matches</h1>
       <p className="mt-1">Could the item be what the passenger lost? If so, we&apos;ll tell them where it is. They still have to prove it&apos;s theirs.</p>
       {error && (

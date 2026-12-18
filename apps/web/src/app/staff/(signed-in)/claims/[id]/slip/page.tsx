@@ -3,6 +3,7 @@ import { serverApi } from "@/lib/api";
 import { formatDay } from "@/lib/format";
 import { requireStaff } from "@/lib/staff-session";
 import { PrintButton } from "@/components/print-button";
+import { BackLink } from "@/components/back-link";
 
 /** The walk-in's slip: the claim code and what to bring, so "come back with more proof" reaches
  * someone without a phone. Shows nothing secret: no answers, no hidden details. */
@@ -17,6 +18,7 @@ export default async function SlipPage({ params }: { params: Promise<{ id: strin
 
   return (
     <article className="py-6">
+      <BackLink href={`/staff/claims/${id}`}>Claim</BackLink>
       <PrintButton />
       <h1 className="mt-4 text-xl font-semibold">Lost and found claim</h1>
       <p className="mt-4 text-sm">Your claim code</p>
