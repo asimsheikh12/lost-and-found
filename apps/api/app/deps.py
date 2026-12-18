@@ -10,7 +10,6 @@ from arq.connections import ArqRedis, RedisSettings
 from fastapi import Depends, FastAPI, Request
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
-from langgraph.graph.state import CompiledStateGraph
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 from redis.asyncio import Redis
@@ -19,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.config import get_settings
 from core.db import dispose_engine, session_scope
 from core.llm import get_embeddings
-from core.lostfound.assistant import Sessions, build_assistant
+from core.lostfound.assistant import AssistantGraph, Sessions, build_assistant
 from core.tracing import shutdown_tracing
 
 
@@ -56,13 +55,13 @@ def _chat_pool() -> AsyncConnectionPool:
     )
 
 
-def get_assistant(request: Request) -> CompiledStateGraph:
+def get_assistant(request: Request) -> AssistantGraph:
     return request.app.state.assistant
 
 
 def get_sessions() -> Sessions:
     """For a streamed reply, which outlives the request's own session."""
-    return asynccontextmanager(session_scope)
+    return session_scope
 
 
 def get_queue(request: Request) -> ArqRedis:
@@ -75,7 +74,7 @@ def get_redis(request: Request) -> Redis:
 
 async def get_session() -> AsyncIterator[AsyncSession]:
     """A DB session per request: commits if the handler succeeds, rolls back if it raises."""
-    async for session in session_scope():
+    async with session_scope() as session:
         yield session
 
 

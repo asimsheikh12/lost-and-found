@@ -173,7 +173,10 @@ async def search_items(
     query = func.websearch_to_tsquery("simple", q)
     best = list(await hybrid(session, FoundItem, and_(searchable(), *where), query, vector))[:limit]
     rows = {
-        row[0].id: row for row in await session.execute(_summaries().where(FoundItem.id.in_(best)))
+        item.id: (item, holder, destination)
+        for item, holder, destination in await session.execute(
+            _summaries().where(FoundItem.id.in_(best))
+        )
     }
     return [summary(*rows[i], now) for i in best if i in rows]
 
@@ -207,8 +210,9 @@ async def get_public_item(
     ).first()
     if row is None:
         return None
-    return summary(*row, now) | {
+    item, holder, destination = row
+    return summary(item, holder, destination, now) | {
         "your_match": "possible" if alerted else "not_mine" if match else None,
-        "staff_locating": row[0].missing_from_shelf_at is not None,
-        "delayed": is_overdue(row[0].transfer_sent_at, now),
+        "staff_locating": item.missing_from_shelf_at is not None,
+        "delayed": is_overdue(item.transfer_sent_at, now),
     }

@@ -2,6 +2,7 @@
 
 import asyncio
 import uuid
+from collections.abc import Sequence
 from datetime import datetime, timedelta
 
 from sqlalchemy import or_, select, update
@@ -76,7 +77,7 @@ def match_again(item: FoundItem) -> None:
     item.match_failed_attempts = 0
 
 
-async def stale_jobs(session: AsyncSession, now: datetime) -> list[tuple[str, tuple]]:
+async def stale_jobs(session: AsyncSession, now: datetime) -> Sequence[tuple[str, tuple]]:
     """(job name, job arguments) for work that waited too long: its job was lost, or queueing failed
     after the commit. Running a job twice is safe, since every job writes conditionally."""
     settings = get_settings()

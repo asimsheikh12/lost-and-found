@@ -8,7 +8,7 @@ A report is never edited after it's sent.
 import logging
 import uuid
 from datetime import date, datetime, timedelta
-from typing import Any, Literal
+from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field, field_validator
@@ -31,7 +31,7 @@ from core.db.models import (
     TransitOperator,
 )
 from core.llm import get_chat_model
-from core.lostfound.categories import CATEGORIES, DETAIL_KINDS
+from core.lostfound.categories import CATEGORIES, DETAIL_KINDS, CategorySlug
 from core.lostfound.codes import mask_email, new_code, normalize_code, show_code
 from core.lostfound.guards import as_data, id_last4
 from core.lostfound.hours import IST
@@ -290,9 +290,11 @@ async def expire_lost_reports(session: AsyncSession) -> int:
         .execution_options(populate_existing=True)
     )
     now = await session.scalar(select(func.now()))
+    assert now is not None
     closed = 0
     for report in ending.all():
-        data = {"report_code": show_code(report.report_code)}
+        assert report.expires_at is not None  # the query only returns reports with an end date
+        data: dict[str, Any] = {"report_code": show_code(report.report_code)}
         if report.expires_at > now:
             template, key = "report_expiring", f"{report.id}:{report.expires_at.timestamp():.0f}"
             data |= {
@@ -484,7 +486,7 @@ async def _close_matches(session: AsyncSession, report_id: uuid.UUID) -> None:
 
 class ExtractedReport(BaseModel):
     english_text: str = Field(min_length=1, max_length=2000)
-    category_slug: Literal[tuple(CATEGORIES)] | None = None
+    category_slug: CategorySlug | None = None
     colour: str | None = Field(default=None, max_length=50)
     brand: str | None = Field(default=None, max_length=50)
     specific_details: dict[str, str] = Field(default_factory=dict)

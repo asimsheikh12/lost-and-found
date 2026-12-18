@@ -167,6 +167,7 @@ async def item_left(
         .where(MatchCandidate.id.in_(closed_matches), LostReport.reporter_id.is_not(None))
     )
     for candidate_id, reporter_id, report_code, help_contact in rows.all():
+        assert reporter_id is not None  # the query skips reports whose account is deleted
         if reporter_id in told:
             continue
         await notify(
@@ -214,6 +215,7 @@ async def item_changed_place(
     )
     told = set()
     for claim_id, claimant_id, claim_code in claims.all():
+        assert claimant_id is not None  # the query skips claims whose account is deleted
         told.add(claimant_id)
         await notify(
             session,
@@ -233,6 +235,7 @@ async def item_changed_place(
         )
     )
     for candidate_id, reporter_id in matches.all():
+        assert reporter_id is not None  # the query skips reports whose account is deleted
         if reporter_id in told:
             continue
         told.add(reporter_id)

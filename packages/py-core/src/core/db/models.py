@@ -7,7 +7,7 @@ its type says `| None`. Foreign keys use Postgres's default NO ACTION rule: noth
 import uuid
 from collections.abc import Iterable
 from datetime import date, datetime
-from typing import Any
+from typing import Any, Literal, get_args
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
@@ -49,7 +49,8 @@ FOUND_ITEM_STATUSES = (
     "voided",
 )
 DRAFT_STATUSES = ("awaiting_description", "awaiting_review")
-DISPOSAL_METHODS = ("auction", "donation", "police", "other")
+DisposalMethod = Literal["auction", "donation", "police", "other"]
+DISPOSAL_METHODS: tuple[DisposalMethod, ...] = get_args(DisposalMethod)
 QUESTION_SOURCES = ("generated", "template")
 LOST_REPORT_STATUSES = ("processing", "open", "resolved", "withdrawn", "expired")
 FINAL_REPORT_STATUSES = ("resolved", "withdrawn", "expired")
@@ -75,9 +76,11 @@ CLAIM_STATUSES = (
     "expired_no_show",
     "closed_item_unavailable",
 )
-REJECTION_REASON_CODES = ("proof_did_not_match", "no_photo_id", "could_not_confirm_owner")
+RejectionReasonCode = Literal["proof_did_not_match", "no_photo_id", "could_not_confirm_owner"]
+REJECTION_REASON_CODES: tuple[RejectionReasonCode, ...] = get_args(RejectionReasonCode)
 SYSTEM_RECOMMENDATIONS = ("likely_owner", "needs_more_proof", "unlikely_owner", "manual_check")
-COLLECTOR_ID_TYPES = ("aadhaar", "pan", "passport", "driving_licence", "voter_id", "other")
+CollectorIdType = Literal["aadhaar", "pan", "passport", "driving_licence", "voter_id", "other"]
+COLLECTOR_ID_TYPES: tuple[CollectorIdType, ...] = get_args(CollectorIdType)
 ANSWER_VERDICTS = ("correct", "partly_correct", "incorrect")
 NOTIFICATION_CHANNELS = ("in_app", "email")
 MESSAGE_TEMPLATES = (

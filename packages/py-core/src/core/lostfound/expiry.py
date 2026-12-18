@@ -100,10 +100,13 @@ async def remind_claimants(session: AsyncSession) -> None:
         .execution_options(populate_existing=True)  # expire_claims may have loaded them already
     )
     for claim, item in rows.all():
+        assert claim.claimant_id is not None  # the query skips claims whose account is deleted
         if deadline := answer_by(claim):
             about, key = "answer", f"claim_reminder:answer:{claim.id}"
         else:
             deadline, about = collect_by(claim, item), "collect"
+            # the query only returns claims ready to collect, so both are set
+            assert deadline is not None and claim.ready_for_collection_at is not None
             key = (
                 f"claim_reminder:collect:{claim.id}:{claim.ready_for_collection_at.timestamp():.0f}"
             )

@@ -5,7 +5,6 @@ from typing import Annotated
 import anyio
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.sse import EventSourceResponse
-from langgraph.graph.state import CompiledStateGraph
 from redis.asyncio import Redis
 
 from app.assistant import DeviceCookie, OwnConversation, start_conversation
@@ -13,12 +12,12 @@ from app.auth import OptionalPassenger
 from app.deps import Session, get_assistant, get_redis, get_sessions
 from app.limits import visitor
 from app.schemas.assistant import ChatEvent, Conversation, ConversationStarted, PassengerMessage
-from core.lostfound.assistant import Sessions, read_chat, reply
+from core.lostfound.assistant import AssistantGraph, Sessions, read_chat, reply
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
 
 RedisDep = Annotated[Redis, Depends(get_redis)]
-Assistant = Annotated[CompiledStateGraph, Depends(get_assistant)]
+Assistant = Annotated[AssistantGraph, Depends(get_assistant)]
 NOT_YOURS = {404: {"description": "Not your chat, or it never existed"}}
 
 

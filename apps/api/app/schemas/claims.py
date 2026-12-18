@@ -6,7 +6,10 @@ from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 
 from app.schemas.auth import Email
 from app.schemas.items import ItemSummary
-from core.db.models import COLLECTOR_ID_TYPES, REJECTION_REASON_CODES
+from core.db.models import (
+    CollectorIdType,
+    RejectionReasonCode,
+)
 from core.lostfound.categories import PROOF_LABELS
 
 AnswerText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
@@ -202,14 +205,14 @@ class Approve(BaseModel):
     collector_name: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
     ]
-    collector_id_type: Literal[COLLECTOR_ID_TYPES]
+    collector_id_type: CollectorIdType
     collector_id_last4: str = Field(pattern=r"^\d{4}$")  # never the full ID number
     proof_items_checked: ProofKeys
 
 
 class Reject(BaseModel):
     decision: Literal["reject"]
-    rejection_reason_code: Literal[REJECTION_REASON_CODES]
+    rejection_reason_code: RejectionReasonCode
     decision_reason: Reason  # staff only
 
 

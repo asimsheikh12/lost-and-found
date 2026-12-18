@@ -17,9 +17,17 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, cast
 
-from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.messages import (
+    AIMessage,
+    AIMessageChunk,
+    AnyMessage,
+    HumanMessage,
+    SystemMessage,
+    ToolMessage,
+)
+from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import ToolException, tool
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, MessagesState, StateGraph
@@ -38,7 +46,7 @@ from core.db.models import (
     TransitOperator,
 )
 from core.llm import get_chat_model
-from core.lostfound.categories import CATEGORIES, DETAIL_KINDS
+from core.lostfound.categories import CATEGORIES, DETAIL_KINDS, CategorySlug
 from core.lostfound.guards import id_last4
 from core.lostfound.hours import IST, open_status
 from core.lostfound.reports import ExtractedReport
@@ -53,7 +61,8 @@ TOOLS_PER_TURN = 4  # then the model has to answer the passenger
 class ReportDraft(ExtractedReport):
     """What the passenger has said so far. Every field can still be missing."""
 
-    english_text: str | None = Field(default=None, max_length=1000)
+    # A draft may have no text yet, unlike a finished report.
+    english_text: str | None = Field(default=None, max_length=1000)  # pyright: ignore[reportIncompatibleVariableOverride]
     network: str | None = None  # a transit operator's name
     lost_on: date | None = None
     lost_location: str | None = Field(default=None, max_length=200)
@@ -142,7 +151,7 @@ async def update_report_draft(
     runtime: ToolRuntime[Context, AssistantState],
     english_text: Annotated[str | None, "The whole description so far, in plain English"] = None,
     network: str | None = None,
-    category_slug: Literal[tuple(CATEGORIES)] | None = None,
+    category_slug: CategorySlug | None = None,
     colour: str | None = None,
     brand: str | None = None,
     specific_details: Annotated[dict[str, str] | None, "Detail kind to what was said"] = None,
@@ -239,7 +248,10 @@ def _next(state: AssistantState) -> str:
     return "tools" if isinstance(last, AIMessage) and last.tool_calls else END
 
 
-def build_assistant(checkpointer: BaseCheckpointSaver) -> CompiledStateGraph:
+AssistantGraph = CompiledStateGraph[AssistantState, Context, AssistantState, AssistantState]
+
+
+def build_assistant(checkpointer: BaseCheckpointSaver) -> AssistantGraph:
     graph = StateGraph(AssistantState, context_schema=Context)
     graph.add_node("model", _ask_model)
     graph.add_node("tools", ToolNode(TOOLS, handle_tool_errors=_tool_error))
@@ -250,12 +262,12 @@ def build_assistant(checkpointer: BaseCheckpointSaver) -> CompiledStateGraph:
 
 
 async def reply(
-    graph: CompiledStateGraph, conversation_id: uuid.UUID, text: str, sessions: Sessions
+    graph: AssistantGraph, conversation_id: uuid.UUID, text: str, sessions: Sessions
 ) -> AsyncIterator[dict[str, Any]]:
     """Answers one passenger message. Yields {"text"} pieces as they're written, {"items"} when a
     search finds some, and last {"draft", "finished"}. Once finished, a chat takes no more
     messages. The caller checks whose conversation it is."""
-    config = {"configurable": {"thread_id": str(conversation_id)}}
+    config: RunnableConfig = {"configurable": {"thread_id": str(conversation_id)}}
     if not (await graph.aget_state(config)).values.get("finished"):
         async with sessions() as session:
             names = await session.scalars(select(TransitOperator.name).order_by("name"))
@@ -267,23 +279,25 @@ async def reply(
             )
         said_in = None
         async for mode, data in graph.astream(
-            {"messages": [HumanMessage(text)]},
+            cast(AssistantState, {"messages": [HumanMessage(text)]}),
             config,
             context=context,
             stream_mode=["messages", "custom"],
         ):
             if mode == "custom":
-                yield data
-            elif data[1]["langgraph_node"] == "model" and data[0].text:
+                yield cast(dict[str, Any], data)  # what our tools write
+                continue
+            message, metadata = cast(tuple[AIMessageChunk, dict[str, Any]], data)
+            if metadata["langgraph_node"] == "model" and message.text:
                 # What it says before and after using a tool are separate messages.
-                gap = "\n\n" if said_in not in (None, data[0].id) else ""
-                said_in = data[0].id
-                yield {"text": gap + data[0].text}
+                gap = "\n\n" if said_in not in (None, message.id) else ""
+                said_in = message.id
+                yield {"text": gap + message.text}
     state = (await graph.aget_state(config)).values
     yield {"draft": state.get("report_draft", {}), "finished": state.get("finished", False)}
 
 
-async def read_chat(graph: CompiledStateGraph, conversation_id: uuid.UUID) -> dict[str, Any]:
+async def read_chat(graph: AssistantGraph, conversation_id: uuid.UUID) -> dict[str, Any]:
     """The whole chat as the passenger saw it, with the cards under the reply they came with."""
     state = (await graph.aget_state({"configurable": {"thread_id": str(conversation_id)}})).values
     messages: list[dict[str, Any]] = []

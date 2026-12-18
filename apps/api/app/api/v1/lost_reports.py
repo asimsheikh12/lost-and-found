@@ -5,7 +5,6 @@ from typing import Annotated
 
 from arq.connections import ArqRedis
 from fastapi import APIRouter, Depends, HTTPException, Query
-from langgraph.graph.state import CompiledStateGraph
 from redis.asyncio import Redis
 
 from app.assistant import DeviceCookie, own_conversation
@@ -27,7 +26,7 @@ from app.schemas.lost_reports import (
     WalkInReport,
 )
 from core.lostfound import reports
-from core.lostfound.assistant import ReportDraft, read_chat
+from core.lostfound.assistant import AssistantGraph, ReportDraft, read_chat
 from core.lostfound.codes import show_code
 
 router = APIRouter(prefix="/lost-reports", tags=["lost reports"])
@@ -50,7 +49,7 @@ async def file_report(
     passenger: CurrentPassenger,
     session: Session,
     queue: Annotated[ArqRedis, Depends(get_queue)],
-    assistant: Annotated[CompiledStateGraph, Depends(get_assistant)],
+    assistant: Annotated[AssistantGraph, Depends(get_assistant)],
     device_id: DeviceCookie = None,
 ):
     """Files a lost report. It can't be edited afterwards, only withdrawn."""

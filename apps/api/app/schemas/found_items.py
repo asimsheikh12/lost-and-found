@@ -1,11 +1,10 @@
 import uuid
 from datetime import datetime
-from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from core.db.models import DISPOSAL_METHODS
-from core.lostfound.categories import DETAIL_KINDS
+from core.db.models import DisposalMethod
+from core.lostfound.categories import DetailKind
 
 
 class FoundItemCreated(BaseModel):
@@ -22,7 +21,7 @@ class StaffHome(BaseModel):
 
 
 class HiddenDetailIn(BaseModel):
-    detail_kind: Literal[DETAIL_KINDS]
+    detail_kind: DetailKind
     value: str = Field(min_length=1, max_length=200)
 
 
@@ -74,7 +73,7 @@ class VoidDraft(BaseModel):
 
 class Dispose(BaseModel):
     reason: str = Field(min_length=1, max_length=500)  # staff only, never shown to passengers
-    method: Literal[DISPOSAL_METHODS]
+    method: DisposalMethod
 
 
 class InventoryItem(BaseModel):

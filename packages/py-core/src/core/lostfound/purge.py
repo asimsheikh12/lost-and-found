@@ -6,8 +6,9 @@ so a night the job missed is caught up on the next run.
 
 import logging
 from datetime import datetime
+from typing import cast
 
-from sqlalchemy import ColumnElement, column, delete, func, or_, select, table, update
+from sqlalchemy import ColumnElement, CursorResult, column, delete, func, or_, select, table, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
@@ -98,7 +99,7 @@ async def purge_expired_personal_data(session: AsyncSession) -> dict[str, int]:
     }
     no_sync = {"synchronize_session": False}
     counts = {
-        name: (await session.execute(rule, execution_options=no_sync)).rowcount
+        name: cast(CursorResult, await session.execute(rule, execution_options=no_sync)).rowcount
         for name, rule in rules.items()
     }
     counts["chats"] = await delete_chats(

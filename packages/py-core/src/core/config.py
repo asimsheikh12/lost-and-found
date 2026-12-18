@@ -123,4 +123,4 @@ def get_settings() -> Settings:
     # Provider SDKs (Groq, Anthropic, ...) read their API keys from the process environment,
     # not from Settings, so export .env there too. Variables already set win, as in Settings.
     load_dotenv(".env", override=False)
-    return Settings()
+    return Settings()  # pyright: ignore[reportCallIssue]  # the fields come from env vars

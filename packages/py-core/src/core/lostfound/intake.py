@@ -7,7 +7,6 @@ isn't traced: it sees photos and hidden details.
 import base64
 import logging
 import uuid
-from typing import Literal
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from pydantic import BaseModel, Field, ValidationError
@@ -18,7 +17,7 @@ from core.crypto import decrypt, encrypt
 from core.db.models import FoundItem, FoundItemHiddenDetail, FoundItemPhoto
 from core.llm import get_vision_model
 from core.lostfound import custody
-from core.lostfound.categories import CATEGORIES, DETAIL_KINDS
+from core.lostfound.categories import CATEGORIES, DETAIL_KINDS, CategorySlug, DetailKind
 from core.lostfound.guards import as_data, id_last4, leaking_fields
 from core.lostfound.photos import read_photo
 from core.prompts import load_prompt
@@ -29,12 +28,12 @@ MAX_ATTEMPTS = 3  # then staff get an empty draft and fill it in themselves
 
 
 class HiddenDetail(BaseModel):
-    detail_kind: Literal[DETAIL_KINDS]
+    detail_kind: DetailKind
     value: str = Field(min_length=1, max_length=200)
 
 
 class VisionDraft(BaseModel):
-    category_slug: Literal[tuple(CATEGORIES)]
+    category_slug: CategorySlug
     colour: str = Field(min_length=1, max_length=50)
     brand: str | None = Field(default=None, max_length=50)
     public_summary: str = Field(min_length=1, max_length=200)

@@ -254,8 +254,7 @@ async def new_passwords(session: AsyncSession) -> dict[str, str]:
 
 
 async def _main(reset: bool) -> None:
-    passwords = None
-    async for session in session_scope():
+    async with session_scope() as session:
         passwords = await (new_passwords(session) if reset else seed(session))
     if passwords is None:
         print("The database already has operators. Nothing was added.")

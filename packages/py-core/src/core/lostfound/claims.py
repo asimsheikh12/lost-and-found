@@ -726,5 +726,6 @@ async def approve(
         .distinct()
     )
     for report_id in linked.all():
+        assert report_id is not None  # the query skips claims without a report
         await reports.resolve_report(session, report_id, item.id)
     await custody.approve_claim(session, item, claim_id, staff, handover)

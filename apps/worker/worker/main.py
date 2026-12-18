@@ -32,7 +32,7 @@ log = logging.getLogger("worker")
 
 async def describe_found_item(ctx: dict, item_id: str) -> None:
     try:
-        async for session in session_scope():
+        async with session_scope() as session:
             await intake.describe_found_item(session, uuid.UUID(item_id))
     except intake.TryAgainLater as e:
         raise Retry(defer=e.seconds) from e
@@ -41,10 +41,10 @@ async def describe_found_item(ctx: dict, item_id: str) -> None:
 async def index_and_match_found_item(ctx: dict, item_id: str) -> None:
     # Two transactions: the vector is committed first, so a report that opens meanwhile finds it.
     try:
-        async for session in session_scope():
+        async with session_scope() as session:
             indexed = await indexing.index_found_item(session, uuid.UUID(item_id))
         if indexed:
-            async for session in session_scope():
+            async with session_scope() as session:
                 await matching.match_found_item(session, uuid.UUID(item_id))
     except intake.TryAgainLater as e:
         raise Retry(defer=e.seconds) from e
@@ -52,24 +52,24 @@ async def index_and_match_found_item(ctx: dict, item_id: str) -> None:
 
 async def index_and_match_lost_report(ctx: dict, report_id: str) -> None:
     try:
-        async for session in session_scope():
+        async with session_scope() as session:
             items = await indexing.index_lost_report(session, uuid.UUID(report_id))
         for item_id in items:
             await ctx["redis"].enqueue_job("index_and_match_found_item", str(item_id))
-        async for session in session_scope():
+        async with session_scope() as session:
             await matching.match_lost_report(session, uuid.UUID(report_id))
     except intake.TryAgainLater as e:
         raise Retry(defer=e.seconds) from e
 
 
 async def prepare_verification_questions(ctx: dict, item_id: str, version: int) -> None:
-    async for session in session_scope():
+    async with session_scope() as session:
         await questions.prepare_verification_questions(session, uuid.UUID(item_id), version)
 
 
 async def judge_claim_answers(ctx: dict, claim_id: str) -> None:
     try:
-        async for session in session_scope():
+        async with session_scope() as session:
             await judging.judge_claim_answers(session, uuid.UUID(claim_id))
     except intake.TryAgainLater as e:
         raise Retry(defer=e.seconds) from e
@@ -77,7 +77,7 @@ async def judge_claim_answers(ctx: dict, claim_id: str) -> None:
 
 async def extract_lost_report(ctx: dict, report_id: str) -> None:
     try:
-        async for session in session_scope():
+        async with session_scope() as session:
             await reports.extract_lost_report(session, uuid.UUID(report_id))
     except intake.TryAgainLater as e:
         raise Retry(defer=e.seconds) from e
@@ -86,7 +86,7 @@ async def extract_lost_report(ctx: dict, report_id: str) -> None:
 
 async def sweep(ctx: dict) -> None:
     """Re-queues work that waited too long. Reads in one transaction, queues after it ends."""
-    async for session in session_scope():
+    async with session_scope() as session:
         jobs = await indexing.stale_jobs(session, datetime.now(UTC))
     for name, args in jobs:
         await ctx["redis"].enqueue_job(name, *args)
@@ -95,31 +95,31 @@ async def sweep(ctx: dict) -> None:
 
 
 async def send_due_emails(ctx: dict) -> None:
-    async for session in session_scope():
+    async with session_scope() as session:
         await alerts.send_due_emails(session)
 
 
 async def expire_claims(ctx: dict) -> None:
-    async for session in session_scope():
+    async with session_scope() as session:
         closed = await expiry.expire_claims(session)
         await expiry.remind_claimants(session)
     log.info("closed %d claims past their deadline", closed)
 
 
 async def expire_lost_reports(ctx: dict) -> None:
-    async for session in session_scope():
+    async with session_scope() as session:
         closed = await reports.expire_lost_reports(session)
     log.info("closed %d lost reports past their date", closed)
 
 
 async def mark_unclaimed_items(ctx: dict) -> None:
-    async for session in session_scope():
+    async with session_scope() as session:
         marked = await custody.mark_unclaimed_items(session)
     log.info("marked %d items unclaimed", marked)
 
 
 async def purge_expired_personal_data(ctx: dict) -> None:
-    async for session in session_scope():
+    async with session_scope() as session:
         counts = await purge.purge_expired_personal_data(session)
     log.info("deleted expired personal data: %s", counts)
 

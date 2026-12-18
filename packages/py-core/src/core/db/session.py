@@ -1,6 +1,7 @@
 """One async engine per process, shared by the ORM and the vector store."""
 
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from functools import lru_cache
 
 from sqlalchemy.ext.asyncio import (
@@ -24,8 +25,9 @@ def get_sessionmaker() -> async_sessionmaker[AsyncSession]:
     return async_sessionmaker(get_engine(), expire_on_commit=False)
 
 
+@asynccontextmanager
 async def session_scope() -> AsyncIterator[AsyncSession]:
-    """Yield a session that commits on success and rolls back on error."""
+    """`async with session_scope() as session:` commits on success and rolls back on error."""
     async with get_sessionmaker()() as session:
         try:
             yield session

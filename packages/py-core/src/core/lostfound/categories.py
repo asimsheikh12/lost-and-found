@@ -7,8 +7,10 @@ are text we write and review. The `category_slug` CHECK constraints are built fr
 from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
+from typing import Literal, get_args
 
-DETAIL_KINDS = (
+# Written out as Literal types so type checkers know the allowed values; the tuples follow.
+DetailKind = Literal[
     "contents",
     "marks",
     "written_name",
@@ -16,7 +18,21 @@ DETAIL_KINDS = (
     "id_number_last4",
     "lock_screen",
     "other",
-)
+]
+DETAIL_KINDS: tuple[DetailKind, ...] = get_args(DetailKind)
+CategorySlug = Literal[
+    "phone",
+    "wallet",
+    "bag",
+    "keys",
+    "id_document",
+    "laptop",
+    "bottle",
+    "umbrella",
+    "clothing",
+    "jewellery",
+    "other",
+]
 
 # Staff pick this to send a claimant back for proof of something inside the item,
 # so the claim page never names what was found inside (section 10).
@@ -173,6 +189,9 @@ CATEGORIES: Mapping[str, Category] = MappingProxyType(
         ),
     }
 )
+
+if set(CATEGORIES) != set(get_args(CategorySlug)):
+    raise RuntimeError("CategorySlug and CATEGORIES must list the same categories")
 
 # Every proof item staff can tick or ask for, from any category: a bag can hold a phone, and
 # staff then check the phone's proof too (section 10).
