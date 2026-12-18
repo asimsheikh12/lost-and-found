@@ -76,7 +76,7 @@ class ApprovalAgainst(BaseModel):
 
 class Returns(BaseModel):
     returned: int  # handed over to the owner
-    average_hours: float | None  # from hand-in to handover; None when nothing was returned
+    median_hours: float | None  # from hand-in to handover; None when nothing was returned
 
 
 class Decisions(BaseModel):

@@ -138,7 +138,7 @@ export default async function SupervisorPage({ searchParams }: { searchParams: P
         <h2 className="text-lg font-semibold">Returned to owners, last 30 days</h2>
         <p>
           {data.returns.returned} returned
-          {data.returns.average_hours !== null && <>, on average {wait(data.returns.average_hours)} after they were handed in</>}
+          {data.returns.median_hours !== null && <>, usually {wait(data.returns.median_hours)} after they were handed in (median)</>}
         </p>
       </section>
 

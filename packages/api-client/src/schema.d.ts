@@ -2247,8 +2247,8 @@ export interface components {
         Returns: {
             /** Returned */
             returned: number;
-            /** Average Hours */
-            average_hours: number | null;
+            /** Median Hours */
+            median_hours: number | null;
         };
         /** SendTransfer */
         SendTransfer: {

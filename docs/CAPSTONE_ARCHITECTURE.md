@@ -1318,7 +1318,7 @@ CI runs a smaller check that needs no chat model: 20 searches that must keep fin
 - Steps that see photos or hidden details (intake, question preparation, match check, judging) don't attach that handler. In the installed SDK, masking is set once on the Langfuse client and the mask function only receives the data, so it can't tell a sensitive step from any other. Instead, these steps open a Langfuse span by hand and record only the model name, token counts, latency and outcome, with no input or output.
 - The worker has no tracing setup today. It gets the same client setup as the API.
 - The request logging middleware logs method, path, status and duration with a request id.
-- The supervisor page shows items held per counter, drafts waiting for review, claims by recommendation, average time to return, items near their unclaimed date, overdue transfers, items missing from their shelf, items with two or more staff-assisted claims, assisted claims per staff member and per recorded account, staff-filed reports per staff member, "This isn't mine" counts, failed notifications, hidden-detail views outside any claim, and approvals made against the recommendation.
+- The supervisor page shows items held per counter, drafts waiting for review, claims by recommendation, median time to return, items near their unclaimed date, overdue transfers, items missing from their shelf, items with two or more staff-assisted claims, assisted claims per staff member and per recorded account, staff-filed reports per staff member, "This isn't mine" counts, failed notifications, hidden-detail views outside any claim, and approvals made against the recommendation.
 
 ## 20. Testing
 

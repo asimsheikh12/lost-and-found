@@ -38,14 +38,14 @@ async def test_the_overview_lists_stuck_items_and_misuse_for_my_operator_only(
         await make_item(db_session, counter_id, counter_staff) for _ in range(8)
     ]
     elsewhere = await other_operators_item(db_session)
-    near, far = [await make_item(db_session, counter_id, counter_staff) for _ in range(2)]
+    near, far, slow = [await make_item(db_session, counter_id, counter_staff) for _ in range(3)]
     await db_session.execute(
         update(TransitOperator)
         .where(TransitOperator.id == counter_staff.transit_operator_id)
         .values(unclaimed_after_days=20)
     )
     # Unclaimed in 5 and 8 days, and the one already unclaimed: only the first is listed.
-    for item, days in ((near, 15), (far, 12), (unclaimed, 40)):
+    for item, days in ((near, 15), (far, 12), (unclaimed, 40), (slow, 8)):
         then = func.now() - timedelta(days=days)
         await db_session.execute(
             update(FoundItem)
@@ -109,6 +109,7 @@ async def test_the_overview_lists_stuck_items_and_misuse_for_my_operator_only(
         )
     await claims.start_assisted_claim(db_session, single.reference_code, counter_staff, true())
     agreed_id = (await make_claim(db_session, agreed, "owner@example.com")).id
+    slow_id = (await make_claim(db_session, slow, "slow@example.com")).id
     approved = await make_claim(
         db_session, busy, "friend@example.com", recommendation="unlikely_owner"
     )
@@ -140,6 +141,7 @@ async def test_the_overview_lists_stuck_items_and_misuse_for_my_operator_only(
     approve = APPROVE | {"decision_reason": "Knew the name"}
     assert (await client.post(f"/claims/{approved_id}/decision", json=approve)).status_code == 204
     assert (await client.post(f"/claims/{agreed_id}/decision", json=APPROVE)).status_code == 204
+    assert (await client.post(f"/claims/{slow_id}/decision", json=APPROVE)).status_code == 204
 
     assert (await client.get("/supervisor/overview")).status_code == 403
     await act_as(client, db_session, redis, supervisor)
@@ -171,10 +173,11 @@ async def test_the_overview_lists_stuck_items_and_misuse_for_my_operator_only(
         "unlikely_owner",
         "Knew the name",
     )
-    assert page["returns"]["returned"] == 2
-    assert page["returns"]["average_hours"] == pytest.approx(48, abs=0.1)
+    assert page["returns"]["returned"] == 3
+    # Handed over after 1, 3 and 8 days: the median is 3 days, where the average would be 4.
+    assert page["returns"]["median_hours"] == pytest.approx(72, abs=0.1)
     assert page["decisions_by_recommendation"] == [
-        {"recommendation": "likely_owner", "approved": 1, "rejected": 0},
+        {"recommendation": "likely_owner", "approved": 2, "rejected": 0},
         {"recommendation": "unlikely_owner", "approved": 1, "rejected": 0},
         {"recommendation": None, "approved": 0, "rejected": 2},  # walk-in claims never answered
     ]

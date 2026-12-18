@@ -289,17 +289,18 @@ def _decided_lately(now: datetime) -> ColumnElement[bool]:
 async def _returns(
     session: AsyncSession, on_shelf: ColumnElement[bool], now: datetime
 ) -> dict[str, Any]:
-    """Items handed back lately, and the average hours from hand-in to handover."""
+    """Items handed back lately, and the median hours from hand-in to handover: one item that sat
+    for months would drag an average far from the usual wait."""
     waited = func.extract("epoch", Claim.closed_at - FoundItem.handed_in_at) / 3600
     returned, hours = (
         await session.execute(
-            select(func.count(), func.avg(waited))
+            select(func.count(), func.percentile_cont(0.5).within_group(waited))
             .select_from(Claim)
             .join(FoundItem, FoundItem.id == Claim.found_item_id)
             .where(on_shelf, Claim.status == "approved", _decided_lately(now))
         )
     ).one()
-    return {"returned": returned, "average_hours": float(hours) if hours is not None else None}
+    return {"returned": returned, "median_hours": float(hours) if hours is not None else None}
 
 
 async def _decisions(

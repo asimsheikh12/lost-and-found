@@ -6710,7 +6710,7 @@
             "type": "integer",
             "title": "Returned"
           },
-          "average_hours": {
+          "median_hours": {
             "anyOf": [
               {
                 "type": "number"
@@ -6719,13 +6719,13 @@
                 "type": "null"
               }
             ],
-            "title": "Average Hours"
+            "title": "Median Hours"
           }
         },
         "type": "object",
         "required": [
           "returned",
-          "average_hours"
+          "median_hours"
         ],
         "title": "Returns"
       },
