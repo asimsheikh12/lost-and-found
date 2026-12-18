@@ -17,6 +17,7 @@ from core.db.models import (
 
 async def test_seed_loads_the_demo_organisation_once(db_session):
     passwords = await seed(db_session)
+    assert passwords is not None
 
     counters = (await db_session.scalars(select(ServiceCounter))).all()
     assert len(counters) == 5
@@ -36,6 +37,7 @@ async def test_seed_loads_the_demo_organisation_once(db_session):
 
 async def test_new_passwords_replaces_every_staff_password(db_session):
     old = await seed(db_session)
+    assert old is not None
     new = await new_passwords(db_session)
 
     assert set(new) == set(old)

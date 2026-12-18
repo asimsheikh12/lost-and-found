@@ -212,7 +212,7 @@ async def _load_inventory(session: AsyncSession, staff_by_counter: dict[str, Sta
         ]
         session.add_all(details)
         # Template questions, as if the model were down: seeding makes no model calls.
-        templates = CATEGORIES[item.category_slug].question_templates
+        templates = CATEGORIES[row["category_slug"]].question_templates
         session.add_all(
             FoundItemVerificationQuestion(
                 found_item_id=item.id,
@@ -254,6 +254,7 @@ async def new_passwords(session: AsyncSession) -> dict[str, str]:
 
 
 async def _main(reset: bool) -> None:
+    passwords = None
     async for session in session_scope():
         passwords = await (new_passwords(session) if reset else seed(session))
     if passwords is None:
