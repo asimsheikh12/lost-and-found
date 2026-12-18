@@ -71,7 +71,7 @@ export default async function StaffClaimPage({
       <h1 className="mt-2 font-mono text-3xl font-semibold">{claim.claim_code}</h1>
       <p className="mt-1">
         {claim.summary} · Ref {claim.reference_code}
-        {claim.shelf_location && ` · Shelf ${claim.shelf_location}`}
+        {claim.shelf_location && ` · ${claim.shelf_location}`}
       </p>
       {claim.assisted && (
         <p className="mt-2 text-sm">
