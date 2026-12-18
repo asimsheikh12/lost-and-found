@@ -89,7 +89,13 @@ async def optional_passenger(
 ) -> PublicAccount | None:
     """The signed-in passenger, or None for anyone else. For public pages."""
     kind, account_id = await _session_account(redis, session_id)
-    return await session.get(PublicAccount, account_id) if kind == "public" else None
+    if kind != "public":
+        return None
+    return await session.scalar(
+        select(PublicAccount).where(
+            PublicAccount.id == account_id, PublicAccount.deleted_at.is_(None)
+        )
+    )
 
 
 OptionalPassenger = Annotated[PublicAccount | None, Depends(optional_passenger)]

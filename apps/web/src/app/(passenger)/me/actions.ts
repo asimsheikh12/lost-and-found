@@ -1,8 +1,10 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { serverApi } from "@/lib/api";
+import { SESSION_COOKIE } from "@/lib/session";
 
 /** Withdraws a report. One that closed in the meantime shows its new status after the refresh. */
 export async function withdrawReportAction(reportId: string) {
@@ -20,6 +22,15 @@ export async function renewReportAction(reportId: string) {
   });
   if (!response.ok && response.status !== 404) throw new Error(`Extending failed with ${response.status}`);
   refresh();
+}
+
+/** Deletes the passenger's account and signs them out. Refused while a claim of theirs is open. */
+export async function deleteAccountAction() {
+  const { response } = await (await serverApi()).DELETE("/auth/public/me");
+  if (response.status === 409) redirect("/me?delete=claim_open");
+  if (!response.ok && response.status !== 401) throw new Error(`Deleting the account failed with ${response.status}`);
+  (await cookies()).delete(SESSION_COOKIE);
+  redirect("/me?deleted=1");
 }
 
 /** Marks an alert as read and opens the page it's about. */

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ConfirmButton } from "@/components/confirm-button";
 import { serverApi } from "@/lib/api";
 import { getPassenger } from "@/lib/passenger-session";
-import { openAlertAction, renewReportAction, withdrawReportAction } from "./actions";
+import { deleteAccountAction, openAlertAction, renewReportAction, withdrawReportAction } from "./actions";
 
 const STATUS: Record<string, string> = {
   awaiting_answers: "Answer the questions",
@@ -34,13 +34,18 @@ const timeFormat = new Intl.DateTimeFormat("en-IN", {
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const dateFormat = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", timeZone: "Asia/Kolkata" });
 
-export default async function MePage({ searchParams }: { searchParams: Promise<{ not_mine?: string }> }) {
-  const { not_mine } = await searchParams;
+export default async function MePage({ searchParams }: { searchParams: Promise<{ not_mine?: string; delete?: string; deleted?: string }> }) {
+  const { not_mine, delete: refused, deleted } = await searchParams;
   const passenger = await getPassenger();
   if (!passenger) {
     return (
       <article className="py-8">
         <h1 className="text-2xl font-semibold">Your items</h1>
+        {deleted && (
+          <p role="status" className="mt-2">
+            Your account is deleted.
+          </p>
+        )}
         <p className="mt-2">
           You&apos;ll sign in with your email when you claim an item or report one lost.{" "}
           <Link href="/" className="underline">
@@ -176,6 +181,22 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
           ))}
         </ul>
       )}
+
+      <h2 className="mt-12 text-lg font-semibold">Delete your account</h2>
+      <p className="mt-2 text-sm">
+        We&apos;ll withdraw your open reports and erase their descriptions, your alerts and your chats with the assistant. Counter staff keep
+        their record of your claims until its usual deletion date. You can sign in again with the same email later, as a new account.
+      </p>
+      {refused && (
+        <p role="alert" className="mt-2 rounded-lg bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-300">
+          One of your claims is still open. Withdraw it, or wait until it closes.
+        </p>
+      )}
+      <form action={deleteAccountAction} className="mt-3">
+        <ConfirmButton question="Delete your account? This can't be undone." className="rounded-lg border border-red-700 px-4 py-2 font-medium text-red-800 dark:text-red-300">
+          Delete my account
+        </ConfirmButton>
+      </form>
     </article>
   );
 }

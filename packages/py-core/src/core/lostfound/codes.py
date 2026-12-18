@@ -32,6 +32,9 @@ async def new_code(
 
 
 def mask_email(email: str) -> str:
-    """asha.verma@example.com -> a***@example.com: enough to tell claimants apart."""
-    name, _, domain = email.partition("@")
+    """asha.verma@example.com -> a***@example.com: enough to tell claimants apart. A deleted
+    account's placeholder has no @."""
+    name, at, domain = email.partition("@")
+    if not at:
+        return "deleted account"
     return f"{name[:1]}***@{domain}"

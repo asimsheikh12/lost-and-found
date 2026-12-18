@@ -200,6 +200,7 @@ class PublicAccount(_Row, Base):
     is_email_verified: Mapped[bool] = mapped_column(server_default=false())
     is_flagged_for_review: Mapped[bool] = mapped_column(server_default=false())
     flag_cleared_at: Mapped[datetime | None]  # only claims closed after this count towards a flag
+    deleted_at: Mapped[datetime | None]  # at the passenger's request: core/lostfound/accounts.py
 
 
 # Python formats the next value as LF-2026-00412 (custody.py). Alembic doesn't create

@@ -29,6 +29,7 @@ from app.schemas.auth import (
 )
 from core.config import get_settings
 from core.db.models import PublicAccount, ServiceCounter, StaffAccount, TransitOperator
+from core.lostfound import accounts
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 log = logging.getLogger(__name__)
@@ -123,6 +124,28 @@ async def passenger_verify(
 async def passenger_me(passenger: CurrentPassenger) -> PassengerMe:
     """The signed-in passenger."""
     return PassengerMe(email=passenger.email)
+
+
+@router.delete(
+    "/public/me",
+    status_code=204,
+    responses={409: {"description": "A claim of theirs is still open"}},
+)
+async def delete_me(
+    passenger: CurrentPassenger,
+    response: Response,
+    session: Session,
+    redis: RedisDep,
+    session_id: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
+) -> None:
+    """Deletes the signed-in passenger's account and signs them out (section 16)."""
+    try:
+        await accounts.delete_account(session, passenger.id)
+    except accounts.ClaimStillOpen as e:
+        raise HTTPException(
+            409, "One of your claims is still open. Withdraw it, or wait until it closes."
+        ) from e
+    await logout(response, redis, session_id)
 
 
 @router.post("/logout", status_code=204)

@@ -34,6 +34,10 @@ log = logging.getLogger(__name__)
 # LangGraph's own tables, where a chat's messages and draft are. Deleting from them here, not
 # through its checkpointer, keeps a chat and its messages in one transaction.
 _CHAT_TABLES = ("checkpoints", "checkpoint_blobs", "checkpoint_writes")
+# What a passenger wrote in a report. Its code, dates and status stay for the counters' records.
+REPORT_TEXT = dict.fromkeys(
+    ("original_text", "english_text", "specific_details", "search_text", "embedding")
+)
 
 
 def _older_than(
@@ -74,13 +78,7 @@ async def purge_expired_personal_data(session: AsyncSession) -> dict[str, int]:
             # closed_at is null until a report closes, so an open one never matches
             _older_than(LostReport.closed_at, s.recovery_closed_report_retention_days),
         )
-        .values(
-            original_text=None,
-            english_text=None,
-            specific_details=None,
-            search_text=None,
-            embedding=None,
-        ),
+        .values(REPORT_TEXT),
         "staff notes": update(FoundItem)
         .where(
             FoundItem.staff_note_encrypted.is_not(None),
@@ -103,16 +101,18 @@ async def purge_expired_personal_data(session: AsyncSession) -> dict[str, int]:
         name: (await session.execute(rule, execution_options=no_sync)).rowcount
         for name, rule in rules.items()
     }
-    counts["chats"] = await _delete_chats(session, s.recovery_assistant_retention_days)
+    counts["chats"] = await delete_chats(
+        session,
+        _older_than(AssistantConversation.last_message_at, s.recovery_assistant_retention_days),
+    )
     counts["photos"] = await _delete_photos(session)
     return counts
 
 
-async def _delete_chats(session: AsyncSession, days: int) -> int:
+async def delete_chats(session: AsyncSession, which: ColumnElement[bool]) -> int:
+    """The assistant conversations `which` picks, with their messages and drafts."""
     chats = await session.scalars(
-        delete(AssistantConversation)
-        .where(_older_than(AssistantConversation.last_message_at, days))
-        .returning(AssistantConversation.id),
+        delete(AssistantConversation).where(which).returning(AssistantConversation.id),
         execution_options={"synchronize_session": False},
     )
     thread_ids = [str(chat) for chat in chats]
