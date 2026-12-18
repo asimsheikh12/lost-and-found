@@ -8,6 +8,7 @@ from core.db.models import (
     Claim,
     FoundItem,
     PublicAccount,
+    ServiceCounter,
     StaffAccount,
     TransitOperator,
 )
@@ -37,6 +38,22 @@ async def test_the_overview_lists_stuck_items_and_misuse_for_my_operator_only(
         await make_item(db_session, counter_id, counter_staff) for _ in range(8)
     ]
     elsewhere = await other_operators_item(db_session)
+    near, far = [await make_item(db_session, counter_id, counter_staff) for _ in range(2)]
+    await db_session.execute(
+        update(TransitOperator)
+        .where(TransitOperator.id == counter_staff.transit_operator_id)
+        .values(unclaimed_after_days=20)
+    )
+    # Unclaimed in 5 and 8 days, and the one already unclaimed: only the first is listed.
+    for item, days in ((near, 15), (far, 12), (unclaimed, 40)):
+        then = func.now() - timedelta(days=days)
+        await db_session.execute(
+            update(FoundItem)
+            .where(FoundItem.id == item.id)
+            .values(handed_in_at=then, created_at=then)
+        )
+    counter = await db_session.get(ServiceCounter, counter_id)
+    await factories.add(db_session, factories.draft_item(counter))
     for item, email, days in (
         (elsewhere, "other@example.com", 1),
         (unclaimed, "old@example.com", 40),
@@ -132,6 +149,12 @@ async def test_the_overview_lists_stuck_items_and_misuse_for_my_operator_only(
     assert refs(page["missing"]) == [missing.reference_code]  # not the other operator's
     assert refs(page["paused"]) == [paused.reference_code]
     assert refs(page["unclaimed"]) == [unclaimed.reference_code]
+    assert refs(page["near_unclaimed"]) == [near.reference_code]  # not the one due in 8 days
+    assert page["counters"] == [  # not the other operator's counter
+        {"counter_name": "KSG-1 counter", "held": 0, "drafts": 0},
+        # Unclaimed and missing items count; ones in transit or returned don't.
+        {"counter_name": "RCK-1 counter", "held": 6, "drafts": 1},
+    ]
     [overdue] = page["overdue_transfers"]  # not the one sent an hour ago
     assert (overdue["reference_code"], overdue["open_claims"]) == (sent.reference_code, 1)
     assert page["assisted_by_item"] == [  # not the item with one walk-in claim

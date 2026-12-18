@@ -8,7 +8,13 @@ class ItemSince(BaseModel):
     reference_code: str
     summary: str | None
     counter_name: str
-    since: datetime  # missing, paused or handed in, depending on the list
+    since: datetime  # missing, paused, handed in or turning unclaimed, depending on the list
+
+
+class CounterLoad(BaseModel):
+    counter_name: str
+    held: int  # on the shelf, unclaimed ones included
+    drafts: int  # waiting for review
 
 
 class OverdueTransfer(BaseModel):
@@ -108,10 +114,12 @@ class StaffMember(BaseModel):
 
 
 class Overview(BaseModel):
+    counters: list[CounterLoad]
     overdue_transfers: list[OverdueTransfer]
     missing: list[ItemSince]
     paused: list[ItemSince]
     unclaimed: list[ItemSince]
+    near_unclaimed: list[ItemSince]  # held, turning unclaimed within 7 days
     flagged_accounts: list[FlaggedAccount]
     assisted_by_item: list[AssistedItem]  # two or more walk-in claims
     assisted_by_staff: list[AssistedStaff]

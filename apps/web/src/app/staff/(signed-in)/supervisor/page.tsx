@@ -67,6 +67,14 @@ export default async function SupervisorPage({ searchParams }: { searchParams: P
         </p>
       )}
 
+      <Section title="Counters" rows={data.counters}>
+        {(row) => (
+          <li key={row.counter_name} className="py-2">
+            {row.counter_name} · {row.held} on the shelf · {row.drafts} drafts waiting for review
+          </li>
+        )}
+      </Section>
+
       <Section title="Overdue transfers" rows={data.overdue_transfers}>
         {(row) => (
           <li key={row.reference_code} className="py-3">
@@ -209,6 +217,17 @@ export default async function SupervisorPage({ searchParams }: { searchParams: P
             <p className={muted}>
               <span className="font-mono">{row.code}</span>
               {row.reference_code && <> on {row.reference_code}</>} · {formatDay(row.created_at)} · {row.error}
+            </p>
+          </li>
+        )}
+      </Section>
+
+      <Section title="Turning unclaimed within 7 days" rows={data.near_unclaimed}>
+        {(row) => (
+          <li key={row.reference_code} className="py-3">
+            <ItemLink code={row.reference_code} /> {row.summary}
+            <p className={muted}>
+              {row.counter_name} · unclaimed from {formatDay(row.since)}
             </p>
           </li>
         )}

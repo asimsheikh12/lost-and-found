@@ -1606,6 +1606,15 @@ export interface components {
              */
             id: string;
         };
+        /** CounterLoad */
+        CounterLoad: {
+            /** Counter Name */
+            counter_name: string;
+            /** Held */
+            held: number;
+            /** Drafts */
+            drafts: number;
+        };
         /** Decisions */
         Decisions: {
             /** Recommendation */
@@ -1950,6 +1959,8 @@ export interface components {
         };
         /** Overview */
         Overview: {
+            /** Counters */
+            counters: components["schemas"]["CounterLoad"][];
             /** Overdue Transfers */
             overdue_transfers: components["schemas"]["OverdueTransfer"][];
             /** Missing */
@@ -1958,6 +1969,8 @@ export interface components {
             paused: components["schemas"]["ItemSince"][];
             /** Unclaimed */
             unclaimed: components["schemas"]["ItemSince"][];
+            /** Near Unclaimed */
+            near_unclaimed: components["schemas"]["ItemSince"][];
             /** Flagged Accounts */
             flagged_accounts: components["schemas"]["FlaggedAccount"][];
             /** Assisted By Item */

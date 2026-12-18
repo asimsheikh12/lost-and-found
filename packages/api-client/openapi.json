@@ -4912,6 +4912,29 @@
         ],
         "title": "ConversationStarted"
       },
+      "CounterLoad": {
+        "properties": {
+          "counter_name": {
+            "type": "string",
+            "title": "Counter Name"
+          },
+          "held": {
+            "type": "integer",
+            "title": "Held"
+          },
+          "drafts": {
+            "type": "integer",
+            "title": "Drafts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "counter_name",
+          "held",
+          "drafts"
+        ],
+        "title": "CounterLoad"
+      },
       "Decisions": {
         "properties": {
           "recommendation": {
@@ -5848,6 +5871,13 @@
       },
       "Overview": {
         "properties": {
+          "counters": {
+            "items": {
+              "$ref": "#/components/schemas/CounterLoad"
+            },
+            "type": "array",
+            "title": "Counters"
+          },
           "overdue_transfers": {
             "items": {
               "$ref": "#/components/schemas/OverdueTransfer"
@@ -5875,6 +5905,13 @@
             },
             "type": "array",
             "title": "Unclaimed"
+          },
+          "near_unclaimed": {
+            "items": {
+              "$ref": "#/components/schemas/ItemSince"
+            },
+            "type": "array",
+            "title": "Near Unclaimed"
           },
           "flagged_accounts": {
             "items": {
@@ -5955,10 +5992,12 @@
         },
         "type": "object",
         "required": [
+          "counters",
           "overdue_transfers",
           "missing",
           "paused",
           "unclaimed",
+          "near_unclaimed",
           "flagged_accounts",
           "assisted_by_item",
           "assisted_by_staff",

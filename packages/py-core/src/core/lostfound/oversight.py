@@ -14,6 +14,7 @@ from sqlalchemy.orm import aliased
 
 from core.config import get_settings
 from core.db.models import (
+    DRAFT_STATUSES,
     OPEN_CLAIM_STATUSES,
     AccessEvent,
     Claim,
@@ -24,6 +25,7 @@ from core.db.models import (
     PublicAccount,
     ServiceCounter,
     StaffAccount,
+    TransitOperator,
 )
 from core.lostfound.codes import mask_email, show_code
 
@@ -38,6 +40,7 @@ VIEWS_DAYS = 14  # hidden-detail views outside a claim, per staff member per day
 APPROVALS_DAYS = 30  # also for returns and decisions by recommendation
 REPORTS_DAYS = 30  # walk-in reports per staff member
 ALERTS_DAYS = 30  # alerts passengers ruled out, and emails that never went out
+NEAR_UNCLAIMED_DAYS = 7  # held items that turn unclaimed this soon
 FAILED_SHOWN = 100  # a mail outage can fail every email at once
 
 
@@ -45,12 +48,26 @@ async def overview(
     session: AsyncSession, visible: Visible, operator_id: uuid.UUID, now: datetime
 ) -> dict[str, Any]:
     on_shelf = visible(FoundItem.current_service_counter_id)
+    keep_days = (
+        select(TransitOperator.unclaimed_after_days)
+        .where(TransitOperator.id == _here.transit_operator_id)
+        .scalar_subquery()
+    )
+    unclaimed_on = FoundItem.handed_in_at + func.make_interval(0, 0, 0, keep_days)
     return {
+        "counters": await _counters(session, visible),
         "overdue_transfers": await _overdue(session, on_shelf, now),
         "missing": await _items(session, on_shelf, FoundItem.missing_from_shelf_at),
         "paused": await _items(session, on_shelf, FoundItem.claims_paused_at),
         "unclaimed": await _items(
             session, on_shelf, FoundItem.handed_in_at, FoundItem.status == "unclaimed"
+        ),
+        "near_unclaimed": await _items(
+            session,
+            on_shelf,
+            unclaimed_on,
+            FoundItem.status == "held",
+            unclaimed_on <= now + timedelta(days=NEAR_UNCLAIMED_DAYS),
         ),
         "flagged_accounts": await _flagged(session, on_shelf),
         "assisted_by_item": await _assisted_by_item(session, on_shelf),
@@ -65,6 +82,20 @@ async def overview(
         "failed_emails": await _failed_emails(session, on_shelf, operator_id, now),
         "staff": await _staff(session, operator_id),
     }
+
+
+async def _counters(session: AsyncSession, visible: Visible) -> list[dict[str, Any]]:
+    """Each counter with the items on its shelf and the drafts it hasn't reviewed yet."""
+    held = func.count(FoundItem.id).filter(FoundItem.status.in_(("held", "unclaimed")))
+    drafts = func.count(FoundItem.id).filter(FoundItem.status.in_(DRAFT_STATUSES))
+    rows = await session.execute(
+        select(ServiceCounter.display_name, held, drafts)
+        .outerjoin(FoundItem, FoundItem.current_service_counter_id == ServiceCounter.id)
+        .where(visible(ServiceCounter.id))
+        .group_by(ServiceCounter.id)
+        .order_by(ServiceCounter.display_name)
+    )
+    return [{"counter_name": name, "held": h, "drafts": d} for name, h, d in rows]
 
 
 async def _items(
