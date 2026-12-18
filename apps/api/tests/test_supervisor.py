@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+import pytest
 from sqlalchemy import func, select, true, update
 
 from core.db.models import (
@@ -36,6 +37,22 @@ async def test_the_overview_lists_stuck_items_and_misuse_for_my_operator_only(
         await make_item(db_session, counter_id, counter_staff) for _ in range(8)
     ]
     elsewhere = await other_operators_item(db_session)
+    for item, email, days in (
+        (elsewhere, "other@example.com", 1),
+        (unclaimed, "old@example.com", 40),
+    ):
+        # Not counted: another operator's item, and a handover older than 30 days.
+        decided = await make_claim(db_session, item, email)
+        await db_session.execute(
+            update(Claim)
+            .where(Claim.id == decided.id)
+            .values(
+                status="approved",
+                closed_at=func.now() - timedelta(days=days),
+                decided_by_staff_id=counter_staff.id,
+                proof_items_checked=["photo_id"],
+            )
+        )
     for item in (missing, elsewhere):
         item.missing_from_shelf_at = func.now()
     paused.claims_paused_at = func.now()
@@ -93,6 +110,15 @@ async def test_the_overview_lists_stuck_items_and_misuse_for_my_operator_only(
             ("viewed_hidden_details_for_review", None),  # draft review: not listed
         ]
     )
+    for item, days in ((busy, 3), (agreed, 1)):  # handed in this long before the handover
+        await db_session.execute(
+            update(FoundItem)
+            .where(FoundItem.id == item.id)
+            .values(
+                handed_in_at=func.now() - timedelta(days=days),
+                created_at=func.now() - timedelta(days=days),
+            )
+        )
     await db_session.commit()
     approve = APPROVE | {"decision_reason": "Knew the name"}
     assert (await client.post(f"/claims/{approved_id}/decision", json=approve)).status_code == 204
@@ -122,6 +148,13 @@ async def test_the_overview_lists_stuck_items_and_misuse_for_my_operator_only(
         "unlikely_owner",
         "Knew the name",
     )
+    assert page["returns"]["returned"] == 2
+    assert page["returns"]["average_hours"] == pytest.approx(48, abs=0.1)
+    assert page["decisions_by_recommendation"] == [
+        {"recommendation": "likely_owner", "approved": 1, "rejected": 0},
+        {"recommendation": "unlikely_owner", "approved": 1, "rejected": 0},
+        {"recommendation": None, "approved": 0, "rejected": 2},  # walk-in claims never answered
+    ]
     assert {s["username"] for s in page["staff"]} == {
         counter_staff.username,
         supervisor.username,

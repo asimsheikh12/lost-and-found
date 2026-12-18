@@ -4912,6 +4912,36 @@
         ],
         "title": "ConversationStarted"
       },
+      "Decisions": {
+        "properties": {
+          "recommendation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommendation"
+          },
+          "approved": {
+            "type": "integer",
+            "title": "Approved"
+          },
+          "rejected": {
+            "type": "integer",
+            "title": "Rejected"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recommendation",
+          "approved",
+          "rejected"
+        ],
+        "title": "Decisions"
+      },
       "Dispose": {
         "properties": {
           "reason": {
@@ -5888,6 +5918,16 @@
             "type": "array",
             "title": "Approvals Against Recommendation"
           },
+          "returns": {
+            "$ref": "#/components/schemas/Returns"
+          },
+          "decisions_by_recommendation": {
+            "items": {
+              "$ref": "#/components/schemas/Decisions"
+            },
+            "type": "array",
+            "title": "Decisions By Recommendation"
+          },
           "reports_by_staff": {
             "items": {
               "$ref": "#/components/schemas/StaffReports"
@@ -5925,6 +5965,8 @@
           "assisted_by_account",
           "views_outside_claims",
           "approvals_against_recommendation",
+          "returns",
+          "decisions_by_recommendation",
           "reports_by_staff",
           "alerts",
           "failed_emails",
@@ -6622,6 +6664,31 @@
           "proof_requested"
         ],
         "title": "RequestProof"
+      },
+      "Returns": {
+        "properties": {
+          "returned": {
+            "type": "integer",
+            "title": "Returned"
+          },
+          "average_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Hours"
+          }
+        },
+        "type": "object",
+        "required": [
+          "returned",
+          "average_hours"
+        ],
+        "title": "Returns"
       },
       "SendTransfer": {
         "properties": {

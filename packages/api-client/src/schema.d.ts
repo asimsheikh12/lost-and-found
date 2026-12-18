@@ -1606,6 +1606,15 @@ export interface components {
              */
             id: string;
         };
+        /** Decisions */
+        Decisions: {
+            /** Recommendation */
+            recommendation: string | null;
+            /** Approved */
+            approved: number;
+            /** Rejected */
+            rejected: number;
+        };
         /** Dispose */
         Dispose: {
             /** Reason */
@@ -1961,6 +1970,9 @@ export interface components {
             views_outside_claims: components["schemas"]["StaffViews"][];
             /** Approvals Against Recommendation */
             approvals_against_recommendation: components["schemas"]["ApprovalAgainst"][];
+            returns: components["schemas"]["Returns"];
+            /** Decisions By Recommendation */
+            decisions_by_recommendation: components["schemas"]["Decisions"][];
             /** Reports By Staff */
             reports_by_staff: components["schemas"]["StaffReports"][];
             alerts: components["schemas"]["Alerts"];
@@ -2217,6 +2229,13 @@ export interface components {
         RequestProof: {
             /** Proof Requested */
             proof_requested: string[];
+        };
+        /** Returns */
+        Returns: {
+            /** Returned */
+            returned: number;
+            /** Average Hours */
+            average_hours: number | null;
         };
         /** SendTransfer */
         SendTransfer: {

@@ -37,6 +37,9 @@ const MESSAGE: Record<string, string> = {
   report_expired: "report closed",
 };
 
+// Hours under two days read better as hours.
+const wait = (hours: number) => (hours < 48 ? `${Math.round(hours)} hours` : `${Math.round(hours / 24)} days`);
+
 function ItemLink({ code }: { code: string }) {
   return (
     <Link href={`/staff/found-items/${code}`} className="font-mono underline">
@@ -119,6 +122,23 @@ export default async function SupervisorPage({ searchParams }: { searchParams: P
                 </li>
               ))}
             </ul>
+          </li>
+        )}
+      </Section>
+
+      <section className="mt-8">
+        <h2 className="text-lg font-semibold">Returned to owners, last 30 days</h2>
+        <p>
+          {data.returns.returned} returned
+          {data.returns.average_hours !== null && <>, on average {wait(data.returns.average_hours)} after they were handed in</>}
+        </p>
+      </section>
+
+      <Section title="Decisions by recommendation, last 30 days" rows={data.decisions_by_recommendation}>
+        {(row) => (
+          <li key={row.recommendation ?? "none"} className="py-2">
+            {row.recommendation ? (RECOMMENDATION[row.recommendation] ?? row.recommendation) : "No recommendation yet"} · {row.approved} approved ·{" "}
+            {row.rejected} rejected
           </li>
         )}
       </Section>

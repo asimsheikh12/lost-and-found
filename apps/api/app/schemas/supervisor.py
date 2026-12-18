@@ -68,6 +68,17 @@ class ApprovalAgainst(BaseModel):
     decided_at: datetime
 
 
+class Returns(BaseModel):
+    returned: int  # handed over to the owner
+    average_hours: float | None  # from hand-in to handover; None when nothing was returned
+
+
+class Decisions(BaseModel):
+    recommendation: str | None  # None: decided before the answers were judged
+    approved: int
+    rejected: int
+
+
 class StaffReports(BaseModel):
     username: str
     reports: int
@@ -107,6 +118,8 @@ class Overview(BaseModel):
     assisted_by_account: list[AssistedAccount]
     views_outside_claims: list[StaffViews]  # last 14 days
     approvals_against_recommendation: list[ApprovalAgainst]  # last 30 days
+    returns: Returns  # last 30 days
+    decisions_by_recommendation: list[Decisions]  # last 30 days
     reports_by_staff: list[StaffReports]  # filed for walk-ins
     alerts: Alerts  # last 30 days
     failed_emails: list[FailedEmail]  # last 30 days, at most 100

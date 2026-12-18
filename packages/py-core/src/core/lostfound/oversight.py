@@ -35,7 +35,7 @@ _going = aliased(ServiceCounter)
 # A recommendation that didn't back the handover. Approving one isn't wrong, but a pattern is.
 AGAINST_RECOMMENDATION = ("unlikely_owner", "needs_more_proof", "manual_check")
 VIEWS_DAYS = 14  # hidden-detail views outside a claim, per staff member per day
-APPROVALS_DAYS = 30
+APPROVALS_DAYS = 30  # also for returns and decisions by recommendation
 REPORTS_DAYS = 30  # walk-in reports per staff member
 ALERTS_DAYS = 30  # alerts passengers ruled out, and emails that never went out
 FAILED_SHOWN = 100  # a mail outage can fail every email at once
@@ -58,6 +58,8 @@ async def overview(
         "assisted_by_account": await _assisted_by_account(session, on_shelf),
         "views_outside_claims": await _views(session, on_shelf, now),
         "approvals_against_recommendation": await _approvals(session, on_shelf, now),
+        "returns": await _returns(session, on_shelf, now),
+        "decisions_by_recommendation": await _decisions(session, on_shelf, now),
         "reports_by_staff": await _reports_by_staff(session, operator_id, now),
         "alerts": await _alerts(session, on_shelf, now),
         "failed_emails": await _failed_emails(session, on_shelf, operator_id, now),
@@ -231,7 +233,7 @@ async def _approvals(
             on_shelf,
             Claim.status == "approved",
             Claim.system_recommendation.in_(AGAINST_RECOMMENDATION),
-            Claim.closed_at > now - timedelta(days=APPROVALS_DAYS),
+            _decided_lately(now),
         )
         .order_by(Claim.closed_at.desc())
     )
@@ -247,6 +249,43 @@ async def _approvals(
         }
         for claim, username, ref in rows
     ]
+
+
+def _decided_lately(now: datetime) -> ColumnElement[bool]:
+    return Claim.closed_at > now - timedelta(days=APPROVALS_DAYS)
+
+
+async def _returns(
+    session: AsyncSession, on_shelf: ColumnElement[bool], now: datetime
+) -> dict[str, Any]:
+    """Items handed back lately, and the average hours from hand-in to handover."""
+    waited = func.extract("epoch", Claim.closed_at - FoundItem.handed_in_at) / 3600
+    returned, hours = (
+        await session.execute(
+            select(func.count(), func.avg(waited))
+            .select_from(Claim)
+            .join(FoundItem, FoundItem.id == Claim.found_item_id)
+            .where(on_shelf, Claim.status == "approved", _decided_lately(now))
+        )
+    ).one()
+    return {"returned": returned, "average_hours": float(hours) if hours is not None else None}
+
+
+async def _decisions(
+    session: AsyncSession, on_shelf: ColumnElement[bool], now: datetime
+) -> list[dict[str, Any]]:
+    """Claims staff approved and rejected lately, by what the answers recommended. A claim decided
+    before its answers were judged has no recommendation."""
+    approved = func.count().filter(Claim.status == "approved")
+    rejected = func.count().filter(Claim.status == "rejected")
+    rows = await session.execute(
+        select(Claim.system_recommendation, approved, rejected)
+        .join(FoundItem, FoundItem.id == Claim.found_item_id)
+        .where(on_shelf, Claim.status.in_(("approved", "rejected")), _decided_lately(now))
+        .group_by(Claim.system_recommendation)
+        .order_by(Claim.system_recommendation.nulls_last())
+    )
+    return [{"recommendation": r, "approved": a, "rejected": n} for r, a, n in rows]
 
 
 async def _reports_by_staff(
