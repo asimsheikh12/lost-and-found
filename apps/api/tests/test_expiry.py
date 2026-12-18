@@ -108,6 +108,8 @@ async def test_the_claim_page_shows_the_deadlines_the_job_uses(db_session, count
     now = datetime.now(UTC)
 
     view = await claims.claim_for_claimant(db_session, claim.id, account, now)
+
+    assert view is not None
     await db_session.refresh(claim)
     assert view["answer_by"] == claim.created_at + timedelta(days=7)
     assert view["collect_by"] is None
@@ -117,13 +119,18 @@ async def test_the_claim_page_shows_the_deadlines_the_job_uses(db_session, count
     await aged(db_session, answered.id, ready_for_collection_at=0)
     await db_session.refresh(answered)
     view = await claims.claim_for_claimant(db_session, answered.id, owner, now)
+    assert view is not None
     assert view["answer_by"] is None
+    assert answered.ready_for_collection_at is not None
     assert view["collect_by"] == answered.ready_for_collection_at + timedelta(days=14)
-    _, _, staff_view = await claims.staff_claim(db_session, answered.id, true())
+    found = await claims.staff_claim(db_session, answered.id, true())
+    assert found is not None
+    _, _, staff_view = found
     assert staff_view["collect_by"] == view["collect_by"]  # for a walk-in's slip too
 
     item.missing_from_shelf_at = func.now()
     await db_session.flush()
     await db_session.refresh(item)
     view = await claims.claim_for_claimant(db_session, answered.id, owner, now)
+    assert view is not None
     assert view["collect_by"] is None  # no date while staff are locating it

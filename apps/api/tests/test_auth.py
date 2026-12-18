@@ -6,6 +6,7 @@ from core.db.models import StaffAccount
 
 async def sign_in(client, db_session, username="rck.staff"):
     passwords = await seed(db_session)
+    assert passwords is not None  # a fresh test database
     return await client.post(
         "/auth/staff/login", json={"username": username, "password": passwords[username]}
     )

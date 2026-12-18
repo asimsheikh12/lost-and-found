@@ -8,7 +8,7 @@ def test_docs_can_be_disabled(monkeypatch):
     from app import main
     from core.config import Settings
 
-    monkeypatch.setattr(main, "get_settings", lambda: Settings(_env_file=None, enable_docs=False))
+    monkeypatch.setattr(main, "get_settings", lambda: Settings(_env_file=None, enable_docs=False))  # pyright: ignore[reportCallIssue]  # the other fields come from env vars
     c = TestClient(main.create_app())
     for path in ("/docs", "/redoc", "/openapi.json"):
         assert c.get(path).status_code == 404

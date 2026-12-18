@@ -47,7 +47,9 @@ async def row(db_session, ref):
 async def claimant_view(db_session, claim_id):
     claim = await db_session.get(Claim, claim_id)
     passenger = await db_session.get(PublicAccount, claim.claimant_id)
-    return await claims.claim_for_claimant(db_session, claim_id, passenger, datetime.now(UTC))
+    view = await claims.claim_for_claimant(db_session, claim_id, passenger, datetime.now(UTC))
+    assert view is not None
+    return view
 
 
 async def photo_delete_at(db_session, ref):
@@ -271,6 +273,7 @@ async def test_voiding_a_pair_into_each_other_waits_for_the_first(db_engine):
             AsyncSession(db_engine) as second,
         ):
             item, keep = await custody.lock_pair(first, a.reference_code, b.reference_code, true())
+            assert item and keep
             other = asyncio.ensure_future(
                 custody.lock_pair(second, b.reference_code, a.reference_code, true())
             )
@@ -280,6 +283,7 @@ async def test_voiding_a_pair_into_each_other_waits_for_the_first(db_engine):
             await custody.void_duplicate(first, item, boss, "Logged twice", keep)
             await first.commit()
             item_b, keep_a = await asyncio.wait_for(other, 5)
+            assert item_b and keep_a
             assert keep_a.status == "voided"
             with pytest.raises(custody.TransitionRefused):
                 await custody.void_duplicate(second, item_b, boss, "Logged twice", keep_a)

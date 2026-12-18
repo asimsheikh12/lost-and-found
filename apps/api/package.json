@@ -6,9 +6,13 @@
     "start": "uv run fastapi run app/main.py --port 8000",
     "test": "uv run pytest",
     "lint": "uv run ruff check . ../../packages/py-core && uv run ruff format --check . ../../packages/py-core",
+    "typecheck": "pyright --project ../..",
     "openapi": "uv run python -m app.export_openapi ../../packages/api-client/openapi.json",
     "db:migrate": "uv run python -m app.migrate",
     "db:revision": "uv run alembic revision --autogenerate -m",
     "db:seed": "uv run python -m app.seed"
+  },
+  "devDependencies": {
+    "pyright": "1.1.414"
   }
 }

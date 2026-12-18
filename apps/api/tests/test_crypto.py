@@ -40,13 +40,13 @@ def test_rotation_keeps_old_values_readable(use_keys):
 
 def test_an_empty_key_setting_is_refused():
     with pytest.raises(ValueError, match="recovery_encryption_keys"):
-        Settings(_env_file=None, recovery_encryption_keys="")
+        Settings(_env_file=None, recovery_encryption_keys="")  # pyright: ignore[reportCallIssue]  # the other fields come from env vars
 
 
 def test_setting_errors_do_not_print_other_values(monkeypatch):
     # A missing field makes pydantic quote every input value, secrets included.
     monkeypatch.delenv("RECOVERY_ENCRYPTION_KEYS")
     with pytest.raises(ValueError) as error:
-        Settings(_env_file=None, langfuse_secret_key="sk-lf-secret")
+        Settings(_env_file=None, langfuse_secret_key="sk-lf-secret")  # pyright: ignore[reportCallIssue]  # the other fields come from env vars
     assert "recovery_encryption_keys" in str(error.value)
     assert "sk-lf-secret" not in str(error.value)

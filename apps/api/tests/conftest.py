@@ -15,6 +15,7 @@ import psycopg
 import pytest
 from asgi_lifespan import LifespanManager
 from httpx import ASGITransport, AsyncClient
+from psycopg import sql
 from redis.asyncio import Redis
 from sqlalchemy import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
@@ -48,8 +49,9 @@ def database_url():
         # drop the database under the first. Postgres frees the lock when this connection closes,
         # even if the run is killed.
         conn.execute("SELECT pg_advisory_lock(%s)", (ONE_TEST_RUN_AT_A_TIME,))
-        conn.execute(f'DROP DATABASE IF EXISTS "{test_db}" WITH (FORCE)')
-        conn.execute(f'CREATE DATABASE "{test_db}"')
+        name = sql.Identifier(test_db)
+        conn.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(name))
+        conn.execute(sql.SQL("CREATE DATABASE {}").format(name))
 
         with pytest.MonkeyPatch.context() as mp:
             mp.setenv("DATABASE_URL", test_url)

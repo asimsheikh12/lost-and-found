@@ -6,7 +6,7 @@ from sqlalchemy import func, select, update
 
 from app.auth import start_session
 from core.config import get_settings
-from core.db.models import MatchCandidate, Notification, PublicAccount
+from core.db.models import MatchCandidate, Notification, PublicAccount, StaffAccount
 from core.lostfound import matching
 from core.notify import alerts
 from tests import factories
@@ -21,6 +21,9 @@ async def world(db_session):
     asha = await factories.add(db_session, PublicAccount(email="asha@example.com"))
 
     class World:
+        asha: PublicAccount
+        staff: StaffAccount
+
         async def saved_match(self, verdict="same", runs=1, **report):
             """The item and report of a pair the matching job saved."""
             report = {"reporter_id": asha.id, "report_code": f"R{uuid.uuid4().hex[:6]}"} | report

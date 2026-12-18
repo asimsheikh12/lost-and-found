@@ -28,6 +28,9 @@ async def world(db_session, redis, client, counter_staff):
     await db_session.commit()
 
     class World:
+        op: TransitOperator
+        here: ServiceCounter
+
         async def pair(self, counter=None, item=None, report=None, **kwargs):
             """(candidate id, reference code) of a saved pair, waiting for staff by default."""
             found = await factories.add(

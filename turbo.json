@@ -28,6 +28,13 @@
         "^codegen"
       ]
     },
+    "api#typecheck": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/worker/**/*.py",
+        "$TURBO_ROOT$/evals/**/*.py"
+      ]
+    },
     "test": {},
     "openapi": {
       "outputs": [

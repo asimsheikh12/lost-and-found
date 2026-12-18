@@ -12,6 +12,7 @@ from core.db.models import (
     MatchCandidate,
     Notification,
     PublicAccount,
+    StaffAccount,
     TransitOperator,
 )
 from core.lostfound import claims, expiry, judging, messages
@@ -31,6 +32,7 @@ async def world(client, db_session, redis, counter_staff):
 
     class World:
         staff = counter_staff
+        boss: StaffAccount
 
         async def item(self, **fields):
             item = await make_item(db_session, counter_staff.service_counter_id, counter_staff)
@@ -214,6 +216,7 @@ async def test_someone_who_collected_through_staff_is_told_so(
     assert "contact" not in told.body
     assert await value(db_session, LostReport.status, report.id) == "resolved"
     view = await claims.claim_for_claimant(db_session, online.id, asha, datetime.now(UTC))
+    assert view is not None
     assert view["closed_reason"] == "You collected this item at the counter."
     assert view["help_contact"] is None
 

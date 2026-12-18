@@ -95,6 +95,7 @@ async def quality() -> list[str]:
             if line := search["inventory_line"]:
                 [item] = [i for i in rows if is_row(i, INVENTORY[line - 1])]
                 counter = await session.get(ServiceCounter, item.current_service_counter_id)
+                assert counter is not None  # every item sits at a counter
                 lost_on = item.handed_in_at.astimezone(IST).date()
                 FILTERS[search["query"]] = {
                     "operator_id": str(counter.transit_operator_id),

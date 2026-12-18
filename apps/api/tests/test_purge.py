@@ -310,4 +310,4 @@ async def test_a_chat_goes_with_its_messages(db_session, database_url):
 
 def test_a_period_of_zero_days_is_refused():
     with pytest.raises(ValidationError):
-        Settings(recovery_closed_report_retention_days=0)
+        Settings(recovery_closed_report_retention_days=0)  # pyright: ignore[reportCallIssue]  # the other fields come from env vars

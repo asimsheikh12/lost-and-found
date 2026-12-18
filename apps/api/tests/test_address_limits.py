@@ -115,6 +115,7 @@ async def test_one_address_cant_send_codes_to_endless_emails(from_address, monke
 async def login(db_session):
     """login(client, username) tries a wrong password, or the right one with right=True."""
     passwords = await seed(db_session)
+    assert passwords is not None  # a fresh test database
     await db_session.commit()
 
     async def attempt(c, username="rck.staff", right=False):

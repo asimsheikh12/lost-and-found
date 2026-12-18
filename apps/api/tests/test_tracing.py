@@ -27,7 +27,7 @@ async def test_callbacks_see_model_calls_with_trace_metadata():
 
 
 def test_tracing_off_without_keys(monkeypatch):
-    monkeypatch.setattr("core.tracing.get_settings", lambda: Settings(_env_file=None))
+    monkeypatch.setattr("core.tracing.get_settings", lambda: Settings(_env_file=None))  # pyright: ignore[reportCallIssue]  # the other fields come from env vars
     get_tracing_callbacks.cache_clear()
     try:
         assert get_tracing_callbacks() == []

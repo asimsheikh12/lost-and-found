@@ -148,7 +148,9 @@ async def test_a_rejected_walk_in_claim_counts_for_the_recorded_account(db_sessi
     )
 
     assert await flagged(db_session, account.id) is True
-    _, _, view = await claims.staff_claim(db_session, walk_in.id, true())
+    found = await claims.staff_claim(db_session, walk_in.id, true())
+    assert found is not None
+    _, _, view = found
     assert view["claimant_flagged"] is True  # staff see the flag on the walk-in claim too
 
 

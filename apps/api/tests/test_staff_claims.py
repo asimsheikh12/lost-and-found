@@ -54,7 +54,9 @@ async def make_item(db_session, counter_id, reviewer):
     return item
 
 
-async def make_claim(db_session, item, email, answer="Priya", recommendation="likely_owner"):
+async def make_claim(
+    db_session, item, email, answer="Priya", recommendation: str | None = "likely_owner"
+):
     """A claim judged and waiting for staff, unless recommendation is None (still judging)."""
     passenger = await factories.add(db_session, PublicAccount(email=email))
     claim = await claims.start_claim(db_session, item.reference_code, passenger)

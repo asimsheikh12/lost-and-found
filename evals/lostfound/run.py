@@ -37,6 +37,7 @@ from generate import inventory
 from langchain_core.messages import AIMessage
 from langgraph.checkpoint.memory import InMemorySaver
 from passenger import answer
+from psycopg import sql
 from sqlalchemy import make_url, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
@@ -71,8 +72,9 @@ def use_throwaway_database() -> None:
     name = f"{url.database}_eval"  # always a new name, never the configured database
     server = url.set(drivername="postgresql", database="postgres")
     with psycopg.connect(server.render_as_string(hide_password=False), autocommit=True) as conn:
-        conn.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
-        conn.execute(f'CREATE DATABASE "{name}"')
+        db = sql.Identifier(name)
+        conn.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(db))
+        conn.execute(sql.SQL("CREATE DATABASE {}").format(db))
     os.environ["DATABASE_URL"] = url.set(database=name).render_as_string(hide_password=False)
     # Waiting for a rate limit counts as model time. Here only what the chat achieves matters.
     os.environ["RECOVERY_ASSISTANT_TIMEOUT_S"] = "900"

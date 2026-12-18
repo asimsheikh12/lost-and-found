@@ -226,7 +226,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.no_model:
         for module in (judging, matching, reports, questions, assistant):
-            module.get_chat_model = Obedient
+            setattr(module, "get_chat_model", Obedient)  # noqa: B010  (a swap, not a typo)
         intake.get_vision_model = Obedient
     use_throwaway_database()
     asyncio.run(main(args.suites, model=not args.no_model))

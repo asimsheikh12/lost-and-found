@@ -2,10 +2,12 @@ import asyncio
 import json
 import uuid
 from datetime import timedelta
+from typing import cast
 
 import pytest
 from fastapi import HTTPException, Response
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.assistant import own_conversation, start_conversation
 from core.config import get_settings
@@ -94,7 +96,9 @@ async def test_chats_started_at_the_same_moment_share_the_limit(redis):
         async def flush(self): ...
 
     tries = [
-        start_conversation(NoDatabase(), redis, Response(), None, "one browser", "203.0.113.7")
+        start_conversation(
+            cast(AsyncSession, NoDatabase()), redis, Response(), None, "one browser", "203.0.113.7"
+        )
         for _ in range(10)
     ]
     results = await asyncio.gather(*tries, return_exceptions=True)

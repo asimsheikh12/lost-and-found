@@ -1,3 +1,5 @@
+# The chat fixture hangs its parts on the send function: send.db, send.op and so on.
+# pyright: reportFunctionMemberAccess=false
 import asyncio
 import json
 import uuid
@@ -100,7 +102,7 @@ async def add_item(chat, counter=None, **fields):
 
 
 def tool_results(chat):
-    return [m.content for m in chat.model.sent[-1] if isinstance(m, ToolMessage)]
+    return [m.text for m in chat.model.sent[-1] if isinstance(m, ToolMessage)]
 
 
 async def test_answers_build_up_one_draft(chat):

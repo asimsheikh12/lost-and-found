@@ -15,7 +15,7 @@ def inbox(monkeypatch):
     codes: list[str] = []
 
     async def fake_send(to, subject, body):
-        codes.append(re.search(r"\d{6}", subject).group())
+        codes.append(re.findall(r"\d{6}", subject)[0])
 
     monkeypatch.setattr(auth, "send_email", fake_send)
     return codes
@@ -74,6 +74,7 @@ async def test_five_wrong_codes_end_the_code(client, inbox):
 
 async def test_guesses_at_the_same_moment_share_the_limit(redis):
     code = await auth.issue_login_code(redis, "asha@example.com")
+    assert code is not None
     wrong = f"{(int(code) + 1) % 10**6:06d}"
 
     await asyncio.gather(

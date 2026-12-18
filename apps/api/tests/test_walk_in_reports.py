@@ -33,7 +33,7 @@ def codes(monkeypatch):
     sent: list[str] = []
 
     async def send(to, subject, body):
-        sent.append(re.search(r"\d{6}", subject).group())
+        sent.append(re.findall(r"\d{6}", subject)[0])
 
     monkeypatch.setattr(auth, "send_email", send)
     return sent
