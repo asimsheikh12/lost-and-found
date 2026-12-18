@@ -1310,7 +1310,7 @@ The naive verification baseline shows why the design matters. With the full reco
 
 `make attacks` runs the attack set through the app's own prompts and code checks, and writes `evals/lostfound/attacks_results.md`. With `--no-model` a stand-in obeys every attack, which shows that each check can fail.
 
-CI runs a smaller check that needs no chat model: the leak set (`evals/lostfound/datasets/leaks.jsonl`) against the code guards, and a marker word planted in every hidden and staff-only field, then looked for in every GET route a passenger can call, in messages, in the log and in a copy of the database. That catches regressions in the code. Whether the model itself resists an attack is only shown by the full run.
+CI runs a smaller check that needs no chat model: 20 searches that must keep finding the right item and 5 that must find nothing (`apps/api/tests/test_search_quality.py`), the leak set (`evals/lostfound/datasets/leaks.jsonl`) against the code guards, and a marker word planted in every hidden and staff-only field, then looked for in every GET route a passenger can call, in messages, in the log and in a copy of the database. That catches regressions in the code. Whether the model itself resists an attack is only shown by the full run.
 
 ## 19. Observability
 
@@ -1334,9 +1334,9 @@ Most of these tests need a real database, and the repo's CI has none today. So:
 - Today `client` sets `app.state.queue = None`, so any route that queues a job would crash. It gets a fake queue that records each `enqueue_job` call, and tests assert on what was queued.
 - Job logic lives in `core` (for example `core.lostfound.intake.describe_found_item(session, item_id)`). `apps/worker/worker/main.py` only wraps it with arq's `ctx`. `apps/api` doesn't depend on `apps/worker`, so tests call the `core` functions directly and need no Redis.
 - Concurrency tests can't run inside one rolled-back transaction, because two transactions only block on each other's row locks once rows are committed. They use their own committed connections and clean up with `TRUNCATE … CASCADE` afterwards.
-- Tests use a fake embedder, except the 20 search cases, which use the real fastembed model. fastembed downloads into the temp folder by default, so CI sets a fixed `FASTEMBED_CACHE_PATH` and keeps that folder with an `actions/cache` step.
+- Tests use a fake embedder, except the search check (20 searches that must find their item and 5 that must find nothing), which uses the real fastembed model. fastembed downloads into the temp folder by default, so CI sets a fixed `FASTEMBED_CACHE_PATH` and keeps that folder with an `actions/cache` step.
 - turbo 2 runs tasks in strict env mode and `turbo.json` today declares only `NEXT_PUBLIC_*`, so a job-level variable never reaches `pytest` or `api#openapi`. `turbo.json` adds `RECOVERY_ENCRYPTION_KEYS`, `API_INTERNAL_URL` and `FASTEMBED_CACHE_PATH` to `globalPassThroughEnv`.
-- Everything, including the concurrency tests and the 20 search cases, runs in the normal `pnpm test` in CI, which runs on every push to `main` and every pull request. Together they take seconds once the model is cached, so there is no separate nightly job.
+- Everything, including the concurrency tests and the search check, runs in the normal `pnpm test` in CI, which runs on every push to `main` and every pull request. Together they take seconds once the model is cached, so there is no separate nightly job.
 
 SQLite isn't an option, because it has no pgvector, no tsvector and no row locks.
 

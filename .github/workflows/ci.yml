@@ -25,6 +25,8 @@ jobs:
       GROQ_API_KEY: test
       # A valid but all-zero Fernet key: settings require one, and tests encrypt nothing real.
       RECOVERY_ENCRYPTION_KEYS: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      # The search check uses the real embedding model. The cache step below keeps it.
+      FASTEMBED_CACHE_PATH: /home/runner/.cache/fastembed
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 2 }
@@ -33,6 +35,10 @@ jobs:
         with: { node-version: 22, cache: pnpm }
       - uses: astral-sh/setup-uv@v6
         with: { enable-cache: true }
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.FASTEMBED_CACHE_PATH }}
+          key: fastembed-bge-small-en-v1.5 # change it with the default EMBEDDING_MODEL
       - run: pnpm install --frozen-lockfile
       - run: uv sync --all-packages --frozen
       - run: pnpm gen:client

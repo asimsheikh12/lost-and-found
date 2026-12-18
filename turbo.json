@@ -1,8 +1,8 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "ui": "tui",
-  "globalPassThroughEnv": ["RECOVERY_ENCRYPTION_KEYS", "API_INTERNAL_URL"],
-  "globalDependencies": ["packages/py-core/**", "pyproject.toml", "uv.lock"],
+  "globalPassThroughEnv": ["RECOVERY_ENCRYPTION_KEYS", "API_INTERNAL_URL", "FASTEMBED_CACHE_PATH"],
+  "globalDependencies": ["packages/py-core/**", "evals/lostfound/datasets/**", "pyproject.toml", "uv.lock"],
   "tasks": {
     "build": {
       "dependsOn": [
