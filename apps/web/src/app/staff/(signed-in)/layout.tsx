@@ -8,7 +8,7 @@ export default async function StaffLayout({ children }: { children: React.ReactN
   return (
     <div className="mx-auto min-h-dvh max-w-2xl px-4">
       {/* Phones get two rows: the title and Sign out, then the links and who's signed in. */}
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4 print:hidden">
         <Link href="/staff" className="whitespace-nowrap text-lg font-semibold">
           Lost and found · Staff
         </Link>
