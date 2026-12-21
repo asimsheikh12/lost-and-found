@@ -134,7 +134,7 @@ flowchart TD
 ### When it goes well
 
 1. The home page opens with the assistant asking "What did you lose?" They type "black backpack, this morning" and send it.
-2. The assistant asks which network, with a button for each one to tap. Then it asks one short question at a time: where, when, what's inside. After two answers it searches and says "Nothing matches yet."
+2. The assistant asks which network, with a button for each one to tap. Then it asks one short question at a time: where, when, what's inside. After two answers it searches and says "We couldn't find a matching item. Would you like to report yours as missing?" They say yes.
 3. When it has enough, it shows the report in the chat, with "A sent report can't be changed." They tell it the colour is wrong, and the report on screen changes.
 4. They enter their email under the report. The code arrives and they enter it.
 5. They press "Send my report". The confirmation shows the report code `R-4MX-9TP`, says "We're watching for it and will email you if it's handed in", and links to `/me`.

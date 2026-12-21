@@ -56,7 +56,11 @@ log = logging.getLogger(__name__)
 TOOLS_PER_TURN = 4  # then the model has to answer the passenger
 SHOWN = "Here's your report."  # the card says the rest, and this stays true once it's sent
 NOTHING_LIKE_IT = "Nothing like it has been handed in yet."
-NO_CLEAR_MATCH = "These are the closest items handed in, but none is a clear match."
+NOT_FOUND = "We couldn't find a matching item. Would you like to report yours as missing?"
+NO_CLEAR_MATCH = (
+    "These are the closest items handed in, but none is a clear match. "
+    "Would you like to report yours as missing?"
+)
 # "(Waiting for your reply...)": the model narrating itself.
 _WAITING = re.compile(
     r"\(?[^.?!()\n]*\bwait(?:ing)? for your (?:answer|reply|response)\b[^.?!()\n]*[.?!]*\)?", re.I
@@ -196,6 +200,8 @@ async def update_report_draft(
     )
     messages: list[AnyMessage] = [reply]
     question, mark, _ = _plain(next_question or "").partition("?")  # only the first one
+    if mark and _offer(runtime.state["messages"], runtime.state.get("ready", False)) == NOT_FOUND:
+        question = NOT_FOUND.removesuffix("?")
     if mark and not _presents_report(question + mark):
         runtime.stream_writer({"text": question + mark})
         messages.append(AIMessage(question + mark))  # ends the turn without another model call
@@ -205,12 +211,16 @@ async def update_report_draft(
 @tool
 async def show_report(runtime: ToolRuntime[Context, AssistantState]) -> Command:
     """Shows the passenger the finished report, with a button to send it."""
+    messages, call_id = runtime.state["messages"], runtime.tool_call_id or ""
+    if offer := _offer(messages, runtime.state.get("ready", False)):
+        runtime.stream_writer({"text": offer})
+        asked = ToolMessage("Not shown yet. Asked first.", name="show_report", tool_call_id=call_id)
+        return Command(update={"messages": [asked, AIMessage(offer)]})
     if question := _next_question(ReportDraft(**runtime.state.get("report_draft", {}))):
         raise ToolException(f"Not shown, something is missing. Ask: {question}")
-    text = _shown(runtime.state["messages"])
-    runtime.stream_writer({"text": text})
-    done = ToolMessage("Shown.", name="show_report", tool_call_id=runtime.tool_call_id or "")
-    return Command(update={"ready": True, "messages": [done, AIMessage(text)]})
+    runtime.stream_writer({"text": SHOWN})
+    done = ToolMessage("Shown.", name="show_report", tool_call_id=call_id)
+    return Command(update={"ready": True, "messages": [done, AIMessage(SHOWN)]})
 
 
 TOOLS = [search_found_items, get_service_counter, update_report_draft, show_report]
@@ -249,17 +259,20 @@ async def _ask_model(state: AssistantState, runtime: Runtime[Context]) -> dict[s
         log.warning("assistant model call failed: %s", type(e).__name__)  # no content
         return {}  # the message stays unanswered, so it can be tried again
     ready = state.get("ready", False)
+    offer = None if calls else _offer(messages, ready)
     if calls and calls[0]["name"] == show_report.name:
         text = ""  # the tool says it
     elif calls and calls[0]["name"] == update_report_draft.name:
         if "?" in text:  # it asked beside the call, so the tool asks it once the save worked
             calls[0]["args"].setdefault("next_question", text)
         text = ""
+    elif offer == NOT_FOUND:
+        text = offer  # in the same words every time
     elif not calls and _presents_report(text):
         # It wrote the report out, or named the button, without show_report. The passenger gets
         # the report itself or, if it can't be sent yet, the question that's still open.
-        question = _next_question(ReportDraft(**state.get("report_draft", {})))
-        text, ready = question or _shown(messages), not question
+        question = offer or _next_question(ReportDraft(**state.get("report_draft", {})))
+        text, ready = question or SHOWN, not question
     if text:
         runtime.stream_writer({"text": text})
     return {"messages": [AIMessage(text, tool_calls=calls, id=answer.id)], "ready": ready}
@@ -270,23 +283,25 @@ def _plain(text: str) -> str:
     return _WAITING.sub("", text.replace("**", "")).strip()
 
 
-def _shown(messages: list[AnyMessage]) -> str:
-    """What the passenger reads above the report. Going from a search straight to the report means
-    nothing fitted, so it says that about the cards they've just been shown."""
+def _offer(messages: list[AnyMessage], ready: bool) -> str | None:
+    """Asks whether to report the item, if this turn's search found nothing close. Once a chat."""
+    offers = (NOT_FOUND, NO_CLEAR_MATCH)
+    if ready or any(isinstance(m, AIMessage) and m.text in offers for m in messages):
+        return None
     for m in reversed(messages):
         if isinstance(m, HumanMessage):
-            break
+            return None
         if isinstance(m, ToolMessage) and m.name == search_found_items.name:
             if m.text == NOTHING_LIKE_IT:
-                return f"{NOTHING_LIKE_IT} {SHOWN}"
-            if m.text.startswith("["):  # not an error
-                return f"{NO_CLEAR_MATCH} {SHOWN}"
-            break
-    return SHOWN
+                return NOT_FOUND
+            return NO_CLEAR_MATCH if m.text.startswith("[") else None  # else an error
+    return None
 
 
 def _presents_report(text: str) -> bool:
     said = text.lower()
+    if "come back" in said:  # they don't want to report it
+        return False
     return "send my report" in said or ("report" in said and "?" not in said)
 
 

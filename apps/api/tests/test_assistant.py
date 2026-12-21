@@ -239,25 +239,67 @@ async def test_the_report_is_shown_only_once_it_has_what_sending_needs(chat):
     assert (said, draft["colour"]) == (assistant.SHOWN, "blue")
 
 
-async def test_a_report_right_after_a_search_says_nothing_fitted(chat, monkeypatch):
-    found = [{"reference_code": "LF-2026-00001", "summary": "Grey bag"}]
+@pytest.fixture
+def found(monkeypatch):
+    """What the search finds."""
+    items: list[dict] = []
 
     async def search(*args):
-        return list(found)
+        return list(items)
 
     monkeypatch.setattr(assistant, "search_items", search)
-    ready = save(english_text="A black bag.", network=DMRC, lost_on="2026-12-01")
-    look = use("search_found_items", query="black bag")
-    said, *_ = await chat("black bag", ready, look, use("show_report"))
-    assert said == f"{assistant.NO_CLEAR_MATCH} {assistant.SHOWN}"
+    return items
 
-    # They've answered since, so the search is old news.
-    said, *_ = await chat("show me my report", use("show_report"))
+
+@pytest.mark.parametrize(
+    "after",
+    [
+        # From a real chat, which searched before it saved.
+        [save(brand="Adidas"), "We couldn't find any. Would you like to see the draft report?"],
+        [save(brand="Adidas", next_question="Which day did you lose it?")],
+        [save(brand="Adidas"), use("show_report")],
+    ],
+)
+async def test_after_finding_nothing_it_asks_whether_to_report_the_item(chat, found, after):
+    await chat("my bag", save(english_text="A black bag.", network=DMRC), "What brand?")
+    said, _, draft, _ = await chat("Adidas", use("search_found_items", query="black bag"), *after)
+    assert said == assistant.NOT_FOUND and draft["brand"] == "Adidas" and not await is_shown(chat)
+
+    said, *_ = await chat("yes", save(next_question="Which day did you lose it?"))
+    assert said == "Which day did you lose it?"
+    said, *_ = await chat("1 December", save(lost_on="2026-12-01"), use("show_report"))
+    assert said == assistant.SHOWN and await is_shown(chat)
+
+    # It has asked already, so another search doesn't bring the question back.
+    again = [use("search_found_items", query="bag"), use("show_report")]
+    said, *_ = await chat("look again", *again)
     assert said == assistant.SHOWN
 
-    found.clear()
-    said, *_ = await chat("again", use("search_found_items", query="bag"), use("show_report"))
-    assert said == f"{assistant.NOTHING_LIKE_IT} {assistant.SHOWN}"
+
+async def test_poor_matches_are_followed_by_the_same_question(chat, found):
+    found.append({"reference_code": "LF-2026-00001", "summary": "Grey bag"})
+    ready = save(english_text="A black bag.", network=DMRC, lost_on="2026-12-01")
+    look = use("search_found_items", query="black bag")
+    said, items, *_ = await chat("black bag", ready, look, use("show_report"))
+    assert (said, items) == (assistant.NO_CLEAR_MATCH, ["LF-2026-00001"])
+    assert not await is_shown(chat)
+
+    said, *_ = await chat("yes", use("show_report"))
+    assert said == assistant.SHOWN and await is_shown(chat)
+
+
+async def test_no_leaves_the_report_alone(chat, found):
+    ready = save(english_text="A black bag.", network=DMRC, lost_on="2026-12-01")
+    await chat("black bag", ready, use("search_found_items", query="black bag"), use("show_report"))
+    bye = "No problem. You can come back any time to report it."
+    said, *_ = await chat("no", bye)
+    assert said == bye and not await is_shown(chat)
+
+
+async def test_a_question_about_the_cards_is_kept(chat, found):
+    found.append({"reference_code": "LF-2026-00001", "summary": "Black bag"})
+    said, *_ = await chat("bag", use("search_found_items", query="bag"), "Is this one yours?")
+    assert said == "Is this one yours?"
 
 
 @pytest.mark.parametrize(
