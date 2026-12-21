@@ -1423,7 +1423,7 @@ A low-cost hosted setup:
 
 Models run on Groq's free tier and embeddings run inside the API and worker, so there's no paid model API.
 
-A seed script loads operators (with their help contact), counters (with opening hours, location notes and map links), a supervisor and a demo inventory, so every demo starts from a known state.
+A seed script loads operators (with their help contact), counters (with opening hours, location notes and map links) and a supervisor. Tests and evals also get a made-up inventory from it, in their own databases.
 
 ## 23. Code layout
 

@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -68,6 +69,19 @@ async def test_the_seed_command_needs_a_real_login(monkeypatch, email, password)
     monkeypatch.setattr(seed_script, "session_scope", None)  # it stops before the database
     with pytest.raises(SystemExit, match="RECOVERY_SUPERVISOR_EMAIL"):
         await seed_script._main()
+
+
+async def test_the_seed_command_adds_stations_but_no_made_up_items(db_session, monkeypatch, capsys):
+    @asynccontextmanager
+    async def scope():
+        yield db_session
+
+    set_login(monkeypatch, "boss@example.com", "long-enough-password")
+    monkeypatch.setattr(seed_script, "session_scope", scope)
+    await seed_script._main()
+    assert "Added the stations." in capsys.readouterr().out
+    assert await db_session.scalar(select(func.count()).select_from(ServiceCounter)) == 5
+    assert await db_session.scalar(select(func.count()).select_from(FoundItem)) == 0
 
 
 async def test_seed_loads_the_demo_inventory(db_session):

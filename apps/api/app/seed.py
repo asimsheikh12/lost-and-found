@@ -1,10 +1,11 @@
-"""Load the demo organisation: `python -m app.seed` (or `pnpm db:seed`).
+"""Load the stations: `python -m app.seed` (or `pnpm db:seed`).
 
-Two operators (a metro with a central office and a railway zone without one), five counters, one
-supervisor for all of it (CAPSTONE_ARCHITECTURE.md section 2) and the 300 demo items from
-evals/lostfound/datasets/inventory.jsonl. The supervisor's email and password come from env vars.
-They create the counter staff in the app. Demo data goes into an empty database only, but every
-run sets the supervisor again, which is how the password is changed.
+Two operators (a metro with a central office and a railway zone without one), five counters and
+one supervisor for all of it (CAPSTONE_ARCHITECTURE.md section 2). The supervisor's email and
+password come from env vars. They create the counter staff in the app. The stations go into an
+empty database only, but every run sets the supervisor again, which is how the password is changed.
+
+Tests and evals also get the 300 made-up items from evals/lostfound/datasets/inventory.jsonl.
 """
 
 import asyncio
@@ -141,8 +142,9 @@ async def set_supervisor(session: AsyncSession) -> StaffAccount:
     return account
 
 
-async def seed(session: AsyncSession) -> bool:
-    """Add the demo organisation and its supervisor. False if there are operators already."""
+async def seed(session: AsyncSession, *, items: bool = True) -> bool:
+    """Add the stations, their supervisor and, for tests and evals, the made-up items. False if
+    there are operators already."""
     if await session.scalar(select(exists().where(TransitOperator.id.is_not(None)))):
         return False
     counters: dict[str, ServiceCounter] = {}
@@ -156,7 +158,9 @@ async def seed(session: AsyncSession) -> bool:
             )
     session.add_all(counters.values())
     await session.flush()
-    await _load_inventory(session, counters, await set_supervisor(session))
+    supervisor = await set_supervisor(session)
+    if items:
+        await _load_inventory(session, counters, supervisor)
     return True
 
 
@@ -253,12 +257,12 @@ async def _main() -> None:
         )
     try:
         async with session_scope() as session:
-            added = await seed(session)
+            added = await seed(session, items=False)
             if not added:
                 await set_supervisor(session)
     except ValueError as e:
         raise SystemExit(f"{e} Nothing was changed.") from e
-    print("Added the demo data." if added else "The demo data is already there.")
+    print("Added the stations." if added else "The stations are already there.")
     print(f"Supervisor: {email}, with the password from apps/api/.env.")
 
 
