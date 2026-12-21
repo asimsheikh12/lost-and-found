@@ -2,7 +2,6 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import type { Schemas } from "@repo/api-client";
 import { serverApi } from "@/lib/api";
 import { formText } from "@/lib/form";
 import { refusal } from "@/lib/passenger-session";
@@ -10,33 +9,31 @@ import { requireStaff } from "@/lib/staff-session";
 
 // The API refuses anyone but a supervisor, so these only check that someone is signed in.
 
-// `made` is shown once and never stored. What was typed comes back in `username` and `counter`.
-export type StaffState = { made?: Schemas["StaffPassword"]; error?: string; username?: string; counter?: string };
+// `sentTo` got the sign-in details. What was typed comes back in `email` and `counter`.
+export type StaffState = { sentTo?: string; error?: string; email?: string; counter?: string };
 
 export async function createStaffAction(_previous: StaffState, formData: FormData): Promise<StaffState> {
   await requireStaff();
-  const username = formText(formData.get("username"));
+  const email = formText(formData.get("email"));
   const counter = formText(formData.get("counter"));
-  const { data, error, response } = await (await serverApi()).POST("/supervisor/staff-accounts", {
-    body: { username, service_counter_id: counter },
+  const { error, response } = await (await serverApi()).POST("/supervisor/staff-accounts", {
+    body: { email, service_counter_id: counter },
   });
-  if (!data) {
+  if (!response.ok) {
     const message =
-      response.status === 422
-        ? "Choose a counter, and a username of 3 to 40 letters, numbers, dots, dashes or underscores."
-        : refusal(error).message;
-    return { error: message, username, counter };
+      response.status === 422 ? "Check the email address, and choose a counter." : refusal(error).message;
+    return { error: message, email, counter };
   }
   refresh();
-  return { made: data, counter };
+  return { sentTo: email, counter };
 }
 
-export async function newPasswordAction(staffId: string): Promise<StaffState> {
+export async function newPasswordAction(staffId: string, email: string): Promise<StaffState> {
   await requireStaff();
-  const { data, error } = await (await serverApi()).POST("/supervisor/staff-accounts/{staff_id}/new-password", {
+  const { error, response } = await (await serverApi()).POST("/supervisor/staff-accounts/{staff_id}/new-password", {
     params: { path: { staff_id: staffId } },
   });
-  return data ? { made: data } : { error: refusal(error).message };
+  return response.ok ? { sentTo: email } : { error: refusal(error).message };
 }
 
 export async function deactivateAction(staffId: string) {

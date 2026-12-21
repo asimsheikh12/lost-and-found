@@ -118,7 +118,7 @@ Section 18 describes how each one is measured.
 | Role | What they do | How they sign in |
 |---|---|---|
 | Passenger | Searches, files lost reports, starts claims, sees alerts and claim status. Stored as a public account, and called the reporter or claimant depending on the action | Email plus a one-time code (printed to the log in development) |
-| Counter staff | Photographs items, reviews drafts, handles suggested matches and transfers, runs claims (including staff-assisted ones), approves, rejects or asks for more proof, files reports for walk-ins, marks items missing from the shelf | Username and password, tied to one counter |
+| Counter staff | Photographs items, reviews drafts, handles suggested matches and transfers, runs claims (including staff-assisted ones), approves, rejects or asks for more proof, files reports for walk-ins, marks items missing from the shelf | Email and password, tied to one counter |
 | Supervisor | Everything staff do, at every counter of every operator, plus staff accounts, flagged accounts, claim pauses, overdue transfers, missing items, unclaimed items and disposal | Email and password from environment variables |
 
 Anonymous visitors can search and chat with the report assistant, see only safe summaries, and are rate limited. Submitting a report or an online claim needs a verified email, so alerts and attempt limits are tied to a person. Someone with no phone or email can still claim in person through a staff-assisted claim (flow 6.4), and staff can file a lost report for them (flow 6.3). Staff and supervisors only ever see records of their own transit operator.
@@ -288,14 +288,15 @@ access_events
 
 | Column | Type | Notes |
 |---|---|---|
-| username | text, unique | Lowercase. A supervisor's is their email. Counter staff usernames can't contain an @, so the two never clash |
+| username | text, unique | Their email, lowercase. Accounts made before staff signed in with an email have a plain name |
 | password_hash | text | |
+| must_change_password | bool, default false | Set when a password is emailed, cleared when they choose their own |
 | role | text | `counter_staff` or `supervisor` |
 | transit_operator_id | uuid → `transit_operators`, nullable | A CHECK requires it for `counter_staff` and forbids it for `supervisor`, who covers every operator |
 | service_counter_id | uuid → `service_counters`, nullable | A CHECK requires it for `counter_staff` and forbids it for `supervisor`. A composite foreign key `(service_counter_id, transit_operator_id)` to `service_counters (id, transit_operator_id)` keeps the counter in the same operator |
 | is_active | bool, default true | |
 
-The seed script creates one supervisor, with the email and password from environment variables. Running it again applies a changed password. Supervisors create the counter staff of every operator, give them new passwords and deactivate them (section 14). The capstone has no route to create a supervisor or to reactivate an account.
+The seed script creates one supervisor, with the email and password from environment variables. Running it again applies a changed password. Supervisors create the counter staff of every operator, have new passwords emailed to them and deactivate them (section 14). The capstone has no route to create a supervisor or to reactivate an account.
 
 **public_accounts**: anyone from the public who reports or claims.
 
@@ -1038,7 +1039,7 @@ class Channel(Protocol):
 | Channel | Status | Notes |
 |---|---|---|
 | In-app | Built | Always sent, shown on the alerts page |
-| Email | Built | SMTP. When `RECOVERY_SMTP_URL` is empty, messages go to the log |
+| Email | Built | SMTP, as HTML with a plain-text version. `core/notify/letter.py` has the one design they all share. When `RECOVERY_SMTP_URL` is empty, messages go to the log |
 | WhatsApp | Not built | WhatsApp Business Platform template messages, as a new `Channel`. Needs a verified business number and the passenger's opt-in, and Meta charges per message, so it waits until the product works |
 
 Messages use fixed templates (`match_found`, `match_closed`, `claim_update`, `claim_reminder`, `item_moved`, `item_ready`, `report_expiring`, `report_expired`) filled with safe fields only. `match_found` carries a link to the item page rather than a counter name, since the item may move after the alert is sent. Templates are code, not model output, so an alert can't leak a hidden detail. Each message has a `dedupe_key`, so it's created and sent once per channel however many times a job runs (section 5.11). The worker retries a failed send up to 3 times, and failures show on the supervisor page.
@@ -1069,7 +1070,13 @@ All routes are under `/api/v1`, stay thin and return schemas from `app/schemas/`
 
 ### Sessions
 
-Both kinds of account get a random session id in an HTTP-only, `Secure`, `SameSite=Lax` cookie. The session itself is stored in Redis, so logging out, or a supervisor deactivating a staff account, ends it at once. Every request re-checks `is_active` for staff, and that their password is still the one the session started with, so a new password signs them out everywhere. Staff sessions last 12 hours, and passenger sessions last 30 days.
+Both kinds of account get a random session id in an HTTP-only, `Secure`, `SameSite=Lax` cookie. The session itself is stored in Redis, so logging out, or a supervisor deactivating a staff account, ends it at once. Every request re-checks `is_active` for staff, and that their password is still the one the session started with, so a new password signs them out everywhere.
+
+A new staff member gets an email with the sign-in page, their email and a random temporary password. Email isn't a safe place to keep a password, so until they choose their own (12 characters or more), every staff route answers 403 except the ones for the password, who they are and signing out. If the email can't go out, the account isn't created. The supervisor never sees the password.
+
+Counter staff who forget it ask for a reset link on the sign-in page. The link holds a random token, kept in Redis under its sha256 for 30 minutes. It works once, stops working if the password changes some other way, and ends every session when used. The answer is the same for an email with no account, and the email goes out after the answer, so neither the words nor the timing show who works here. The supervisor resets theirs in the environment variables.
+
+Staff sessions last 12 hours, and passenger sessions last 30 days.
 
 Anonymous visitors get a random device id in a long-lived HTTP-only cookie. Chat limits use the account first, then this device id. Search and item pages are limited by IP address only, because a script drops its cookies and would never reach a limit per device. Mobile networks in India put many phones behind one IP address, and so does station Wi-Fi, so a tight per-IP limit would lock out a whole platform. Per-IP limits are set high and only stop floods. The web server passes the visitor's address on in `X-Forwarded-For`, and the API believes it only from the servers in `FORWARDED_ALLOW_IPS`. An IPv6 visitor is counted by their /64 range. If Redis is down, search works without the limit.
 
@@ -1119,7 +1126,9 @@ The rewrite needs an absolute address for FastAPI that only the Next.js server u
 | `GET /claims/lookup?code=` | Staff | Finds a claim by its claim code, ignoring letter case and the dash, within the staff member's operator. Returns the claim id for a claim on an item the staff member can see, only the counter's name for a claim on another counter's item, or not found |
 | `GET /claims/queue`, `POST /claims/{id}/assisted-answers`, `POST /claims/{id}/decide-without-recommendation`, `POST /claims/{id}/request-proof`, `POST /claims/{id}/decision` | Staff | Claim queue, answers typed for a staff-assisted claim only (never into an online claim, section 5.10), skipping slow judging (only in `judging_answers`), asking for more proof (checklist keys only), and approve or reject. A rejection needs a `rejection_reason_code`. An approval carries the handover details (collector name, ID type, last 4 digits, proof checked) in the same request, so the handover and the approval commit together. Typed errors `item_missing` (approval while the item is marked missing) and `item_already_returned` (another approval won the row lock) |
 | `GET /supervisor/overview` | Supervisor | Counts, overdue transfers with their open claim counts, unclaimed items, items missing from their shelf with how long, paused claims, items with two or more staff-assisted claims, assisted claims per staff member and per recorded account, staff-filed reports per staff member, "This isn't mine" counts, flagged accounts, failed notifications, hidden-detail views outside any claim, approvals against the recommendation |
-| `GET /supervisor/staff-accounts`, `POST /supervisor/staff-accounts`, `POST /supervisor/staff-accounts/{id}/new-password` | Supervisor | Lists all staff and counters, creates a counter staff account, and replaces a counter staff password. Passwords are random and appear only in the answer to the request that made them |
+| `GET /supervisor/staff-accounts`, `POST /supervisor/staff-accounts`, `POST /supervisor/staff-accounts/{id}/new-password` | Supervisor | Lists all staff and counters, creates a counter staff account from an email and a counter, and replaces a counter staff password. Both email a random temporary password, and change nothing if the email can't go out |
+| `POST /auth/staff/password` | Counter staff | Changes their own password, given the current one. Ends their other sessions. A supervisor's password is an environment variable, so they get 403 |
+| `POST /auth/staff/forgot-password`, `POST /auth/staff/reset-password` | Anyone | Emails counter staff a reset link (3 an hour per email, plus the limit on codes per IP address), and sets the new password with the link's token |
 | `POST /supervisor/staff-accounts/{id}/deactivate` | Supervisor | Sets `is_active` to false and ends the account's sessions |
 | `POST /supervisor/public-accounts/{id}/clear-flag` | Supervisor | Clears a flag after review |
 | `GET /service-counters` | Anyone | Counter list and hours |
@@ -1161,6 +1170,8 @@ Every passenger page has the line "This service is free. Staff will never ask yo
 - Item page, "Claim for a walk-in": shows only the questions and answer boxes until staff submit, with an optional email box that sends a one-time code to record the person's account, then prints a slip with the claim code. Staff can also type a nominated collector's name.
 - "Report for a walk-in": the report form, then a printable slip with the report code, the counter's phone number and a date to check back. Report lookups show the report and its released matches.
 - `/staff/supervisor`: the overview for supervisors, covering every counter (section 19).
+- `/staff/password`: counter staff change their password. After an emailed password, every staff page leads here until they choose their own.
+- `/staff/forgot-password` and `/staff/reset-password`: ask for a reset link, and choose a new password from it.
 
 ### UX rules
 

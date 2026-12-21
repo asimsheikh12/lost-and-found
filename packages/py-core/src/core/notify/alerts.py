@@ -19,6 +19,7 @@ from core.config import get_settings
 from core.db.models import Claim, MatchCandidate, Notification, PublicAccount
 from core.lostfound.categories import CATEGORIES
 from core.notify.email import send_email
+from core.notify.letter import Letter
 
 log = logging.getLogger(__name__)
 
@@ -270,8 +271,9 @@ async def send_due_emails(session: AsyncSession) -> int:
             continue
         text = render(message.message_template, message.template_data)
         url = get_settings().recovery_web_url.rstrip("/") + text.link
+        letter = Letter(text.title, text.body, FOOTER, button=("See the details", url))
         try:
-            await send_email(email, text.title, f"{text.body}\n\n{url}\n\n{FOOTER}")
+            await send_email(email, text.title, letter)
         except Exception as e:  # mail server down, slow, not set up, or refusing the address
             log.error("alert %s failed: %s", message.id, type(e).__name__)  # no address
             message.failed_attempts += 1

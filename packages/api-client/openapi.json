@@ -76,6 +76,144 @@
         }
       }
     },
+    "/auth/staff/password": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Change Staff Password",
+        "description": "Counter staff choose their own password. It ends their other sessions.",
+        "operationId": "auth-change_staff_password",
+        "parameters": [
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffNewPassword"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The supervisor's password is an environment variable"
+          },
+          "409": {
+            "description": "The current password is wrong, or the new one is the same"
+          },
+          "429": {
+            "description": "Too many wrong passwords"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/staff/forgot-password": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Forgot Staff Password",
+        "description": "Emails counter staff a link to choose a new password. The answer is the same when there's\nno such account, so it doesn't reveal who works here.",
+        "operationId": "auth-forgot_staff_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffForgotPassword"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "429": {
+            "description": "Too many links this hour, to this email or address"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/staff/reset-password": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Reset Staff Password",
+        "description": "Sets the password chosen from an emailed link, and ends all their sessions.",
+        "operationId": "auth-reset_staff_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffResetPassword"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "The link has expired or was used"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/auth/public/code": {
       "post": {
         "tags": [
@@ -2905,7 +3043,7 @@
           "supervisor"
         ],
         "summary": "Create Staff",
-        "description": "Creates a counter staff account with a random password, which only this answer shows.",
+        "description": "Creates a counter staff account and emails them a temporary password.",
         "operationId": "supervisor-create_staff",
         "parameters": [
           {
@@ -2936,21 +3074,17 @@
           }
         },
         "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StaffPassword"
-                }
-              }
-            }
+          "204": {
+            "description": "Successful Response"
           },
           "404": {
             "description": "Not found"
           },
+          "503": {
+            "description": "The email couldn't be sent, so nothing changed"
+          },
           "409": {
-            "description": "The username is taken"
+            "description": "The email already has an account"
           },
           "422": {
             "description": "Validation Error",
@@ -2971,7 +3105,7 @@
           "supervisor"
         ],
         "summary": "New Password",
-        "description": "Replaces a counter staff member's password and signs them out everywhere.",
+        "description": "Emails a counter staff member a new temporary password and signs them out everywhere.",
         "operationId": "supervisor-new_password",
         "parameters": [
           {
@@ -3002,18 +3136,17 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StaffPassword"
-                }
-              }
-            }
+          "204": {
+            "description": "Successful Response"
           },
           "404": {
             "description": "Not found"
+          },
+          "503": {
+            "description": "The email couldn't be sent, so nothing changed"
+          },
+          "409": {
+            "description": "The account has no email"
           },
           "422": {
             "description": "Validation Error",
@@ -6005,10 +6138,10 @@
       },
       "NewStaff": {
         "properties": {
-          "username": {
+          "email": {
             "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,39}$",
-            "title": "Username"
+            "format": "email",
+            "title": "Email"
           },
           "service_counter_id": {
             "type": "string",
@@ -6018,7 +6151,7 @@
         },
         "type": "object",
         "required": [
-          "username",
+          "email",
           "service_counter_id"
         ],
         "title": "NewStaff"
@@ -7320,6 +7453,20 @@
         ],
         "title": "StaffClaim"
       },
+      "StaffForgotPassword": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "StaffForgotPassword"
+      },
       "StaffHome": {
         "properties": {
           "drafts_to_review": {
@@ -7534,7 +7681,7 @@
         "properties": {
           "username": {
             "type": "string",
-            "maxLength": 100,
+            "maxLength": 254,
             "minLength": 1,
             "title": "Username"
           },
@@ -7583,6 +7730,10 @@
               }
             ],
             "title": "Counter Name"
+          },
+          "must_change_password": {
+            "type": "boolean",
+            "title": "Must Change Password"
           }
         },
         "type": "object",
@@ -7590,7 +7741,8 @@
           "username",
           "role",
           "operator_name",
-          "counter_name"
+          "counter_name",
+          "must_change_password"
         ],
         "title": "StaffMe"
       },
@@ -7635,24 +7787,27 @@
         ],
         "title": "StaffMember"
       },
-      "StaffPassword": {
+      "StaffNewPassword": {
         "properties": {
-          "username": {
+          "current_password": {
             "type": "string",
-            "title": "Username"
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Current Password"
           },
-          "password": {
+          "new_password": {
             "type": "string",
-            "title": "Password"
+            "maxLength": 200,
+            "minLength": 12,
+            "title": "New Password"
           }
         },
         "type": "object",
         "required": [
-          "username",
-          "password"
+          "current_password",
+          "new_password"
         ],
-        "title": "StaffPassword",
-        "description": "The only time the password is sent. The database keeps its hash."
+        "title": "StaffNewPassword"
       },
       "StaffReport": {
         "properties": {
@@ -7804,6 +7959,28 @@
           "reports"
         ],
         "title": "StaffReports"
+      },
+      "StaffResetPassword": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Token"
+          },
+          "new_password": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 12,
+            "title": "New Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token",
+          "new_password"
+        ],
+        "title": "StaffResetPassword"
       },
       "StaffViews": {
         "properties": {

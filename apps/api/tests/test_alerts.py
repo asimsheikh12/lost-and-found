@@ -49,10 +49,10 @@ def mail(monkeypatch):
     mail = Mail()
     mail.sent = []
 
-    async def send(to, subject, body):
+    async def send(to, subject, letter):
         if mail.error:
             raise mail.error
-        mail.sent.append((to, subject, body))
+        mail.sent.append((to, subject, letter.text))
 
     monkeypatch.setattr(alerts, "send_email", send)
     return mail

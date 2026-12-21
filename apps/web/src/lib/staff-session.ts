@@ -22,5 +22,6 @@ export const getStaff = cache(async (): Promise<Staff | null> => {
 export async function requireStaff(): Promise<Staff> {
   const staff = await getStaff();
   if (!staff) redirect("/staff/sign-in");
+  if (staff.must_change_password) redirect("/staff/password");
   return staff;
 }

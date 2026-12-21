@@ -14,14 +14,11 @@ function Outcome({ state }: { state: StaffState }) {
       </p>
     );
   }
-  if (!state.made) return null;
+  if (!state.sentTo) return null;
   return (
-    <div role="status" className="rounded-lg bg-accent p-3 text-accent-foreground">
-      <p>
-        Password for <strong className="break-all">{state.made.username}</strong>. Give it to them now: it isn&apos;t shown again.
-      </p>
-      <p className="mt-1 select-all break-all font-mono text-lg text-foreground">{state.made.password}</p>
-    </div>
+    <p role="status" className="rounded-lg bg-accent p-3 text-accent-foreground">
+      We emailed the sign-in details to <strong className="break-all">{state.sentTo}</strong>. They&apos;ll choose their own password when they sign in.
+    </p>
   );
 }
 
@@ -32,16 +29,14 @@ export function AddStaffForm({ counters }: { counters: Schemas["CounterChoice"][
       <h3 className="font-semibold">Add a staff member</h3>
       <Outcome state={state} />
       <label className="block font-medium">
-        Username
+        Email
         <input
-          name="username"
+          name="email"
+          type="email"
           required
-          minLength={3}
-          maxLength={40}
+          maxLength={254}
           autoComplete="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          defaultValue={state.username}
+          defaultValue={state.email}
           className={input}
         />
       </label>
@@ -67,10 +62,10 @@ export function AddStaffForm({ counters }: { counters: Schemas["CounterChoice"][
 }
 
 export function NewPasswordForm({ id, username, className }: { id: string; username: string; className: string }) {
-  const [state, action] = useActionState<StaffState>(() => newPasswordAction(id), {});
+  const [state, action] = useActionState<StaffState>(() => newPasswordAction(id, username), {});
   return (
     <form action={action} className="contents">
-      <ConfirmButton question={`Make a new password for ${username}? The old one stops working and they're signed out.`} className={className}>
+      <ConfirmButton question={`Email ${username} a new password? The old one stops working and they're signed out.`} className={className}>
         New password
       </ConfirmButton>
       <div className="order-last w-full empty:hidden">

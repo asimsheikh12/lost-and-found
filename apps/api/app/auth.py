@@ -9,6 +9,7 @@ import hmac
 import logging
 import secrets
 import uuid
+from contextlib import suppress
 from datetime import timedelta
 from functools import cache
 from typing import Annotated
@@ -24,8 +25,10 @@ from app.deps import Session, get_redis
 from core.config import get_settings
 from core.db.models import PublicAccount, StaffAccount
 from core.notify.email import send_email
+from core.notify.letter import Letter
 
 SESSION_COOKIE = "session"
+RESET_LINK_MINUTES = 30
 _hasher = PasswordHash.recommended()
 
 log = logging.getLogger(__name__)
@@ -57,7 +60,11 @@ def _password_mark(staff: StaffAccount) -> str:
 def new_staff_password() -> tuple[str, str]:
     """A random password and its hash."""
     password = secrets.token_urlsafe(12)
-    return password, _hasher.hash(password)
+    return password, hash_password(password)
+
+
+def hash_password(password: str) -> str:
+    return _hasher.hash(password)
 
 
 async def start_session(
@@ -86,12 +93,13 @@ async def _session_account(
     return kind, uuid.UUID(account_id) if account_id else None, mark
 
 
-async def current_staff(
+async def signed_in_staff(
     redis: Annotated[Redis, Depends(get_redis)],
     session: Session,
     session_id: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
 ) -> StaffAccount:
-    """The signed-in staff member, or 401. Re-checks is_active and the password on every request."""
+    """The signed-in staff member, or 401. Re-checks is_active and the password on every request.
+    Routes use CurrentStaff. Only the ones needed to choose a password use this."""
     kind, account_id, mark = await _session_account(redis, session_id)
     staff = await session.get(StaffAccount, account_id) if kind == "staff" else None
     if staff is None or not staff.is_active or mark != _password_mark(staff):
@@ -123,6 +131,16 @@ async def current_passenger(account: OptionalPassenger) -> PublicAccount:
     if account is None:
         raise HTTPException(401, "Sign in to continue.")
     return account
+
+
+SignedInStaff = Annotated[StaffAccount, Depends(signed_in_staff)]
+
+
+async def current_staff(staff: SignedInStaff) -> StaffAccount:
+    """A signed-in staff member, or 403 while they still have the password we emailed."""
+    if staff.must_change_password:
+        raise HTTPException(403, "Choose your own password first.")
+    return staff
 
 
 CurrentStaff = Annotated[StaffAccount, Depends(current_staff)]
@@ -199,6 +217,79 @@ def on_my_counters(counter_column, staff: StaffAccount) -> ColumnElement[bool]:
     return counter_column.is_not(None)
 
 
+async def send_email_or_503(to: str, subject: str, letter: Letter) -> None:
+    try:
+        await send_email(to, subject, letter)
+    except Exception as e:  # mail server down, slow or not set up
+        log.error("email failed: %s", type(e).__name__)  # no address: it's personal
+        raise HTTPException(503, "We couldn't send the email. Try again in a minute.") from e
+
+
+async def email_staff_password(email: str, password: str, subject: str, intro: str) -> None:
+    """Emails the sign-in details. 503 if it can't go out."""
+    letter = Letter(
+        heading=subject,
+        intro=f"{intro} Sign in with the details below, and you'll choose your own password.",
+        details={"Email": email, "Temporary password": password},
+        button=("Sign in", f"{get_settings().recovery_web_url}/staff/sign-in"),
+        note="The temporary password stops working once you choose your own. Don't forward this "
+        "email. If you didn't expect it, tell your supervisor.",
+    )
+    await send_email_or_503(email, subject, letter)
+
+
+def _reset_key(token: str) -> str:
+    return f"staff_password_reset:{hashlib.sha256(token.encode()).hexdigest()}"
+
+
+async def new_reset_token(redis: Redis, session: AsyncSession, email: str) -> str | None:
+    """A token for a password reset link. None unless it's an active counter staff member: the
+    supervisor's password is an env var."""
+    staff = await session.scalar(
+        select(StaffAccount).where(
+            StaffAccount.username == email,
+            StaffAccount.role == "counter_staff",
+            StaffAccount.is_active,
+        )
+    )
+    if staff is None:
+        return None
+    token = secrets.token_urlsafe(32)
+    # The mark ends the link if the password changes first, in any other way.
+    value = f"{staff.id}:{_password_mark(staff)}"
+    await redis.set(_reset_key(token), value, ex=RESET_LINK_MINUTES * 60)
+    return token
+
+
+async def use_reset_token(redis: Redis, session: AsyncSession, token: str) -> StaffAccount | None:
+    """The account a reset link is for. Works once: reading the token deletes it."""
+    staff_id, _, mark = (await redis.getdel(_reset_key(token)) or b"").decode().partition(":")
+    staff = await session.get(StaffAccount, uuid.UUID(staff_id)) if staff_id else None
+    if staff is None or not staff.is_active or mark != _password_mark(staff):
+        return None
+    return staff
+
+
+async def email_reset_link(email: str, token: str) -> None:
+    """Runs after the response, so how long it takes doesn't show which emails have an account."""
+    with suppress(HTTPException):  # logged already
+        await send_email_or_503(
+            email,
+            "Reset your password",
+            Letter(
+                heading="Reset your password",
+                intro="Someone asked to reset the password of your lost and found staff account. "
+                f"This link works once, for {RESET_LINK_MINUTES} minutes.",
+                button=(
+                    "Choose a new password",
+                    f"{get_settings().recovery_web_url}/staff/reset-password?token={token}",
+                ),
+                note="If you didn't ask for this, you can ignore this email. Your password stays "
+                "the same.",
+            ),
+        )
+
+
 async def email_code(redis: Redis, email: str, what: str) -> None:
     """Emails a one-time code ("sign-in code", or a code a walk-in reads out at the counter).
     429 past the hourly limit, 503 if the email can't go out, and then the code doesn't count."""
@@ -207,16 +298,19 @@ async def email_code(redis: Redis, email: str, what: str) -> None:
         raise HTTPException(429, "We've sent several codes to this email. Try again in an hour.")
     minutes = get_settings().recovery_login_code_ttl_minutes
     try:
-        await send_email(
+        await send_email_or_503(
             email,
             f"Your {what} is {code}",
-            f"Your lost and found {what} is {code}. It works for {minutes} minutes.\n\n"
-            "If you didn't ask for it, you can ignore this email.",
+            Letter(
+                heading=f"Your {what}",
+                intro=f"It works for {minutes} minutes.",
+                details={"Code": code},
+                note="If you didn't ask for it, you can ignore this email.",
+            ),
         )
-    except Exception as e:  # mail server down, slow or not set up
-        log.error("code email failed: %s", type(e).__name__)  # no address: it's personal
+    except HTTPException:
         await refund_login_code(redis, email)
-        raise HTTPException(503, "We couldn't send the email. Try again in a minute.") from e
+        raise
 
 
 async def verified_account(session: AsyncSession, email: str) -> uuid.UUID:

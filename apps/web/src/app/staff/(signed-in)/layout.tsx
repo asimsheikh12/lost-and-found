@@ -26,7 +26,7 @@ export default async function StaffLayout({ children }: { children: React.ReactN
               Supervisor
             </Link>
           )}
-          <span className="ml-auto text-right text-muted-foreground sm:ml-0">
+          <span className="ml-auto min-w-0 text-right wrap-anywhere text-muted-foreground sm:ml-0">
             {staff.username} · {staff.counter_name ?? "All networks"}
           </span>
         </div>

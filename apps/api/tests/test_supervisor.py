@@ -1,15 +1,18 @@
+import re
 from datetime import timedelta
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import func, true, update
+from sqlalchemy import func, select, true, update
 
+from app import auth
 from core.db.models import (
     AccessEvent,
     Claim,
     FoundItem,
     PublicAccount,
     ServiceCounter,
+    StaffAccount,
     TransitOperator,
 )
 from core.lostfound import claims
@@ -180,17 +183,31 @@ async def test_the_overview_lists_stuck_items_and_misuse_at_every_operator(
     ]
 
 
-async def test_a_supervisor_adds_staff_who_can_sign_in_at_their_counter(
+@pytest.fixture
+def emails(monkeypatch):
+    """Emails sent so far, as {"to", "body", "password"}, newest last."""
+    sent: list[dict[str, str]] = []
+
+    async def send(to, subject, letter):
+        [password] = re.findall(r"Temporary password: (\S+)", letter.text)
+        sent.append({"to": to, "body": letter.text, "password": password})
+
+    monkeypatch.setattr(auth, "send_email", send)
+    return sent
+
+
+async def test_a_supervisor_adds_staff_who_must_choose_their_own_password(
     client,
     db_session,
     redis,
     counter_staff,
     supervisor,  # noqa: F811
+    emails,
 ):
     counter_id = str(counter_staff.service_counter_id)
     elsewhere = str((await other_operators_item(db_session)).current_service_counter_id)
     await db_session.commit()
-    new = {"username": " RCK.Priya ", "service_counter_id": counter_id}
+    new = {"email": "Priya@Example.com", "service_counter_id": counter_id}
     assert (await client.post("/supervisor/staff-accounts", json=new)).status_code == 403
     assert (await client.get("/supervisor/staff-accounts")).status_code == 403
 
@@ -203,27 +220,55 @@ async def test_a_supervisor_adds_staff_who_can_sign_in_at_their_counter(
     assert len(page["staff"]) == 3  # one at each counter, and the supervisor
 
     made = await client.post("/supervisor/staff-accounts", json=new)
-    assert made.status_code == 201 and made.json()["username"] == "rck.priya"
-    again = await client.post("/supervisor/staff-accounts", json=new)
-    assert again.status_code == 409
-    nowhere = {"username": "ndls.amit", "service_counter_id": str(uuid4())}
+    assert made.status_code == 204 and not made.content  # the password is only in the email
+    [email] = emails
+    assert email["to"] == "priya@example.com"
+    assert "RCK-1 counter" in email["body"] and "/staff/sign-in" in email["body"]
+    assert (await client.post("/supervisor/staff-accounts", json=new)).status_code == 409
+    nowhere = {"email": "amit@example.com", "service_counter_id": str(uuid4())}
     assert (await client.post("/supervisor/staff-accounts", json=nowhere)).status_code == 404
+    bad = new | {"email": "rck.priya"}
+    assert (await client.post("/supervisor/staff-accounts", json=bad)).status_code == 422
+    assert len(emails) == 1
     railway = nowhere | {"service_counter_id": elsewhere}
-    assert (await client.post("/supervisor/staff-accounts", json=railway)).status_code == 201
-    for bad in ("boss@metro.example", "ab", "two words"):
-        body = new | {"username": bad}
-        assert (await client.post("/supervisor/staff-accounts", json=body)).status_code == 422
+    assert (await client.post("/supervisor/staff-accounts", json=railway)).status_code == 204
 
-    me = await client.post("/auth/staff/login", json=made.json())
-    assert (me.json()["role"], me.json()["counter_name"]) == ("counter_staff", "RCK-1 counter")
+    async def sign_in(password):
+        client.cookies.clear()
+        body = {"username": "priya@example.com", "password": password}
+        return await client.post("/auth/staff/login", json=body)
+
+    async def change(current, chosen):
+        body = {"current_password": current, "new_password": chosen}
+        return (await client.post("/auth/staff/password", json=body)).status_code
+
+    me = (await sign_in(email["password"])).json()
+    assert (me["role"], me["counter_name"]) == ("counter_staff", "RCK-1 counter")
+    assert me["must_change_password"]
+    assert (await client.get("/staff/home")).status_code == 403  # nothing else opens yet
+    assert await change("a wrong password", "my own password") == 409
+    assert await change(email["password"], "too short") == 422
+    assert await change(email["password"], email["password"]) == 409
+    assert (await client.get("/staff/home")).status_code == 403
+    old_cookie = client.cookies["session"]
+    assert await change(email["password"], "my own password") == 204
+
+    db_session.expire_all()  # every real request has its own session; tests share one
+    assert (await client.get("/staff/home")).status_code == 200  # still signed in
+    client.cookies.clear()
+    client.cookies["session"] = old_cookie
+    assert (await client.get("/auth/staff/me")).status_code == 401  # other devices aren't
+    assert (await sign_in(email["password"])).status_code == 401
+    assert not (await sign_in("my own password")).json()["must_change_password"]
 
 
-async def test_a_new_password_replaces_the_old_one_and_ends_its_sessions(
+async def test_a_new_password_is_emailed_and_ends_the_old_sessions(
     client,
     db_session,
     redis,
     counter_staff,
     supervisor,  # noqa: F811
+    emails,
 ):
     staff_id, boss_id = counter_staff.id, supervisor.id
     await db_session.commit()
@@ -234,21 +279,62 @@ async def test_a_new_password_replaces_the_old_one_and_ends_its_sessions(
     await act_as(client, db_session, redis, supervisor)
     # A supervisor's password is an env var.
     assert (await client.post(route.format(boss_id))).status_code == 404
-    first = (await client.post(route.format(staff_id))).json()
-    second = (await client.post(route.format(staff_id))).json()
+    # An account from before staff signed in with an email.
+    assert (await client.post(route.format(staff_id))).status_code == 409
+    assert not emails
+    await db_session.execute(
+        update(StaffAccount).where(StaffAccount.id == staff_id).values(username="asha@example.com")
+    )
+    await db_session.commit()
+    for _ in range(2):
+        assert (await client.post(route.format(staff_id))).status_code == 204
+    first, second = [{"username": e["to"], "password": e["password"]} for e in emails]
 
     db_session.expire_all()  # every real request has its own session; tests share one
     boss_cookie = client.cookies["session"]
     client.cookies["session"] = old_cookie
     assert (await client.get("/auth/staff/me")).status_code == 401
     assert (await client.post("/auth/staff/login", json=first)).status_code == 401
-    assert (await client.post("/auth/staff/login", json=second)).status_code == 200
+    signed_in = await client.post("/auth/staff/login", json=second)
+    assert signed_in.json()["must_change_password"]
 
     client.cookies.clear()  # signing in added a second one
     client.cookies["session"] = boss_cookie
     response = await client.post(f"/supervisor/staff-accounts/{staff_id}/deactivate")
     assert response.status_code == 204
     assert (await client.post(route.format(staff_id))).status_code == 404
+
+
+async def test_nothing_changes_when_the_email_cant_go_out(
+    client,
+    db_session,
+    redis,
+    counter_staff,
+    supervisor,  # noqa: F811
+    monkeypatch,
+):
+    async def broken(*_):
+        raise TimeoutError
+
+    counter_staff.username = "asha@example.com"
+    old_hash, staff_id = counter_staff.password_hash, counter_staff.id
+    new = {
+        "email": "priya@example.com",
+        "service_counter_id": str(counter_staff.service_counter_id),
+    }
+    await db_session.commit()
+    await act_as(client, db_session, redis, supervisor)
+    monkeypatch.setattr(auth, "send_email", broken)
+
+    assert (await client.post("/supervisor/staff-accounts", json=new)).status_code == 503
+    route = f"/supervisor/staff-accounts/{staff_id}/new-password"
+    assert (await client.post(route)).status_code == 503
+
+    db_session.expire_all()
+    accounts = {a.username: a for a in await db_session.scalars(select(StaffAccount))}
+    assert "priya@example.com" not in accounts
+    assert accounts["asha@example.com"].password_hash == old_hash
+    assert not accounts["asha@example.com"].must_change_password
 
 
 async def test_a_deactivated_staff_member_is_signed_out_at_once(

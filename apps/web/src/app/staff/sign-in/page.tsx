@@ -5,9 +5,9 @@ import { signInAction } from "../actions";
 
 const input = "mt-1 w-full rounded-lg border border-input bg-card px-3 py-3 text-lg";
 
-export default async function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string; reset?: string }> }) {
   if (await getStaff()) redirect("/staff");
-  const { error } = await searchParams;
+  const { error, reset } = await searchParams;
 
   return (
     <div className="mx-auto max-w-sm px-4 py-16">
@@ -24,6 +24,11 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
           {error === "tries"
             ? "There were too many tries to sign in. Wait a while and try again, or ask your supervisor."
             : "Those sign-in details don't match. Try again, or ask your supervisor if you can't sign in."}
+        </p>
+      )}
+      {reset && !error && (
+        <p role="status" className="mt-4 rounded-lg bg-accent p-3 text-accent-foreground">
+          Your password is changed. Sign in with the new one.
         </p>
       )}
       <form action={signInAction} className="mt-6 space-y-4">
@@ -43,6 +48,9 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
           Sign in
         </button>
       </form>
+      <Link href="/staff/forgot-password" className="mt-4 inline-block underline underline-offset-4">
+        Forgot your password?
+      </Link>
     </div>
   );
 }

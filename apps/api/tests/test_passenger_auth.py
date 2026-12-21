@@ -117,11 +117,14 @@ async def test_a_failed_email_doesnt_use_up_a_code(client, monkeypatch, redis):
 async def test_without_smtp_emails_are_refused_unless_logging_is_on(monkeypatch):
     from core.config import get_settings
     from core.notify.email import send_email
+    from core.notify.letter import Letter
 
     monkeypatch.setattr(get_settings(), "recovery_smtp_url", SecretStr(""))
     monkeypatch.setattr(get_settings(), "recovery_log_emails", False)
     with pytest.raises(RuntimeError):
-        await send_email("asha@example.com", "Your sign-in code is 123456", "")
+        await send_email("asha@example.com", "Your sign-in code is 123456", Letter("", "", ""))
 
     monkeypatch.setattr(get_settings(), "recovery_log_emails", True)
-    await send_email("asha@example.com", "Your sign-in code is 123456", "")  # logged
+    await send_email(
+        "asha@example.com", "Your sign-in code is 123456", Letter("", "", "")
+    )  # logged

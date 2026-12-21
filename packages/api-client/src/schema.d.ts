@@ -44,6 +44,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/staff/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Staff Password
+         * @description Counter staff choose their own password. It ends their other sessions.
+         */
+        post: operations["auth-change_staff_password"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/staff/forgot-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Forgot Staff Password
+         * @description Emails counter staff a link to choose a new password. The answer is the same when there's
+         *     no such account, so it doesn't reveal who works here.
+         */
+        post: operations["auth-forgot_staff_password"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/staff/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset Staff Password
+         * @description Sets the password chosen from an emailed link, and ends all their sessions.
+         */
+        post: operations["auth-reset_staff_password"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/public/code": {
         parameters: {
             query?: never;
@@ -935,7 +996,7 @@ export interface paths {
         put?: never;
         /**
          * Create Staff
-         * @description Creates a counter staff account with a random password, which only this answer shows.
+         * @description Creates a counter staff account and emails them a temporary password.
          */
         post: operations["supervisor-create_staff"];
         delete?: never;
@@ -955,7 +1016,7 @@ export interface paths {
         put?: never;
         /**
          * New Password
-         * @description Replaces a counter staff member's password and signs them out everywhere.
+         * @description Emails a counter staff member a new temporary password and signs them out everywhere.
          */
         post: operations["supervisor-new_password"];
         delete?: never;
@@ -1987,8 +2048,11 @@ export interface components {
         };
         /** NewStaff */
         NewStaff: {
-            /** Username */
-            username: string;
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
             /**
              * Service Counter Id
              * Format: uuid
@@ -2420,6 +2484,14 @@ export interface components {
             /** Decision Reason */
             decision_reason: string | null;
         };
+        /** StaffForgotPassword */
+        StaffForgotPassword: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+        };
         /** StaffHome */
         StaffHome: {
             /** Drafts To Review */
@@ -2490,6 +2562,8 @@ export interface components {
             operator_name: string | null;
             /** Counter Name */
             counter_name: string | null;
+            /** Must Change Password */
+            must_change_password: boolean;
         };
         /** StaffMember */
         StaffMember: {
@@ -2507,15 +2581,12 @@ export interface components {
             /** Is Active */
             is_active: boolean;
         };
-        /**
-         * StaffPassword
-         * @description The only time the password is sent. The database keeps its hash.
-         */
-        StaffPassword: {
-            /** Username */
-            username: string;
-            /** Password */
-            password: string;
+        /** StaffNewPassword */
+        StaffNewPassword: {
+            /** Current Password */
+            current_password: string;
+            /** New Password */
+            new_password: string;
         };
         /**
          * StaffReport
@@ -2568,6 +2639,13 @@ export interface components {
             username: string;
             /** Reports */
             reports: number;
+        };
+        /** StaffResetPassword */
+        StaffResetPassword: {
+            /** Token */
+            token: string;
+            /** New Password */
+            new_password: string;
         };
         /** StaffViews */
         StaffViews: {
@@ -2779,6 +2857,136 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    "auth-change_staff_password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffNewPassword"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The supervisor's password is an environment variable */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The current password is wrong, or the new one is the same */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too many wrong passwords */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "auth-forgot_staff_password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffForgotPassword"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too many links this hour, to this email or address */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "auth-reset_staff_password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffResetPassword"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The link has expired or was used */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
@@ -4627,13 +4835,11 @@ export interface operations {
         };
         responses: {
             /** @description Successful Response */
-            201: {
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["StaffPassword"];
-                };
+                content?: never;
             };
             /** @description Not found */
             404: {
@@ -4642,7 +4848,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The username is taken */
+            /** @description The email already has an account */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4657,6 +4863,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description The email couldn't be sent, so nothing changed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -4674,16 +4887,21 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            200: {
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["StaffPassword"];
-                };
+                content?: never;
             };
             /** @description Not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The account has no email */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4697,6 +4915,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description The email couldn't be sent, so nothing changed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -421,21 +421,22 @@ async def staff_accounts(session: AsyncSession) -> list[dict[str, Any]]:
 
 async def create_counter_staff(
     session: AsyncSession,
-    username: str,
+    email: str,
     service_counter_id: uuid.UUID,
     password_hash: str,
-) -> bool:
-    """Adds a staff account at a counter. False if the username is taken. Raises LookupError if
-    there's no such counter."""
+) -> str | None:
+    """Adds a staff account at a counter, with a password they must change, and returns the
+    counter's name. None if the email has an account. LookupError if there's no such counter."""
     counter = await session.get(ServiceCounter, service_counter_id)
     if counter is None:
         raise LookupError(service_counter_id)
-    # One statement, so two people adding the same username at once can't both pass a check first.
+    # One statement, so two people adding the same email at once can't both pass a check first.
     created = await session.scalar(
         insert(StaffAccount)
         .values(
-            username=username,
+            username=email,
             password_hash=password_hash,
+            must_change_password=True,
             role="counter_staff",
             transit_operator_id=counter.transit_operator_id,
             service_counter_id=counter.id,
@@ -443,14 +444,14 @@ async def create_counter_staff(
         .on_conflict_do_nothing(index_elements=[StaffAccount.username])
         .returning(StaffAccount.id)
     )
-    return created is not None
+    return counter.display_name if created else None
 
 
 async def reset_staff_password(
     session: AsyncSession, staff_id: uuid.UUID, password_hash: str
 ) -> str | None:
-    """Sets a new password on an active counter staff account and returns its username. None if
-    there's no such account. The supervisor's password is an env var."""
+    """Sets a new password, which they must change, on an active counter staff account and returns
+    its username. None if there's no such account. The supervisor's password is an env var."""
     return await session.scalar(
         update(StaffAccount)
         .where(
@@ -458,7 +459,7 @@ async def reset_staff_password(
             StaffAccount.role == "counter_staff",
             StaffAccount.is_active,
         )
-        .values(password_hash=password_hash)
+        .values(password_hash=password_hash, must_change_password=True)
         .returning(StaffAccount.username)
     )
 

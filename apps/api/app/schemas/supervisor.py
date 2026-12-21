@@ -1,8 +1,9 @@
 import uuid
 from datetime import date, datetime
-from typing import Annotated
 
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel
+
+from app.schemas.auth import Email
 
 
 class ItemSince(BaseModel):
@@ -125,21 +126,8 @@ class StaffAccounts(BaseModel):
 
 
 class NewStaff(BaseModel):
-    # No @, so it can never be a supervisor's email. Stored lowercased.
-    username: Annotated[
-        str,
-        StringConstraints(
-            strip_whitespace=True, to_lower=True, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{2,39}$"
-        ),
-    ]
+    email: Email  # they sign in with it
     service_counter_id: uuid.UUID
-
-
-class StaffPassword(BaseModel):
-    """The only time the password is sent. The database keeps its hash."""
-
-    username: str
-    password: str
 
 
 class Overview(BaseModel):

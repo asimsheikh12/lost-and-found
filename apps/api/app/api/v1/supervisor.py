@@ -5,15 +5,18 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import select
 
-from app.auth import CurrentSupervisor, new_staff_password, on_my_counters
+from app.auth import CurrentSupervisor, email_staff_password, new_staff_password, on_my_counters
 from app.deps import Session
-from app.schemas.supervisor import NewStaff, Overview, StaffAccounts, StaffPassword
+from app.schemas.supervisor import NewStaff, Overview, StaffAccounts
 from core.db.models import ServiceCounter
 from core.lostfound import limits, oversight
 
 router = APIRouter(prefix="/supervisor", tags=["supervisor"])
 
 NOT_FOUND: dict[int | str, dict[str, Any]] = {404: {"description": "Not found"}}
+NOT_SENT: dict[int | str, dict[str, Any]] = {
+    503: {"description": "The email couldn't be sent, so nothing changed"}
+}
 
 
 @router.get("/overview", response_model=Overview)
@@ -38,34 +41,52 @@ async def staff_accounts(staff: CurrentSupervisor, session: Session):
 
 @router.post(
     "/staff-accounts",
-    status_code=201,
-    response_model=StaffPassword,
-    responses=NOT_FOUND | {409: {"description": "The username is taken"}},
+    status_code=204,
+    responses=NOT_FOUND | NOT_SENT | {409: {"description": "The email already has an account"}},
 )
 async def create_staff(body: NewStaff, staff: CurrentSupervisor, session: Session):
-    """Creates a counter staff account with a random password, which only this answer shows."""
+    """Creates a counter staff account and emails them a temporary password."""
     password, password_hash = new_staff_password()
     try:
-        created = await oversight.create_counter_staff(
-            session, body.username, body.service_counter_id, password_hash
+        counter = await oversight.create_counter_staff(
+            session, body.email, body.service_counter_id, password_hash
         )
     except LookupError as e:
         raise HTTPException(404, "No counter with that id.") from e
-    if not created:
-        raise HTTPException(409, "That username is taken. Choose another.")
-    return StaffPassword(username=body.username, password=password)
+    if counter is None:
+        raise HTTPException(409, "That email already has a staff account.")
+    # Before the commit, so an email that can't go out leaves no account behind.
+    await email_staff_password(
+        body.email,
+        password,
+        "Your lost and found staff account",
+        f"You now have a staff account for {counter}.",
+    )
 
 
 @router.post(
-    "/staff-accounts/{staff_id}/new-password", response_model=StaffPassword, responses=NOT_FOUND
+    "/staff-accounts/{staff_id}/new-password",
+    status_code=204,
+    responses=NOT_FOUND | NOT_SENT | {409: {"description": "The account has no email"}},
 )
 async def new_password(staff_id: uuid.UUID, staff: CurrentSupervisor, session: Session):
-    """Replaces a counter staff member's password and signs them out everywhere."""
+    """Emails a counter staff member a new temporary password and signs them out everywhere."""
     password, password_hash = new_staff_password()
     username = await oversight.reset_staff_password(session, staff_id, password_hash)
     if username is None:
         raise HTTPException(404, "No active counter staff account with that id.")
-    return StaffPassword(username=username, password=password)
+    if "@" not in username:
+        raise HTTPException(
+            409,
+            "This account has no email address. Add them again with their email, and deactivate "
+            "this one.",
+        )
+    await email_staff_password(
+        username,
+        password,
+        "Your new temporary password",
+        "Your supervisor asked for a new password for you.",
+    )
 
 
 @router.post("/staff-accounts/{staff_id}/deactivate", status_code=204, responses=NOT_FOUND)

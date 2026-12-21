@@ -167,8 +167,8 @@ class ServiceCounter(_Row, Base):
 
 
 class StaffAccount(_Row, Base):
-    """The supervisor comes from the seed script and signs in with an email. They create the counter
-    staff, whose usernames can't hold an @ (section 14)."""
+    """The supervisor comes from the seed script and creates the counter staff (section 14). The
+    username is their email. Accounts older than that have a plain name."""
 
     __tablename__ = "staff_accounts"
     __table_args__ = (
@@ -191,6 +191,8 @@ class StaffAccount(_Row, Base):
 
     username: Mapped[str] = mapped_column(unique=True)
     password_hash: Mapped[str]
+    # Their password was emailed to them. Until they choose their own, nothing else opens.
+    must_change_password: Mapped[bool] = mapped_column(server_default=false())
     role: Mapped[str]
     transit_operator_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("transit_operators.id")

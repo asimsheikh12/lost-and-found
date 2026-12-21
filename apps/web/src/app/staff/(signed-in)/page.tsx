@@ -104,6 +104,11 @@ export default async function StaffHome({ searchParams }: { searchParams: Promis
         })}
       </ul>
 
+      {staff.role === "counter_staff" && (
+        <Link href="/staff/password" className="mt-8 inline-block underline underline-offset-4">
+          Change your password
+        </Link>
+      )}
       {staff.role === "supervisor" && <StaffAccounts me={staff.username} error={error} />}
     </div>
   );
