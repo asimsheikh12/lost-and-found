@@ -108,6 +108,7 @@ async def test_no_route_shows_a_passenger_a_hidden_detail(
     client, db_session, redis, counter_staff, marked, ending, caplog
 ):
     caplog.set_level(logging.INFO)
+    caplog.set_level(logging.WARNING, "httpx")  # the test client logs the addresses it opens
     claim_id, ref = marked["claim_id"], marked["reference_code"]
     claimant = await db_session.scalar(select(Claim.claimant_id).where(Claim.id == claim_id))
     other = (await factories.add(db_session, PublicAccount(email="other@example.com"))).id

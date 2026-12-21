@@ -2,6 +2,7 @@ import asyncio
 import re
 
 import pytest
+from aiosmtplib import SMTPDataError, SMTPRecipientRefused, SMTPRecipientsRefused
 from pydantic import SecretStr
 from sqlalchemy import select
 
@@ -112,6 +113,49 @@ async def test_a_failed_email_doesnt_use_up_a_code(client, monkeypatch, redis):
 
     assert await redis.get("login_codes_sent:asha@example.com") == b"0"
     assert await redis.keys("login_code:*") == []  # the unsent code can't be used
+
+
+TO = "asha@example.com"
+
+
+@pytest.mark.parametrize(
+    ("error", "logged", "message"),
+    [
+        (
+            SMTPDataError(550, f"5.7.1 Message to {TO} blocked"),
+            "SMTPDataError 550 5.7.1",
+            "try a different one",
+        ),
+        (
+            SMTPRecipientsRefused([SMTPRecipientRefused(550, f"5.1.1 No such user {TO}", TO)]),
+            "SMTPRecipientsRefused 550 5.1.1",
+            "try a different one",
+        ),
+        (
+            SMTPDataError(550, f"5.4.5 Daily user sending limit exceeded for {TO}"),
+            "SMTPDataError 550 5.4.5",
+            "Try again in a minute",
+        ),
+        (
+            SMTPDataError(421, "4.7.0 Try again later"),
+            "SMTPDataError 421 4.7.0",
+            "Try again in a minute",
+        ),
+        (TimeoutError(), "TimeoutError", "Try again in a minute"),
+    ],
+)
+async def test_a_failed_email_says_what_to_do_and_logs_only_codes(
+    client, monkeypatch, caplog, error, logged, message
+):
+    async def fail(to, subject, body):
+        raise error
+
+    monkeypatch.setattr(auth, "send_email", fail)
+    response = await ask_code(client)
+    assert response.status_code == 503
+    assert message in response.json()["detail"]
+    assert f"email failed: {logged}" in caplog.messages
+    assert "asha@" not in caplog.text
 
 
 async def test_without_smtp_emails_are_refused_unless_logging_is_on(monkeypatch):

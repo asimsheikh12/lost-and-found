@@ -7,6 +7,7 @@ Redis gives nobody a usable cookie, and deleting the key ends the session at onc
 import hashlib
 import hmac
 import logging
+import re
 import secrets
 import uuid
 from contextlib import suppress
@@ -14,6 +15,7 @@ from datetime import timedelta
 from functools import cache
 from typing import Annotated
 
+from aiosmtplib import SMTPDataError, SMTPRecipientRefused, SMTPRecipientsRefused
 from fastapi import Cookie, Depends, HTTPException
 from pwdlib import PasswordHash
 from redis.asyncio import Redis
@@ -220,9 +222,20 @@ def on_my_counters(counter_column, staff: StaffAccount) -> ColumnElement[bool]:
 async def send_email_or_503(to: str, subject: str, letter: Letter) -> None:
     try:
         await send_email(to, subject, letter)
-    except Exception as e:  # mail server down, slow or not set up
-        log.error("email failed: %s", type(e).__name__)  # no address: it's personal
-        raise HTTPException(503, "We couldn't send the email. Try again in a minute.") from e
+    except Exception as e:  # mail server down, slow or not set up, or it refused this address
+        # The mail server's codes, like "550 5.1.1", say why. No address or text: they're personal.
+        reply = e.recipients[0] if isinstance(e, SMTPRecipientsRefused) else e
+        code = getattr(reply, "code", 0)
+        detail = re.search(r"\b[45]\.\d{1,3}\.\d{1,3}\b", str(getattr(reply, "message", "")))
+        codes = [str(c) for c in (code, detail and detail[0]) if c]
+        log.error("email failed: %s", " ".join([type(e).__name__, *codes]))
+        # 5xx is a final no, so trying again won't help. 5.4.5 is our own daily sending limit.
+        refused = isinstance(reply, SMTPDataError | SMTPRecipientRefused) and code >= 500
+        if refused and "5.4.5" not in codes:
+            message = "We couldn't send to this email address. Check it, or try a different one."
+        else:
+            message = "We couldn't send the email. Try again in a minute."
+        raise HTTPException(503, message) from e
 
 
 async def email_staff_password(email: str, password: str, subject: str, intro: str) -> None:
