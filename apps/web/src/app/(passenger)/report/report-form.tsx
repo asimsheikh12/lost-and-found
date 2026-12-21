@@ -55,8 +55,8 @@ export function ReportForm({ fields: initial, networks, today, signedIn }: Props
       ) : (
         <p>
           Not sure what to write?{" "}
-          <Link href="/report/chat" onClick={() => sessionStorage.setItem(SEARCH_TEXT_KEY, textRef.current?.value ?? "")} className="underline">
-            Answer a few questions instead
+          <Link href="/" onClick={() => sessionStorage.setItem(SEARCH_TEXT_KEY, textRef.current?.value ?? "")} className="underline">
+            Chat with our assistant
           </Link>
         </p>
       )}

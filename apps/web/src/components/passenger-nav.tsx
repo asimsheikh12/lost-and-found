@@ -1,20 +1,21 @@
 "use client";
 
-import { CircleHelp, Plus, Search, UserRound } from "lucide-react";
+import { CircleHelp, MessageCircle, Search, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 const LINKS = [
-  { href: "/", label: "Search", Icon: Search },
-  { href: "/report", label: "Report", Icon: Plus },
+  { href: "/", label: "Home", Icon: MessageCircle },
+  { href: "/search", label: "Search", Icon: Search },
   { href: "/me", label: "Your items", Icon: UserRound },
   { href: "/help", label: "Help", Icon: CircleHelp },
 ];
 
-// Item and claim pages belong under Search and Your items, so those tabs stay lit there.
+// The report form and item and claim pages belong under Home, Search and Your items, so those tabs stay lit there.
 function isCurrent(path: string, href: string): boolean {
-  if (href === "/") return path === "/" || path.startsWith("/items");
+  if (href === "/") return path === "/" || path.startsWith("/report");
+  if (href === "/search") return path.startsWith("/search") || path.startsWith("/items");
   if (href === "/me") return path.startsWith("/me") || path.startsWith("/claims");
   return path.startsWith(href);
 }

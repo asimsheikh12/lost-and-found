@@ -8,7 +8,7 @@ const STEPS = [
   {
     Icon: PackageSearch,
     title: "Describe it",
-    text: "Search for what you lost, or tell us about it and we'll keep checking every new item.",
+    text: "Tell our assistant what you lost, or search. Send a report and we'll check every new item.",
     tint: "bg-sky text-sky-ink",
     dot: "bg-sky-ink",
   },

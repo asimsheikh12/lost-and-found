@@ -1,0 +1,228 @@
+"use client";
+
+import { Bot, SendHorizontal } from "lucide-react";
+import Link from "next/link";
+import { type FormEvent, useEffect, useRef, useState } from "react";
+import { readEvents, type Schemas } from "@repo/api-client";
+import { ItemCard } from "@/components/item-card";
+import { CHAT_KEY, ReportLink, SEARCH_TEXT_KEY } from "@/components/report-link";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { browserApi } from "@/lib/browser-api";
+import { refusal } from "@/lib/refusal";
+import { cn } from "@/lib/utils";
+
+const bubble = "w-fit max-w-[min(85%,36rem)] rounded-2xl px-4 py-2.5 break-words whitespace-pre-line";
+const theirs = cn(bubble, "ml-auto rounded-br-md bg-primary text-primary-foreground");
+const ours = cn(bubble, "rounded-bl-md border bg-card");
+
+const STARTERS = ["phone", "wallet", "bag", "keys", "umbrella", "ID card"];
+
+type Message = { role: "passenger" | "assistant"; text: string; items?: Schemas["ItemSummary"][] };
+
+/** The report assistant. Its opening line is fixed text: the model is first asked when they answer. */
+export function Chat() {
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [chatId, setChatId] = useState("");
+  const [finished, setFinished] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const textRef = useRef<HTMLInputElement>(null);
+  const log = useRef<HTMLUListElement>(null);
+  const end = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const searched = sessionStorage.getItem(SEARCH_TEXT_KEY);
+    sessionStorage.removeItem(SEARCH_TEXT_KEY);
+    if (searched && textRef.current) textRef.current.value = searched;
+    const id = sessionStorage.getItem(CHAT_KEY);
+    if (!id) return;
+    void browserApi
+      .GET("/assistant/conversations/{conversation_id}", { params: { path: { conversation_id: id } } })
+      .then(({ data, response }) => {
+        if (response.status === 404) sessionStorage.removeItem(CHAT_KEY);
+        if (!data) return;
+        setMessages((now) => (now.length > 0 ? now : data.messages));
+        setChatId(id);
+        setFinished(data.finished);
+      })
+      .catch(() => setError("We couldn't load your chat. Reload the page to try again."));
+  }, []);
+
+  useEffect(() => {
+    if (messages.length === 0) return; // a first visit stays at the top of the page
+    log.current?.scrollTo({ top: log.current.scrollHeight });
+    end.current?.scrollIntoView({ block: "nearest" }); // a long reply mustn't push the message box off the screen
+  }, [messages]);
+
+  /** Adds to the reply being written, which is always the last message. */
+  function addToReply(more: string, items: Schemas["ItemSummary"][]) {
+    setMessages((all) => {
+      const reply = all.at(-1);
+      if (reply?.role !== "assistant") return all;
+      return [...all.slice(0, -1), { ...reply, text: reply.text + more, items: [...(reply.items ?? []), ...items] }];
+    });
+  }
+
+  async function send(event: FormEvent) {
+    event.preventDefault();
+    const message = textRef.current?.value.trim();
+    if (!message || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      let id = sessionStorage.getItem(CHAT_KEY);
+      if (!id) {
+        const { data, error } = await browserApi.POST("/assistant/conversations");
+        if (!data) return setError(refusal(error).message);
+        id = data.id;
+        sessionStorage.setItem(CHAT_KEY, id);
+      }
+      const { data, error } = await browserApi.POST("/assistant/conversations/{conversation_id}/messages", {
+        params: { path: { conversation_id: id } },
+        body: { text: message },
+        parseAs: "stream",
+      });
+      if (!data) return setError(refusal(error).message);
+      if (textRef.current) textRef.current.value = "";
+      setChatId(id);
+      setMessages((all) => [...all, { role: "passenger", text: message }, { role: "assistant", text: "" }]);
+      let complete = false;
+      for await (const e of readEvents<Schemas["ChatEvent"]>(data)) {
+        addToReply(e.text, e.items);
+        if (e.draft) {
+          complete = true;
+          setFinished(e.finished);
+        }
+      }
+      if (!complete) setError("The reply was cut off. Send your message again, or use the form.");
+    } catch {
+      setError("We couldn't reach the assistant. Try again, or use the form.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Fills the box but doesn't send, so they can add details and a tap costs no model call. */
+  function startWith(thing: string) {
+    if (!textRef.current) return;
+    textRef.current.value = `I lost my ${thing}`;
+    textRef.current.focus();
+  }
+
+  function startAgain() {
+    sessionStorage.removeItem(CHAT_KEY);
+    setMessages([]);
+    setChatId("");
+    setFinished(false);
+  }
+
+  // Out of model calls, or the model is down: the last thing said is theirs, with no answer.
+  const last = messages.at(-1);
+  const unanswered = finished && (last?.role === "passenger" || !last?.text);
+
+  return (
+    // overflow-clip, because the scrollIntoView above can scroll an overflow-hidden box and cut off its header.
+    <section
+      aria-label="Chat with our assistant"
+      data-started={messages.length > 0 || undefined}
+      className={cn(
+        "flex flex-col overflow-clip rounded-3xl bg-card shadow-lg ring-1 shadow-foreground/5 ring-foreground/10",
+        // Once started, as tall as the screen allows, less the site's header and, on phones, its tab bar.
+        messages.length > 0 ? "h-[calc(100dvh-11.5rem)] min-h-96 sm:h-[calc(100dvh-8rem)] lg:h-[calc(100dvh-11rem)] lg:max-h-[46rem]" : "lg:h-[30rem]",
+      )}
+    >
+      <div className="flex items-center gap-3 border-b px-4 py-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground">
+          <Bot aria-hidden className="size-5" />
+        </span>
+        <div>
+          <p className="font-semibold">Lost and found assistant</p>
+          <p className="text-sm text-muted-foreground">Automated. Can make mistakes.</p>
+        </div>
+      </div>
+
+      {/* Focusable, so the keyboard can scroll it. relative keeps the sr-only labels inside, or they stretch the page. */}
+      <ul ref={log} role="log" aria-label="Messages" aria-busy={busy} tabIndex={0} className="relative min-h-0 flex-1 space-y-3 overflow-y-auto bg-muted/50 p-4">
+        <li>
+          <span className="sr-only">Assistant: </span>
+          <p className={ours}>Hi! I can check what&apos;s been handed in and write your lost report. What did you lose?</p>
+        </li>
+        {messages.length === 0 && (
+          <li className="flex flex-wrap gap-2">
+            {STARTERS.map((thing) => (
+              <Button key={thing} type="button" variant="outline" onClick={() => startWith(thing)} className="rounded-full bg-card">
+                {thing[0]?.toUpperCase() + thing.slice(1)}
+              </Button>
+            ))}
+          </li>
+        )}
+        {messages.map((m, i) => (
+          <li key={i}>
+            <span className="sr-only">{m.role === "passenger" ? "You said: " : "Assistant: "}</span>
+            {/* Cards first: the reply asks about them, and the last line is what's in view. */}
+            {m.items && m.items.length > 0 && (
+              <ul aria-label="Items handed in" className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
+                {m.items.map((item) => (
+                  <ItemCard key={item.reference_code} item={item} />
+                ))}
+              </ul>
+            )}
+            {m.text.trim() ? (
+              <p className={m.role === "passenger" ? theirs : ours}>{m.text.trim()}</p>
+            ) : (
+              busy &&
+              i === messages.length - 1 && (
+                <p className={cn(ours, "flex gap-1 py-4")}>
+                  <span className="sr-only">Writing…</span>
+                  {["", "[animation-delay:150ms]", "[animation-delay:300ms]"].map((delay) => (
+                    <span key={delay} aria-hidden className={cn("size-2 animate-bounce rounded-full bg-muted-foreground motion-reduce:animate-none", delay)} />
+                  ))}
+                </p>
+              )
+            )}
+          </li>
+        ))}
+      </ul>
+
+      <div ref={end} className="scroll-mb-24 border-t p-3 sm:scroll-mb-6 sm:p-4">
+        {error && (
+          <p role="alert" className="mb-3 rounded-lg bg-red-50 p-3 text-red-800">
+            {error} {!chatId && <ReportLink text={() => textRef.current?.value ?? ""}>Open the form</ReportLink>}
+          </p>
+        )}
+
+        {finished ? (
+          <p role="status">
+            {unanswered
+              ? "The assistant can't answer right now, but we kept what you wrote. Review your report and send it, or"
+              : "This chat is finished. Review your report and send it, or"}{" "}
+            <button type="button" onClick={startAgain} className="underline">
+              start a new chat
+            </button>
+            .
+          </p>
+        ) : (
+          <form onSubmit={send} className="flex items-center gap-2">
+            <input
+              ref={textRef}
+              aria-label="Your message"
+              placeholder="Type a message"
+              maxLength={1000}
+              autoComplete="off"
+              className="h-12 min-w-0 flex-1 rounded-full border border-input bg-background px-5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            />
+            <Button disabled={busy} aria-label="Send" className="size-12 shrink-0 rounded-full">
+              <SendHorizontal className="size-5" />
+            </Button>
+          </form>
+        )}
+
+        {chatId && messages.length > 0 && (
+          <Link href={`/report?chat=${chatId}`} className={buttonVariants({ variant: "outline", size: "lg", className: "mt-3 w-full rounded-full" })}>
+            Review and send
+          </Link>
+        )}
+      </div>
+    </section>
+  );
+}

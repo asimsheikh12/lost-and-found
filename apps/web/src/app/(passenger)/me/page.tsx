@@ -63,7 +63,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
               You&apos;ll sign in with your email when you claim an item or report one lost. Your claims and reports then show up here.
             </p>
             <div className="mt-5 flex flex-wrap justify-center gap-2">
-              <Link href="/" className={buttonVariants({ size: "lg" })}>
+              <Link href="/search" className={buttonVariants({ size: "lg" })}>
                 Search for what you lost
               </Link>
               <Link href="/report" className={buttonVariants({ variant: "outline", size: "lg" })}>
@@ -176,7 +176,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
       {claims.length === 0 ? (
         <p className="mt-4">
           No claims yet.{" "}
-          <Link href="/" className="underline">
+          <Link href="/search" className="underline">
             Search for what you lost
           </Link>
           .

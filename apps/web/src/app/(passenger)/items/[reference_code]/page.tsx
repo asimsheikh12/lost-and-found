@@ -23,7 +23,7 @@ export default async function ItemPage({ params }: { params: Promise<{ reference
 
   return (
     <article className="py-8">
-      <BackLink href="/">Search</BackLink>
+      <BackLink href="/">Home</BackLink>
       <p className="text-sm text-muted-foreground">Ref {item.reference_code}</p>
       <h1 className="mt-1 text-3xl font-semibold">{item.summary}</h1>
       <p className="mt-2">Handed in {formatDay(item.handed_in_at)}</p>

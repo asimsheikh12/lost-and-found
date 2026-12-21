@@ -48,7 +48,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
               we&apos;ll read it again.
             </p>
           )}
-          <Link href="/report/chat" className="mt-2 inline-block underline">
+          <Link href="/" className="mt-2 inline-block underline">
             Back to the chat
           </Link>
         </>

@@ -68,7 +68,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  A["Lands on the home page from a QR poster or the web"] --> B["Describes the item, no sign-in"]
+  A["Lands on the home page from a QR poster or the web, opens Search"] --> B["Describes the item, no sign-in"]
   B --> C{"Results?"}
   C -->|Too many| C1["Adds a chip or the date"]
   C1 --> B
@@ -83,7 +83,7 @@ flowchart TD
 
 ### When it goes well
 
-1. They lost a black backpack on the metro this morning. They scan a QR poster at the station, or search the web, and land on `/`.
+1. They lost a black backpack on the metro this morning. They scan a QR poster at the station, or search the web, and land on `/`. The assistant is there to help them file a report (journey 2), but they want a quick look first, so they open Search from the menu.
 2. The page says which counters it covers and that the service is free. There's one box, "Describe what you lost", with category and colour chips under it that add words to the search. They type "black bag laptop inside" and tap Search. No sign-in.
 3. Three result cards come back, each with category, colour, counter, "Open now" or the next opening time (with "Hours may differ on public holidays"), date handed in and reference code. No photos.
 4. They tap the second card. The item page shows the summary, the counter that holds it (Rajiv Chowk), its location note ("Gate 3 concourse, next to the customer care desk") with a map link, and "Open now, closes 10 pm".
@@ -109,7 +109,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  A["Report assistant, or the plain form"] --> B["Short questions, network first"]
+  A["Report assistant on the home page, or the plain form"] --> B["Short questions, network first"]
   B --> C["Reviews the report, which can't be edited after sending"]
   C --> D["Confirms email with a one-time code"]
   D --> E{"Within the report limits?"}
@@ -133,7 +133,7 @@ flowchart TD
 
 ### When it goes well
 
-1. From "Tell us about it", `/report` opens with their search text already in the message box. They send it.
+1. The home page opens with the assistant asking "What did you lose?" They type "black backpack, this morning" and send it.
 2. The assistant asks which network first, then one short question at a time: where, when, what's inside. After two answers it searches and says "Nothing matches yet."
 3. It shows the report as it understood it. The review screen says "You can't change a report after you send it, so check it now." They fix the colour.
 4. They enter their email. The code screen shows the address they typed, with "Change" next to it. The code arrives and they enter it.
@@ -145,7 +145,7 @@ flowchart TD
 
 | What happens | What they see | What they can do |
 |---|---|---|
-| The assistant is down, or the anonymous daily cap is used up | The plain form, with their text in the description box | Fill in the form. It makes the same report |
+| The assistant is down, or the anonymous daily cap is used up | A message saying so, with a link to the plain form. Their text is already in the description box | Fill in the form. It makes the same report |
 | The assistant hits its question, tool or time limit | The draft as it stands, ready to edit by hand | Submit it, or edit it first |
 | They already have 3 open reports (including any still being processed) | "You have 3 open reports, which is the most at once," with the reports listed | Withdraw one they no longer need |
 | They've filed 5 reports in 7 days | "You can file another report from 19 December." | Wait until then. The limit stops people filing reports full of guesses |
