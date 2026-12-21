@@ -1,6 +1,7 @@
 "use client"; // Error boundaries must be Client Components
 
 import { useEffect } from "react";
+import { Banner } from "@/components/banner";
 
 // Shown when the API fails or times out. The helplines are written here, not fetched,
 // because this page appears exactly when the API can't be reached.
@@ -8,8 +9,8 @@ export default function PassengerError({ error, retry }: { error: unknown; retry
   useEffect(() => console.error(error), [error]);
 
   return (
-    <div role="alert" className="py-8">
-      <h1 className="text-2xl font-semibold">Search isn&apos;t working right now</h1>
+    <Banner role="alert">
+      <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Search isn&apos;t working right now</h1>
       <p className="mt-2">Try again in a minute. If it still doesn&apos;t work, call the helpline for your network:</p>
       <ul className="mt-2 list-disc pl-6">
         <li>Delhi Metro: 155370</li>
@@ -22,6 +23,6 @@ export default function PassengerError({ error, retry }: { error: unknown; retry
       >
         Try again
       </button>
-    </div>
+    </Banner>
   );
 }

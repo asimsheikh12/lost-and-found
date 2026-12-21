@@ -1,3 +1,4 @@
+import { Banner } from "@/components/banner";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AutoRefresh } from "@/components/auto-refresh";
@@ -15,7 +16,7 @@ const STATUS: Record<string, string> = {
   withdrawn: "Withdrawn",
   expired: "Closed, nothing found in time",
 };
-const box = "mt-6 rounded-lg border border-border p-4";
+const box = "mt-6 rounded-2xl border bg-card p-4";
 const small = "rounded-lg border border-input bg-card px-4 py-2 font-medium";
 const field = "min-w-0 flex-1 rounded-lg border border-input bg-card px-3 py-2";
 
@@ -38,9 +39,11 @@ export default async function StaffReportPage({
     <div className="py-6">
       {report.status === "processing" && <AutoRefresh seconds={10} />}
       <BackLink href="/staff">Staff home</BackLink>
-      <p className="mt-2 text-sm">Lost report</p>
-      <h1 className="font-mono text-3xl font-semibold">{report.report_code}</h1>
-      <p className="mt-1 font-medium">{STATUS[report.status] ?? report.status}</p>
+      <Banner>
+        <p className="text-sm text-sky-ink">Lost report</p>
+        <h1 className="font-mono text-3xl font-semibold">{report.report_code}</h1>
+        <p className="mt-1 font-medium">{STATUS[report.status] ?? report.status}</p>
+      </Banner>
       {error && (
         <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-red-800">
           {error}

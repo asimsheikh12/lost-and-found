@@ -1,3 +1,4 @@
+import { Banner } from "@/components/banner";
 import Link from "next/link";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { serverApi } from "@/lib/api";
@@ -14,9 +15,11 @@ export default async function ClaimQueue() {
     <div className="py-6">
       <AutoRefresh seconds={30} />
       <BackLink href="/staff">Staff home</BackLink>
-      <h1 className="text-2xl font-semibold">Claims to decide</h1>
+      <Banner>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Claims to decide</h1>
+      </Banner>
       {claims.length === 0 && <p className="mt-4">No claims are waiting.</p>}
-      <ul className="mt-4 divide-y divide-border rounded-lg border border-border">
+      <ul className="mt-4 divide-y divide-border rounded-2xl border bg-card">
         {claims.map((c) => (
           <li key={c.id}>
             <Link href={`/staff/claims/${c.id}`} className="block p-4 hover:underline">

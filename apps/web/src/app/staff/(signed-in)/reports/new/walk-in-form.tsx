@@ -11,7 +11,7 @@ export function WalkInForm({ today, networks }: { today: string; networks: [stri
     network: "",
   });
   return (
-    <form action={action} className="mt-6 space-y-4">
+    <form action={action} className="mt-6 space-y-4 rounded-2xl border bg-card p-4 sm:p-6">
       {state.error && (
         <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">
           {state.error}

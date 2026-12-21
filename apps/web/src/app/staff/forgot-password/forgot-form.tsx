@@ -8,13 +8,13 @@ export function ForgotForm() {
   const [state, action, pending] = useActionState<ForgotState, FormData>(forgotPasswordAction, {});
   if (state.sentTo) {
     return (
-      <p role="status" className="mt-6 rounded-lg bg-accent p-3 text-accent-foreground">
+      <p role="status" className="rounded-lg bg-accent p-3 text-accent-foreground">
         If <strong className="break-all">{state.sentTo}</strong> has a staff account, a link is on its way. It works once, for 30 minutes. If nothing arrives, check your spam folder or ask your supervisor.
       </p>
     );
   }
   return (
-    <form action={action} className="mt-6 space-y-4">
+    <form action={action} className="space-y-4">
       {state.error && (
         <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">
           {state.error}

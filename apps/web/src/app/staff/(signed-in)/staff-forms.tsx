@@ -25,7 +25,7 @@ function Outcome({ state }: { state: StaffState }) {
 export function AddStaffForm({ counters }: { counters: Schemas["CounterChoice"][] }) {
   const [state, action, pending] = useActionState<StaffState, FormData>(createStaffAction, {});
   return (
-    <form action={action} className="mt-4 space-y-4 rounded-lg border border-border bg-card p-4">
+    <form action={action} className="mt-4 space-y-4 rounded-2xl border bg-card p-4">
       <h3 className="font-semibold">Add a staff member</h3>
       <Outcome state={state} />
       <label className="block font-medium">

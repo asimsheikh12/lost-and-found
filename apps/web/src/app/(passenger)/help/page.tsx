@@ -1,3 +1,4 @@
+import { Banner } from "@/components/banner";
 import Link from "next/link";
 import { Counters, HowItWorks, SectionTitle } from "@/components/passenger-info";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -39,8 +40,10 @@ export default async function HelpPage() {
 
   return (
     <>
-      <h1 className="text-4xl font-semibold tracking-tight">Help</h1>
-      <p className="mt-2 text-lg text-muted-foreground">How finding and collecting your things works, and where the counters are.</p>
+      <Banner>
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Help</h1>
+        <p className="mt-2 text-lg text-sky-ink">How finding and collecting your things works, and where the counters are.</p>
+      </Banner>
 
       <HowItWorks />
 

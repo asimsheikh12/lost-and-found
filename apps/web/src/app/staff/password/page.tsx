@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { BackLink } from "@/components/back-link";
+import { StaffCard, StaffCardPage } from "@/components/staff-card";
 import { getStaff } from "@/lib/staff-session";
 import { signOutAction } from "../actions";
 import { PasswordForm } from "./password-form";
@@ -12,17 +13,17 @@ export default async function PasswordPage() {
   const first = staff.must_change_password;
 
   return (
-    <div className="mx-auto max-w-sm px-4 py-16">
+    <StaffCardPage>
       {!first && <BackLink href="/staff">Staff home</BackLink>}
-      <h1 className="text-2xl font-semibold">{first ? "Choose your password" : "Change your password"}</h1>
-      <p className="mt-1 break-words text-sm text-muted-foreground">
-        {first && "The password we emailed you only works until you choose your own. "}
-        Signed in as {staff.username}.
-      </p>
-      <PasswordForm email={staff.username} />
-      <form action={signOutAction} className="mt-4 text-center">
-        <button className="underline underline-offset-4">Sign out</button>
-      </form>
-    </div>
+      <StaffCard
+        title={first ? "Choose your password" : "Change your password"}
+        intro={`${first ? "The password we emailed you only works until you choose your own. " : ""}Signed in as ${staff.username}.`}
+      >
+        <PasswordForm email={staff.username} />
+        <form action={signOutAction} className="mt-6 text-center">
+          <button className="underline underline-offset-4">Sign out</button>
+        </form>
+      </StaffCard>
+    </StaffCardPage>
   );
 }

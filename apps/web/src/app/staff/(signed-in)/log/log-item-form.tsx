@@ -75,7 +75,7 @@ export function LogItemForm() {
 
   if (status === "saved") {
     return (
-      <div className="mt-8 text-center">
+      <div className="mt-6 text-center rounded-2xl border bg-card p-4 sm:p-6">
         <p>Saved. Write this on the tag:</p>
         <p className="mt-2 text-5xl font-bold tracking-wider">{referenceCode}</p>
         <button type="button" onClick={startNext} className="mt-8 w-full rounded-lg bg-primary py-4 text-lg font-semibold text-primary-foreground">
@@ -89,8 +89,8 @@ export function LogItemForm() {
   const saveLabel = { editing: "Save", saving: "Saving…", failed: "Try again" }[status];
 
   return (
-    <div className="mt-6 space-y-6">
-      <div className="grid grid-cols-3 gap-2">
+    <div className="mt-6 space-y-6 rounded-2xl border bg-card p-4 sm:p-6">
+      <div className="grid grid-cols-3 gap-2 empty:hidden">
         {photos.map((photo, i) => (
           <div key={photo.url} className="relative aspect-square overflow-hidden rounded-lg border border-border">
             <Image src={photo.url} alt={`Photo ${i + 1}`} fill unoptimized className="object-cover" />

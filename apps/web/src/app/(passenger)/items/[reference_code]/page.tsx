@@ -1,3 +1,4 @@
+import { Banner } from "@/components/banner";
 import { MapPin } from "lucide-react";
 import { notFound } from "next/navigation";
 import { serverApi } from "@/lib/api";
@@ -22,11 +23,13 @@ export default async function ItemPage({ params }: { params: Promise<{ reference
   const unavailable = item.staff_locating || item.delayed;
 
   return (
-    <article className="py-8">
+    <article>
       <BackLink href="/">Home</BackLink>
-      <p className="text-sm text-muted-foreground">Ref {item.reference_code}</p>
-      <h1 className="mt-1 text-3xl font-semibold">{item.summary}</h1>
-      <p className="mt-2">Handed in {formatDay(item.handed_in_at)}</p>
+      <Banner>
+        <p className="text-sm text-sky-ink">Ref {item.reference_code}</p>
+        <h1 className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">{item.summary}</h1>
+        <p className="mt-2">Handed in {formatDay(item.handed_in_at)}</p>
+      </Banner>
 
       {unavailable && (
         <p role="status" className="mt-6 rounded-lg bg-amber-50 p-4 text-amber-950">

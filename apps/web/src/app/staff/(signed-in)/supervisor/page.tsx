@@ -1,3 +1,4 @@
+import { Banner } from "@/components/banner";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -21,7 +22,7 @@ function Section<T>({ title, rows, children }: { title: string; rows: T[]; child
       {rows.length === 0 ? (
         <p className={muted}>Nothing here.</p>
       ) : (
-        <ul className="divide-y divide-border">{rows.map(children)}</ul>
+        <ul className="mt-2 divide-y divide-border rounded-2xl border bg-card px-4">{rows.map(children)}</ul>
       )}
     </section>
   );
@@ -62,7 +63,9 @@ export default async function SupervisorPage({ searchParams }: { searchParams: P
   return (
     <div className="py-6">
       <BackLink href="/staff">Staff home</BackLink>
-      <h1 className="text-2xl font-semibold">Supervisor</h1>
+      <Banner>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Supervisor</h1>
+      </Banner>
       {error && (
         <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-red-900">
           {error}

@@ -1,3 +1,4 @@
+import { Banner } from "@/components/banner";
 import Link from "next/link";
 import { ConfirmButton } from "@/components/confirm-button";
 import { serverApi } from "@/lib/api";
@@ -18,8 +19,10 @@ export default async function SuggestedMatchesPage({ searchParams }: { searchPar
   return (
     <div className="py-6">
       <BackLink href="/staff">Staff home</BackLink>
-      <h1 className="text-2xl font-semibold">Suggested matches</h1>
-      <p className="mt-1">Could the item be what the passenger lost? If so, we&apos;ll tell them where it is. They still have to prove it&apos;s theirs.</p>
+      <Banner>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Suggested matches</h1>
+        <p className="mt-1">Could the item be what the passenger lost? If so, we&apos;ll tell them where it is. They still have to prove it&apos;s theirs.</p>
+      </Banner>
       {error && (
         <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-red-900">
           {error}
@@ -28,7 +31,7 @@ export default async function SuggestedMatchesPage({ searchParams }: { searchPar
       {matches.length === 0 && <p className="mt-4">Nothing to compare right now.</p>}
       <ul className="mt-4 space-y-4">
         {matches.map((m) => (
-          <li key={m.id} className="rounded-lg border border-border p-4">
+          <li key={m.id} className="rounded-2xl border bg-card p-4">
             <h2 className={muted}>Found item</h2>
             <p className="font-medium">
               <Link href={`/staff/found-items/${m.reference_code}`} className="underline">

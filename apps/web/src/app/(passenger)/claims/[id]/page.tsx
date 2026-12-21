@@ -1,3 +1,4 @@
+import { Banner } from "@/components/banner";
 import { MapPin } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -57,9 +58,9 @@ export default async function ClaimPage({ params }: { params: Promise<{ id: stri
   const closed = CLOSED[claim.status];
 
   return (
-    <article className="py-8">
+    <article>
       <BackLink href="/me">Your items</BackLink>
-      <div className="rounded-3xl bg-accent p-5 text-accent-foreground sm:p-6">
+      <Banner className="text-sky-ink">
         <p className="text-sm">Your claim code{!closed && ". Show it at the counter."}</p>
         <p className="mt-1 font-mono text-4xl font-semibold tracking-wider text-foreground">{claim.claim_code}</p>
         <p className="mt-2">
@@ -68,7 +69,7 @@ export default async function ClaimPage({ params }: { params: Promise<{ id: stri
             {claim.item.summary}
           </Link>
         </p>
-      </div>
+      </Banner>
 
       {closed && <p className="mt-6 text-lg">{claim.closed_reason ?? closed}</p>}
       {claim.same_item_reference_code && (

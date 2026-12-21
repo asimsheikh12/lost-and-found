@@ -1,3 +1,4 @@
+import { Banner } from "@/components/banner";
 import { PackageSearch, Search, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { ItemCard } from "@/components/item-card";
@@ -39,10 +40,10 @@ export default async function SearchPage({
   const networks = [...new Map((counters.data ?? []).map((c) => [c.operator_id, c.operator_name]))];
   return (
     <>
-      <h1 className="text-3xl font-semibold tracking-tight">Search found items</h1>
-      <section className="mt-4 rounded-3xl border bg-card p-4 shadow-sm sm:p-6">
+      <Banner>
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Search found items</h1>
         {/* A plain form, not next/form: next/form drops the clicked chip's name and value. */}
-        <form action="/search">
+        <form action="/search" className="mt-4">
           <label htmlFor="q" className="mb-2 block text-sm font-medium">
             Describe what you lost
           </label>
@@ -72,14 +73,14 @@ export default async function SearchPage({
                 variant="outline"
                 size="sm"
                 aria-label={`Add "${word}" to the search`}
-                className="rounded-full"
+                className="rounded-full border-foreground/10 bg-card/60 hover:bg-card"
               >
                 + {word}
               </Button>
             ))}
           </div>
           <details open={Boolean(network || lostOn)} className="group mt-4 text-sm">
-            <summary className="inline-flex cursor-pointer list-none items-center gap-2 font-medium text-muted-foreground hover:text-foreground">
+            <summary className="inline-flex cursor-pointer list-none items-center gap-2 font-medium text-sky-ink hover:text-foreground">
               <SlidersHorizontal className="size-4" /> Narrow by network or day
             </summary>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -101,7 +102,7 @@ export default async function SearchPage({
             </div>
           </details>
         </form>
-      </section>
+      </Banner>
 
       {tooMany && (
         <Alert className="mt-6">

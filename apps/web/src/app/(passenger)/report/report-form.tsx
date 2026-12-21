@@ -49,7 +49,7 @@ export function ReportForm({ fields: initial, networks, today, signedIn }: Props
   }
 
   return (
-    <form action={action} className="mt-6 space-y-4">
+    <form action={action} className="mt-6 space-y-4 rounded-2xl border bg-card p-4 sm:p-6">
       {fields.conversation_id ? (
         <input type="hidden" name="conversation_id" value={fields.conversation_id} />
       ) : (

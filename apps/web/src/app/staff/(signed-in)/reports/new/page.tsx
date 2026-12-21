@@ -1,3 +1,4 @@
+import { Banner } from "@/components/banner";
 import { serverApi } from "@/lib/api";
 import { todayInIndia } from "@/lib/format";
 import { requireStaff } from "@/lib/staff-session";
@@ -12,11 +13,13 @@ export default async function WalkInReportPage() {
   return (
     <div className="py-6">
       <BackLink href="/staff">Staff home</BackLink>
-      <h1 className="text-2xl font-semibold">Report for a walk-in</h1>
-      <p className="mt-2">
-        For someone without a phone or email who lost something{staff.operator_name && ` on ${staff.operator_name}`}. Type what they say. They get a slip with a code to check back
-        with.
-      </p>
+      <Banner>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Report for a walk-in</h1>
+        <p className="mt-2">
+          For someone without a phone or email who lost something{staff.operator_name && ` on ${staff.operator_name}`}. Type what they say. They get a slip with a code to check back
+          with.
+        </p>
+      </Banner>
       <WalkInForm today={todayInIndia()} networks={networks} />
     </div>
   );

@@ -1,3 +1,4 @@
+import { Banner } from "@/components/banner";
 import Link from "next/link";
 import { requireStaff } from "@/lib/staff-session";
 import { serverApi } from "@/lib/api";
@@ -49,34 +50,36 @@ export default async function StaffHome({ searchParams }: { searchParams: Promis
   return (
     <div className="py-6">
       <AutoRefresh seconds={30} />
-      {/* Supervisors cover every counter and log nothing themselves. */}
-      {staff.role === "counter_staff" && (
-        <Link href="/staff/log" className="block w-full rounded-lg bg-primary py-5 text-center text-xl font-semibold text-primary-foreground">
-          Log item
-        </Link>
-      )}
-
-      <Link href="/staff/reports/new" className="mt-3 block w-full rounded-lg border border-input bg-card py-3 text-center font-semibold">
-        Report for a walk-in
-      </Link>
-
-      <form action={lookupClaimAction} className="mt-6">
-        <label htmlFor="code" className="font-medium">
-          Claim, report or reference code
-        </label>
-        <div className="mt-1 flex gap-2">
-          <input id="code" name="code" required placeholder="C-K7Q-3MP, R-4MX-9TP, LF-2026-00412" autoCapitalize="characters" className="min-w-0 flex-1 rounded-lg border border-input bg-card px-3 py-2 font-mono text-lg" />
-          <button className="rounded-lg border border-input bg-card px-4 py-2 font-medium">Find</button>
-        </div>
-        {lookup && (
-          <p role="status" className="mt-2">
-            {lookup}
-          </p>
+      <Banner>
+        {/* Supervisors cover every counter and log nothing themselves. */}
+        {staff.role === "counter_staff" && (
+          <Link href="/staff/log" className="block w-full rounded-lg bg-primary py-5 text-center text-xl font-semibold text-primary-foreground">
+            Log item
+          </Link>
         )}
-      </form>
+
+        <Link href="/staff/reports/new" className="mt-3 block w-full rounded-lg border first:mt-0 border-input bg-card py-3 text-center font-semibold">
+          Report for a walk-in
+        </Link>
+
+        <form action={lookupClaimAction} className="mt-6">
+          <label htmlFor="code" className="font-medium">
+            Claim, report or reference code
+          </label>
+          <div className="mt-1 flex gap-2">
+            <input id="code" name="code" required placeholder="C-K7Q-3MP, R-4MX-9TP, LF-2026-00412" autoCapitalize="characters" className="min-w-0 flex-1 rounded-lg border border-input bg-card px-3 py-2 font-mono text-lg" />
+            <button className="rounded-lg border border-input bg-card px-4 py-2 font-medium">Find</button>
+          </div>
+          {lookup && (
+            <p role="status" className="mt-2">
+              {lookup}
+            </p>
+          )}
+        </form>
+      </Banner>
 
       <h1 className="mt-8 text-lg font-semibold">Needs attention</h1>
-      <ul className="mt-3 divide-y divide-border rounded-lg border border-border">
+      <ul className="mt-3 divide-y divide-border rounded-2xl border bg-card">
         {counts.map((c) => {
           const row = (
             <>

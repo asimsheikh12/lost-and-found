@@ -18,7 +18,7 @@ export async function StaffAccounts({ me, error }: { me: string; error?: string 
           {error}
         </p>
       )}
-      <ul className="mt-1 divide-y divide-border">
+      <ul className="mt-2 divide-y divide-border rounded-2xl border bg-card px-4">
         {data.staff.map((member) => (
           <li key={member.id} className="flex flex-wrap items-center gap-2 py-3">
             <span className="w-full break-words sm:w-auto sm:flex-1">

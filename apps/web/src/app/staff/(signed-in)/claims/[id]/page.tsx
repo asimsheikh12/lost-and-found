@@ -1,3 +1,4 @@
+import { Banner } from "@/components/banner";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Schemas } from "@repo/api-client";
@@ -22,7 +23,7 @@ import { ConfirmButton } from "@/components/confirm-button";
 import { BackLink } from "@/components/back-link";
 
 const input = "mt-1 w-full rounded-lg border border-input bg-card px-3 py-2";
-const box = "mt-6 rounded-lg border border-border p-4";
+const box = "mt-6 rounded-2xl border bg-card p-4";
 const primary = "mt-3 w-full rounded-lg bg-primary py-3 font-semibold text-primary-foreground";
 const secondary = "mt-3 w-full rounded-lg border border-input bg-card py-3 font-semibold";
 
@@ -67,21 +68,23 @@ export default async function StaffClaimPage({
   return (
     <div className="py-6">
       <BackLink href="/staff/claims">Claims to decide</BackLink>
-      <h1 className="mt-2 font-mono text-3xl font-semibold">{claim.claim_code}</h1>
-      <p className="mt-1">
-        {claim.summary} · Ref {claim.reference_code}
-        {claim.shelf_location && ` · ${claim.shelf_location}`}
-      </p>
-      {claim.assisted && (
-        <p className="mt-2 text-sm">
-          Claim for a walk-in ·{" "}
-          <Link href={`/staff/claims/${claim.id}/slip`} className="underline">
-            Print their slip
-          </Link>
-          {claim.walk_in_account && <> · account {claim.walk_in_account}</>}
+      <Banner>
+        <h1 className="font-mono text-3xl font-semibold">{claim.claim_code}</h1>
+        <p className="mt-1">
+          {claim.summary} · Ref {claim.reference_code}
+          {claim.shelf_location && ` · ${claim.shelf_location}`}
         </p>
-      )}
-      {claim.collect_by && <p className="mt-2 text-sm">Collect by {formatDay(claim.collect_by)}, or the claim closes.</p>}
+        {claim.assisted && (
+          <p className="mt-2 text-sm">
+            Claim for a walk-in ·{" "}
+            <Link href={`/staff/claims/${claim.id}/slip`} className="underline">
+              Print their slip
+            </Link>
+            {claim.walk_in_account && <> · account {claim.walk_in_account}</>}
+          </p>
+        )}
+        {claim.collect_by && <p className="mt-2 text-sm">Collect by {formatDay(claim.collect_by)}, or the claim closes.</p>}
+      </Banner>
       {from === "item" && !claim.assisted && (
         <p className="mt-3 rounded-lg bg-amber-50 p-3 text-amber-900">
           This person hasn&apos;t shown they own this account. The recommendation reflects the account holder&apos;s answers.

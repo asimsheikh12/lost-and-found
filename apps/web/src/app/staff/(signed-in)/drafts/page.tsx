@@ -1,3 +1,4 @@
+import { Banner } from "@/components/banner";
 import Image from "next/image";
 import type { Schemas } from "@repo/api-client";
 import { serverApi } from "@/lib/api";
@@ -22,10 +23,12 @@ export default async function DraftsPage({ searchParams }: { searchParams: Promi
   return (
     <div className="py-6">
       <BackLink href="/staff">Staff home</BackLink>
-      <h1 className="text-2xl font-semibold">Drafts to review</h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Oldest first. A draft isn&apos;t searchable until you confirm it.
-      </p>
+      <Banner>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Drafts to review</h1>
+        <p className="mt-1 text-sm text-sky-ink">
+          Oldest first. A draft isn&apos;t searchable until you confirm it.
+        </p>
+      </Banner>
       {drafts.length === 0 && <p className="mt-6">No drafts to review.</p>}
       <div className="mt-6 space-y-6">
         {drafts.map((draft) => (
@@ -52,7 +55,7 @@ function DraftCard({ draft, categories, error }: { draft: Draft; categories: Cat
 
   if (draft.is_describing) {
     return (
-      <section aria-labelledby={`${code}-title`} className="rounded-lg border border-border p-4">
+      <section aria-labelledby={`${code}-title`} className="rounded-2xl border bg-card p-4">
         {title}
         <p className="mt-2">Describing again from the photos. This usually takes under a minute. Reload the page to check.</p>
       </section>
@@ -60,7 +63,7 @@ function DraftCard({ draft, categories, error }: { draft: Draft; categories: Cat
   }
 
   return (
-    <section aria-labelledby={`${code}-title`} className="rounded-lg border border-border p-4">
+    <section aria-labelledby={`${code}-title`} className="rounded-2xl border bg-card p-4">
       {title}
 
       {error && (

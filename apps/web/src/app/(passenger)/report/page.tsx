@@ -1,3 +1,4 @@
+import { Banner } from "@/components/banner";
 import Link from "next/link";
 import { serverApi } from "@/lib/api";
 import { todayInIndia } from "@/lib/format";
@@ -37,24 +38,26 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   ].filter((x): x is string => Boolean(x));
 
   return (
-    <article className="py-8">
-      <h1 className="text-2xl font-semibold">{chat ? "Check your report" : "Tell us what you lost"}</h1>
-      {chat ? (
-        <>
-          <p className="mt-2">This is what the assistant wrote down. Correct anything that&apos;s wrong or missing, then send it.</p>
-          {understood.length > 0 && (
-            <p className="mt-2">
-              We&apos;ll look for: <strong className="font-medium">{understood.join(", ")}</strong>. If that&apos;s wrong, correct the description below and
-              we&apos;ll read it again.
-            </p>
-          )}
-          <Link href="/" className="mt-2 inline-block underline">
-            Back to the chat
-          </Link>
-        </>
-      ) : (
-        <p className="mt-2">We&apos;ll check every item handed in against your report.</p>
-      )}
+    <article>
+      <Banner>
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{chat ? "Check your report" : "Tell us what you lost"}</h1>
+        {chat ? (
+          <>
+            <p className="mt-2">This is what the assistant wrote down. Correct anything that&apos;s wrong or missing, then send it.</p>
+            {understood.length > 0 && (
+              <p className="mt-2">
+                We&apos;ll look for: <strong className="font-medium">{understood.join(", ")}</strong>. If that&apos;s wrong, correct the description below and
+                we&apos;ll read it again.
+              </p>
+            )}
+            <Link href="/" className="mt-2 inline-block underline">
+              Back to the chat
+            </Link>
+          </>
+        ) : (
+          <p className="mt-2">We&apos;ll check every item handed in against your report.</p>
+        )}
+      </Banner>
       <ReportForm key={fields.conversation_id} fields={fields} networks={networks} today={todayInIndia()} signedIn={passenger !== null} />
     </article>
   );

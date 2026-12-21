@@ -1,3 +1,4 @@
+import { Banner } from "@/components/banner";
 import type { Schemas } from "@repo/api-client";
 import { ConfirmButton } from "@/components/confirm-button";
 import { serverApi } from "@/lib/api";
@@ -8,6 +9,7 @@ import { BackLink } from "@/components/back-link";
 
 type Row = Schemas["TransferRow"];
 
+const list = "mt-2 divide-y divide-border rounded-2xl border bg-card px-4 empty:hidden";
 const button = "rounded-lg border border-input bg-card px-3 py-2 font-medium";
 const input = "min-w-0 flex-1 rounded-lg border border-input bg-card px-3 py-2";
 
@@ -46,7 +48,9 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
   return (
     <div className="py-6">
       <BackLink href="/staff">Staff home</BackLink>
-      <h1 className="text-2xl font-semibold">Transfers</h1>
+      <Banner>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Transfers</h1>
+      </Banner>
       {error && (
         <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-red-900">
           {error}
@@ -54,7 +58,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
       )}
 
       <h2 className="mt-6 text-lg font-semibold">Arriving here ({data.arriving.length})</h2>
-      <ul className="divide-y divide-border">
+      <ul className={list}>
         {data.arriving.map((row) => (
           <Item key={row.reference_code} row={row}>
             <p className="mb-2 text-sm">From {row.counter_name}</p>
@@ -64,7 +68,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
       </ul>
 
       <h2 className="mt-6 text-lg font-semibold">Due to be sent ({data.due.length})</h2>
-      <ul className="divide-y divide-border">
+      <ul className={list}>
         {data.due.map((row) => (
           <Item key={row.reference_code} row={row}>
             <form action={sendAction.bind(null, row.reference_code, row.counter_id ?? "")}>
@@ -77,7 +81,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
       </ul>
 
       <h2 className="mt-6 text-lg font-semibold">Sent, not arrived yet ({data.sent.length})</h2>
-      <ul className="divide-y divide-border">
+      <ul className={list}>
         {data.sent.map((row) => (
           <Item key={row.reference_code} row={row}>
             <p className="mb-2 text-sm">To {row.counter_name}</p>

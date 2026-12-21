@@ -1,3 +1,4 @@
+import { Banner } from "@/components/banner";
 import { UserRound } from "lucide-react";
 import Link from "next/link";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -46,10 +47,12 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
   const passenger = await getPassenger();
   if (!passenger) {
     return (
-      <article className="py-8">
-        <h1 className="text-2xl font-semibold">Your items</h1>
+      <article>
+        <Banner>
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Your items</h1>
+        </Banner>
         {deleted && (
-          <p role="status" className="mt-2">
+          <p role="status" className="mt-6">
             Your account is deleted.
           </p>
         )}
@@ -84,9 +87,11 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
   if (!alerts || !claims || !reports) throw new Error("Couldn't load your alerts, claims and reports");
 
   return (
-    <article className="py-8">
-      <h1 className="text-2xl font-semibold">Your items</h1>
-      <p className="mt-1 text-sm text-muted-foreground">Signed in as {passenger.email}</p>
+    <article>
+      <Banner>
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Your items</h1>
+        <p className="mt-2 break-words text-sky-ink">Signed in as {passenger.email}</p>
+      </Banner>
 
       {not_mine && (
         <p role="status" className="mt-4">

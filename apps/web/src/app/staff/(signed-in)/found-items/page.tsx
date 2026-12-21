@@ -1,3 +1,4 @@
+import { Banner } from "@/components/banner";
 import Link from "next/link";
 import { serverApi } from "@/lib/api";
 import { formatDay } from "@/lib/format";
@@ -13,9 +14,11 @@ export default async function InventoryPage() {
   return (
     <div className="py-6">
       <BackLink href="/staff">Staff home</BackLink>
-      <h1 className="text-2xl font-semibold">Items</h1>
-      <p className="mt-1 text-sm text-muted-foreground">On the shelf or on their way here. Missing items come first.</p>
-      <ul className="mt-4 divide-y divide-border">
+      <Banner>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Items</h1>
+        <p className="mt-1 text-sm text-sky-ink">On the shelf or on their way here. Missing items come first.</p>
+      </Banner>
+      <ul className="mt-4 divide-y divide-border rounded-2xl border bg-card px-4 empty:hidden">
         {items.map((item) => (
           <li key={item.reference_code}>
             <Link href={`/staff/found-items/${item.reference_code}`} className="flex items-baseline justify-between gap-4 py-3">

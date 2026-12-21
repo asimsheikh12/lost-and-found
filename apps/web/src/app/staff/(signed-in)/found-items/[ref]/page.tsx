@@ -1,3 +1,4 @@
+import { Banner } from "@/components/banner";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -32,33 +33,35 @@ export default async function StaffItemPage({
   return (
     <div className="py-6">
       <BackLink href="/staff/found-items">Items</BackLink>
-      <p className="font-mono text-sm">{item.reference_code}</p>
-      <h1 className="text-2xl font-semibold">{item.summary}</h1>
-      <p className="mt-1">
-        {STATUS_LABELS[item.status] ?? item.status} · {item.counter_name}
-        {item.shelf_location && <> · {item.shelf_location}</>} · handed in {formatDay(item.handed_in_at)}
-      </p>
-      {item.destination_name && (
+      <Banner>
+        <p className="font-mono text-sm">{item.reference_code}</p>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{item.summary}</h1>
         <p className="mt-1">
-          On its way to {item.destination_name}
-          {item.sent_at && <>, sent {formatDay(item.sent_at)}</>}
-          {item.overdue && <strong className="text-red-700"> · overdue</strong>}
+          {STATUS_LABELS[item.status] ?? item.status} · {item.counter_name}
+          {item.shelf_location && <> · {item.shelf_location}</>} · handed in {formatDay(item.handed_in_at)}
         </p>
-      )}
-      {item.status_reason && (
-        <p className="mt-1">
-          Reason: {item.status_reason}
-          {item.disposal_method && <> ({DISPOSAL_METHODS[item.disposal_method] ?? item.disposal_method})</>}
-          {item.duplicate_of && (
-            <>
-              {" "}· the record that stays is{" "}
-              <Link href={`/staff/found-items/${item.duplicate_of}`} className="font-mono underline">
-                {item.duplicate_of}
-              </Link>
-            </>
-          )}
-        </p>
-      )}
+        {item.destination_name && (
+          <p className="mt-1">
+            On its way to {item.destination_name}
+            {item.sent_at && <>, sent {formatDay(item.sent_at)}</>}
+            {item.overdue && <strong className="text-red-700"> · overdue</strong>}
+          </p>
+        )}
+        {item.status_reason && (
+          <p className="mt-1">
+            Reason: {item.status_reason}
+            {item.disposal_method && <> ({DISPOSAL_METHODS[item.disposal_method] ?? item.disposal_method})</>}
+            {item.duplicate_of && (
+              <>
+                {" "}· the record that stays is{" "}
+                <Link href={`/staff/found-items/${item.duplicate_of}`} className="font-mono underline">
+                  {item.duplicate_of}
+                </Link>
+              </>
+            )}
+          </p>
+        )}
+      </Banner>
       {error && (
         <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-red-900">
           {error}
@@ -102,7 +105,7 @@ export default async function StaffItemPage({
 
       <section className="mt-8">
         <h2 className="text-lg font-semibold">Open claims ({item.claims.length})</h2>
-        <ul className="mt-2 divide-y divide-border">
+        <ul className="mt-2 divide-y divide-border rounded-2xl border bg-card px-4 empty:hidden">
           {item.claims.map((c) => (
             <li key={c.id}>
               <Link href={`/staff/claims/${c.id}?from=item`} className="flex justify-between gap-4 py-3">
@@ -133,7 +136,7 @@ export default async function StaffItemPage({
       )}
 
       {supervisor && (onShelf || item.overdue) && (
-        <section className="mt-8 rounded-lg border border-border p-4">
+        <section className="mt-8 rounded-2xl border bg-card p-4">
           <h2 className="text-lg font-semibold">Dispose of this item</h2>
           <p className="mt-1 text-sm">Closes its open claims. Can&apos;t be undone.</p>
           <form action={disposeAction.bind(null, item.reference_code)} className="mt-3">
@@ -162,7 +165,7 @@ export default async function StaffItemPage({
       )}
 
       {supervisor && onShelf && (
-        <section className="mt-6 rounded-lg border border-border p-4">
+        <section className="mt-6 rounded-2xl border bg-card p-4">
           <h2 className="text-lg font-semibold">Void as a duplicate</h2>
           <p className="mt-1 text-sm">For the same item logged twice. Its claimants are pointed to the record that stays.</p>
           <form action={voidDuplicateAction.bind(null, item.reference_code)} className="mt-3">
