@@ -1355,7 +1355,7 @@ SQLite isn't an option, because it has no pgvector, no tsvector and no row locks
 
 ## 21. Configuration
 
-New settings go in `core.config.Settings` and `.env.example`. Every new setting starts with `recovery_`, so it can't be confused with the repo's existing settings such as `langfuse_*`.
+New settings go in `core.config.Settings`. `.env.example` lists only the ones people have to set themselves. Every new setting starts with `recovery_`, so it can't be confused with the repo's existing settings such as `langfuse_*`.
 
 | Setting | Default | Purpose |
 |---|---|---|
@@ -1401,7 +1401,7 @@ New settings go in `core.config.Settings` and `.env.example`. Every new setting 
 
 Policy that differs between operators (transfer time, unclaimed period, report expiry, collector data and photo retention, the help contact) is stored on `transit_operators`, not in settings.
 
-One variable lives outside `Settings` because only the web app reads it: `API_INTERNAL_URL`, the server-side address the Next.js rewrite forwards to (section 14). It goes in `.env.example` in place of `NEXT_PUBLIC_API_URL`.
+One variable lives outside `Settings` because only the web app reads it: `API_INTERNAL_URL`, the server-side address the Next.js rewrite forwards to (section 14). `make setup` writes it to `apps/web/.env.local`.
 
 ## 22. Deployment
 

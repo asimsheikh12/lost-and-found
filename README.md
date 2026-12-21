@@ -44,7 +44,7 @@ Open http://localhost:3000. API docs are at http://localhost:8000/docs.
 
 ## Configuration
 
-Everything is set through environment variables; see `.env.example` for the full list.
+Everything is set through environment variables; `.env.example` has the ones you set yourself, and `packages/py-core/src/core/config.py` has them all with their defaults.
 
 | Variable | Default | Notes |
 |---|---|---|

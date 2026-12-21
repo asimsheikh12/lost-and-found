@@ -13,7 +13,7 @@ Read README.md first for the layout and commands.
 
 ## Config and secrets
 
-- All config comes from env vars through `core.config.Settings`. Add new settings there and to `.env.example`.
+- All config comes from env vars through `core.config.Settings`. Add new settings there. Add one to `.env.example` only if people have to set it themselves.
 - API keys never go in `apps/web` or any `NEXT_PUBLIC_*` variable.
 - Build models with `core.llm.get_chat_model()` / `get_embeddings()`, not by importing a provider class directly.
 
