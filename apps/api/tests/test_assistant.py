@@ -64,7 +64,7 @@ def save(**fields):
 
 @pytest.fixture
 async def chat(db_session, monkeypatch):
-    """chat(text, *answers) sends one message and returns (text, items, draft, finished)."""
+    """chat(text, *answers) sends one message and returns (text, items, draft, failed)."""
     op = await factories.add(db_session, factories.operator(DMRC))
     counter = await factories.add(db_session, factories.counter(op, "RCK-1"))
     staff = await factories.add(db_session, factories.staff(op, "counter_staff", counter.id))
@@ -84,9 +84,9 @@ async def chat(db_session, monkeypatch):
         end = events.pop()
         said = "".join(e.get("text", "") for e in events)
         items = [i["reference_code"] for e in events for i in e.get("items", [])]
-        return said, items, end["draft"], end["finished"]
+        return said, items, end["draft"], end["failed"]
 
-    send.model, send.graph = model, graph
+    send.model, send.graph, send.id = model, graph, chat_id
     send.config = {"configurable": {"thread_id": str(chat_id)}}
     send.db, send.op, send.counter, send.staff = db_session, op, counter, staff
     return send
@@ -106,12 +106,12 @@ def tool_results(chat):
 
 
 async def test_answers_build_up_one_draft(chat):
-    said, _, draft, finished = await chat(
+    said, _, draft, failed = await chat(
         "I lost my umbrella on the metro",
         save(english_text="An umbrella.", category_slug="umbrella", network=DMRC.lower()),
         "What colour is it?",
     )
-    assert said == "What colour is it?" and not finished
+    assert said == "What colour is it?" and not failed
     assert draft["network"] == DMRC  # spelled as ours, so the report can find its operator
 
     *_, draft, _ = await chat(
@@ -149,6 +149,44 @@ async def test_the_model_is_told_about_a_bad_value_and_the_draft_is_kept(chat, f
     assert next(iter(fields)) in tool_results(chat)[-1]  # it names the field to correct
 
 
+async def test_saving_and_asking_take_one_model_call(chat):
+    asks = save(colour="red", next_question="Where was it? And **when**? (Waiting for your reply…)")
+    said, _, draft, failed = await chat("my red bag", asks)
+    assert (said, draft["colour"], failed) == ("Where was it?", "red", False)
+    assert len(chat.model.sent) == 1
+
+    beside = save(brand="Wildcraft")
+    beside.content = "Which day did you lose it?"  # beside the call, not in it
+    said, _, draft, _ = await chat("a Wildcraft one", beside)
+    assert (said, draft["brand"]) == ("Which day did you lose it?", "Wildcraft")
+    assert len(chat.model.sent) == 2
+    kept = await assistant.read_chat(chat.graph, chat.id)
+    assert [m["text"] for m in kept["messages"] if m["role"] == "assistant"] == [
+        "Where was it?", "Which day did you lose it?",
+    ]  # fmt: skip
+
+
+async def test_nothing_is_asked_before_the_save_worked(chat):
+    bad = save(network="Mumbai Metro", next_question="Which day?")
+    said, *_ = await chat("a bag, Mumbai Metro", bad, "This service doesn't cover Mumbai Metro.")
+    assert said == "This service doesn't cover Mumbai Metro."
+
+
+@pytest.mark.parametrize("not_a_question", ["Got it.", "Shall I send my report?"])
+async def test_a_save_without_a_real_question_goes_back_to_the_model(chat, not_a_question):
+    said, *_ = await chat("red", save(colour="red", next_question=not_a_question), "Which day?")
+    assert said == "Which day?"
+
+
+async def test_the_model_waiting_out_loud_is_left_out(chat):
+    # Word for word from a real chat.
+    said, *_ = await chat(
+        "a bag",
+        "Which day did you lose the bag?We’ll wait for your answer.(Waiting for your reply…)",
+    )
+    assert said == "Which day did you lose the bag?"
+
+
 async def test_a_search_shows_cards_from_the_drafts_network_and_days(chat):
     here = await add_item(chat)
     before = func.now() - timedelta(days=9)  # before the loss
@@ -180,27 +218,75 @@ async def test_counter_lookup_by_station(chat):
     assert tool_results(chat)[-1] == "No counter with that name."
 
 
-async def test_five_questions_then_a_last_reply(chat):
-    for n in range(5):
-        said, _, _, finished = await chat("hm", f"Question {n}?")
-        assert not finished and "your last reply" not in chat.model.sent[-1][0].content
-    said, _, _, finished = await chat("hm", "Press Review and send.")
-    assert finished and "your last reply" in chat.model.sent[-1][0].content
+async def is_shown(chat):
+    return (await assistant.read_chat(chat.graph, chat.id))["ready"]
 
+
+async def test_the_report_is_shown_only_once_it_has_what_sending_needs(chat):
+    saved = save(english_text="A red bag.", network=DMRC)
+    await chat("red bag", saved, use("show_report"), "Which day?")
+    assert "Which day" in tool_results(chat)[-1]
+    assert not await is_shown(chat)
+
+    show = use("show_report")
+    show.content = "**Item:** a red bag"  # the report says it better
     calls = len(chat.model.sent)
-    assert await chat("one more", "never asked") == ("", [], {}, True)
-    assert len(chat.model.sent) == calls
+    said, *_ = await chat("today", save(lost_on=f"{datetime.now(IST).date()}"), show)
+    assert said == assistant.SHOWN and await is_shown(chat)
+    assert len(chat.model.sent) == calls + 2  # no call just to say it's there
+
+    said, _, draft, _ = await chat("it's blue", save(colour="blue"), use("show_report"))
+    assert (said, draft["colour"]) == (assistant.SHOWN, "blue")
 
 
-async def test_lookups_run_out_but_the_draft_can_still_be_saved(chat, monkeypatch):
-    monkeypatch.setattr(get_settings(), "recovery_assistant_max_tool_calls", 1)
-    look = use("get_service_counter", name="rajiv")
-    again = use("search_found_items", query="bag")
-    await chat("bag", save(category_slug="bag"), look, again, "Colour?")
-    _, first, second = tool_results(chat)
-    assert "RCK-1 counter" in first and "No lookups left" in second
-    *_, draft, _ = await chat("red", save(colour="red"), "Where?")
-    assert draft["colour"] == "red"
+async def test_a_report_right_after_a_search_says_nothing_fitted(chat, monkeypatch):
+    found = [{"reference_code": "LF-2026-00001", "summary": "Grey bag"}]
+
+    async def search(*args):
+        return list(found)
+
+    monkeypatch.setattr(assistant, "search_items", search)
+    ready = save(english_text="A black bag.", network=DMRC, lost_on="2026-12-01")
+    look = use("search_found_items", query="black bag")
+    said, *_ = await chat("black bag", ready, look, use("show_report"))
+    assert said == f"{assistant.NO_CLEAR_MATCH} {assistant.SHOWN}"
+
+    # They've answered since, so the search is old news.
+    said, *_ = await chat("show me my report", use("show_report"))
+    assert said == assistant.SHOWN
+
+    found.clear()
+    said, *_ = await chat("again", use("search_found_items", query="bag"), use("show_report"))
+    assert said == f"{assistant.NOTHING_LIKE_IT} {assistant.SHOWN}"
+
+
+@pytest.mark.parametrize(
+    "written",
+    [
+        "Here's the draft of your report:\n**Item:** Red bag\nIf it's right, send it.",
+        "Is it right? Then press **Send my report**.",
+    ],
+)
+async def test_a_report_written_as_a_message_is_replaced(chat, written):
+    red_bag = {"english_text": "A red bag.", "network": DMRC}
+    said, *_ = await chat("red bag", save(**red_bag), written)
+    assert said == "Which day did you lose it?" and not await is_shown(chat)
+
+    said, *_ = await chat("today", save(lost_on=f"{datetime.now(IST).date()}"), written)
+    assert said == assistant.SHOWN and await is_shown(chat)
+
+
+async def test_other_replies_are_kept_when_the_report_could_be_sent(chat):
+    ready = {"english_text": "A red bag.", "network": DMRC, "lost_on": "2026-12-01"}
+    said, *_ = await chat("red bag", save(**ready), "Open it and press **This is mine**.")
+    assert said == "Open it and press This is mine." and not await is_shown(chat)
+
+
+async def test_a_long_chat_goes_on(chat):
+    for n in range(12):
+        look = use("get_service_counter", name="rajiv")
+        said, _, _, failed = await chat("hm", look, f"Question {n}?")
+        assert said == f"Question {n}?" and not failed
 
 
 async def test_a_model_that_keeps_calling_tools_has_to_answer(chat):
@@ -208,9 +294,9 @@ async def test_a_model_that_keeps_calling_tools_has_to_answer(chat):
     assert said == "Which network?"
     assert chat.model.choices == ["auto"] * 4 + ["none"]
 
-    # If it calls one anyway, the chat ends and the draft stands.
-    *_, draft, finished = await chat("hm", *(save(colour=c) for c in "efghi"))
-    assert finished and draft["colour"] == "h"
+    # If it calls one anyway, that's a failure, and the draft stands.
+    *_, draft, failed = await chat("hm", *(save(colour=c) for c in "efghi"))
+    assert failed and draft["colour"] == "h"
 
 
 async def test_two_calls_at_once_run_one_at_a_time(chat):
@@ -221,20 +307,29 @@ async def test_two_calls_at_once_run_one_at_a_time(chat):
 
 
 @pytest.mark.parametrize("failure", [RuntimeError("rate limit"), "", 5])
-async def test_a_failing_or_slow_model_ends_the_chat_and_keeps_the_draft(
+async def test_after_a_failing_or_slow_model_the_same_message_can_be_tried_again(
     chat, monkeypatch, failure
 ):
-    monkeypatch.setattr(get_settings(), "recovery_assistant_timeout_s", 0.3)
-    said, _, draft, finished = await chat("red bag", save(colour="red"), failure)
-    assert (said, draft["colour"], finished) == ("", "red", True)
+    monkeypatch.setattr(get_settings(), "chat_timeout_s", 0.3)
+    said, _, draft, failed = await chat("red bag", save(colour="red"), failure)
+    assert (said, draft["colour"], failed) == ("", "red", True)
+    assert (await assistant.read_chat(chat.graph, chat.id))["failed"]
+
+    said, _, draft, failed = await chat("red bag", "Which network?")
+    assert (said, draft["colour"], failed) == ("Which network?", "red", False)
+    kept = await assistant.read_chat(chat.graph, chat.id)
+    assert [m["text"] for m in kept["messages"]] == ["red bag", "Which network?"]  # said once
+    assert not kept["failed"]
+
+    await chat("red bag", "You said that. Which network?")  # answered, so this is a new message
+    assert len((await assistant.read_chat(chat.graph, chat.id))["messages"]) == 4
 
 
-async def test_the_time_limit_covers_the_whole_chat(chat, monkeypatch):
-    monkeypatch.setattr(get_settings(), "recovery_assistant_timeout_s", 0.5)
-    for _ in range(2):
-        *_, finished = await chat("hm", 0.2)
-        assert not finished
-    assert (await chat("hm", 0.2))[-1]
+async def test_after_a_failure_they_can_say_something_else(chat):
+    await chat("red bag", RuntimeError("down"))
+    said, _, _, failed = await chat("a red Wildcraft bag", "Which network?")
+    assert said == "Which network?" and not failed
+    assert [m.text for m in chat.model.sent[-1][1:]] == ["red bag", "a red Wildcraft bag"]
 
 
 async def test_a_tool_call_cut_off_before_its_result_is_left_out(chat):
@@ -251,6 +346,8 @@ async def test_a_tool_call_cut_off_before_its_result_is_left_out(chat):
 
 
 async def test_the_prompt_has_no_unfilled_parts(chat):
+    await factories.add(chat.db, factories.operator("Northern Railway, Delhi division"))
     await chat("hi", "What did you lose?")
     prompt = chat.model.sent[0][0].content
-    assert "{" not in prompt and DMRC in prompt and f"{datetime.now(IST):%d %B %Y}" in prompt
+    assert f"{DMRC}; Northern Railway, Delhi division." in prompt  # one name, with a comma
+    assert "{" not in prompt and f"{datetime.now(IST):%d %B %Y}" in prompt

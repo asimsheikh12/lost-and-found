@@ -5,7 +5,6 @@ from redis.exceptions import ConnectionError
 from app import auth, limits
 from core.config import get_settings
 from tests.test_auth import PASSWORD, make_staff
-from tests.test_claim_flow import sign_in
 
 
 @pytest.fixture
@@ -25,8 +24,6 @@ def from_address(client):
 def small_limits(monkeypatch):
     monkeypatch.setattr(get_settings(), "recovery_search_per_ip_minute", 3)
     monkeypatch.setattr(get_settings(), "recovery_search_per_ip_hour", 5)
-    monkeypatch.setattr(get_settings(), "recovery_assistant_conversations_per_ip_day", 2)
-    monkeypatch.setattr(get_settings(), "recovery_anonymous_conversations_per_day_total", 3)
     monkeypatch.setattr(get_settings(), "recovery_login_codes_per_ip_hour", 2)
     monkeypatch.setattr(get_settings(), "recovery_staff_login_max_tries", 2)
 
@@ -78,20 +75,6 @@ async def test_search_works_when_redis_is_down(client, monkeypatch):
 
     monkeypatch.setattr(limits, "over_limit", down)
     assert await search(client) == 200
-
-
-async def test_clearing_cookies_doesnt_use_up_everyones_chats(from_address, db_session, redis):
-    async def start(c):
-        c.cookies.clear()
-        return (await c.post("/assistant/conversations")).status_code
-
-    script, neighbour = from_address("203.0.113.7"), from_address("203.0.113.8")
-    assert [await start(script) for _ in range(6)] == [201, 201, 429, 429, 429, 429]
-    assert await start(neighbour) == 201  # the refused ones didn't count towards the 3 in all
-    assert await start(neighbour) == 429
-
-    await sign_in(script, db_session, redis, "asha@example.com")  # an account has its own limit
-    assert (await script.post("/assistant/conversations")).status_code == 201
 
 
 async def test_one_address_cant_send_codes_to_endless_emails(from_address, monkeypatch):

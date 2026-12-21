@@ -3,14 +3,13 @@ from collections.abc import AsyncIterable, AsyncIterator
 from typing import Annotated, Any
 
 import anyio
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.sse import EventSourceResponse
 from redis.asyncio import Redis
 
 from app.assistant import DeviceCookie, OwnConversation, start_conversation
 from app.auth import OptionalPassenger
 from app.deps import Session, get_assistant, get_redis, get_sessions
-from app.limits import visitor
 from app.schemas.assistant import ChatEvent, Conversation, ConversationStarted, PassengerMessage
 from core.lostfound.assistant import AssistantGraph, Sessions, read_chat, reply
 
@@ -23,22 +22,15 @@ NOT_YOURS: dict[int | str, dict[str, Any]] = {
 }
 
 
-@router.post(
-    "/conversations",
-    status_code=201,
-    response_model=ConversationStarted,
-    responses={429: {"description": "Over a daily limit. The form still works"}},
-)
+@router.post("/conversations", status_code=201, response_model=ConversationStarted)
 async def start(
-    request: Request,
     response: Response,
     account: OptionalPassenger,
     session: Session,
-    redis: RedisDep,
     device_id: DeviceCookie = None,
 ):
     """Starts a chat with the report assistant. No sign-in needed."""
-    chat = await start_conversation(session, redis, response, account, device_id, visitor(request))
+    chat = await start_conversation(session, response, account, device_id)
     return ConversationStarted(id=chat.id)
 
 
@@ -52,9 +44,9 @@ async def read(chat: OwnConversation, assistant: Assistant):
 
 async def _one_at_a_time(conversation_id: uuid.UUID, redis: RedisDep) -> AsyncIterator[None]:
     """Held until the reply has been sent: two replies at once would overwrite each other's
-    draft. It expires by itself if the API stops in the middle."""
+    draft. It expires by itself if the API stops in the middle, later than any reply can take."""
     key = f"assistant_replying:{conversation_id}"
-    if not await redis.set(key, 1, nx=True, ex=90):
+    if not await redis.set(key, 1, nx=True, ex=200):
         raise HTTPException(409, "Wait for the reply to your last message.")
     try:
         yield
@@ -81,6 +73,6 @@ async def send_message(
     assistant: Assistant,
     sessions: Annotated[Sessions, Depends(get_sessions)],
 ) -> AsyncIterable[ChatEvent]:
-    """Answers a message as server-sent events, while the reply is being written."""
+    """Answers a message as server-sent events: the cards as they are found, then the reply."""
     async for event in reply(assistant, chat.id, body.text, sessions):
         yield ChatEvent(**event)

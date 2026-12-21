@@ -1427,7 +1427,7 @@ export interface paths {
         put?: never;
         /**
          * Send Message
-         * @description Answers a message as server-sent events, while the reply is being written.
+         * @description Answers a message as server-sent events: the cards as they are found, then the reply.
          */
         post: operations["assistant-send_message"];
         delete?: never;
@@ -1597,10 +1597,15 @@ export interface components {
             items: components["schemas"]["ItemSummary"][];
             draft?: components["schemas"]["ReportDraft"] | null;
             /**
-             * Finished
+             * Ready
              * @default false
              */
-            finished: boolean;
+            ready: boolean;
+            /**
+             * Failed
+             * @default false
+             */
+            failed: boolean;
         };
         /** ChatMessage */
         ChatMessage: {
@@ -1700,8 +1705,10 @@ export interface components {
             /** Messages */
             messages: components["schemas"]["ChatMessage"][];
             draft: components["schemas"]["ReportDraft"];
-            /** Finished */
-            finished: boolean;
+            /** Ready */
+            ready: boolean;
+            /** Failed */
+            failed: boolean;
         };
         /** ConversationStarted */
         ConversationStarted: {
@@ -5675,13 +5682,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
-            };
-            /** @description Over a daily limit. The form still works */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };

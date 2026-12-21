@@ -2,11 +2,12 @@
 
 import { Bot, SendHorizontal } from "lucide-react";
 import Link from "next/link";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { readEvents, type Schemas } from "@repo/api-client";
 import { ItemCard } from "@/components/item-card";
+import { ReportCard } from "@/components/report-card";
 import { CHAT_KEY, ReportLink, SEARCH_TEXT_KEY } from "@/components/report-link";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { browserApi } from "@/lib/browser-api";
 import { refusal } from "@/lib/refusal";
 import { cn } from "@/lib/utils";
@@ -17,13 +18,18 @@ const ours = cn(bubble, "rounded-bl-md border bg-card");
 
 const STARTERS = ["phone", "wallet", "bag", "keys", "umbrella", "ID card"];
 
+/** The prompt has the assistant ask "Which network did you lose it on?" */
+const ASKS_NETWORK = /\bwhich (\w+ ){0,3}network\b[^.!?]*\?/i;
+
 type Message = { role: "passenger" | "assistant"; text: string; items?: Schemas["ItemSummary"][] };
 
 /** The report assistant. Its opening line is fixed text: the model is first asked when they answer. */
-export function Chat() {
+export function Chat({ networks, signedIn }: { networks: [id: string, name: string][]; signedIn: boolean }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [chatId, setChatId] = useState("");
-  const [finished, setFinished] = useState(false);
+  const [failed, setFailed] = useState(false); // the last message has no answer
+  const [report, setReport] = useState<Schemas["ReportDraft"] | null>(null); // once the assistant shows it
+  const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const textRef = useRef<HTMLInputElement>(null);
@@ -43,7 +49,8 @@ export function Chat() {
         if (!data) return;
         setMessages((now) => (now.length > 0 ? now : data.messages));
         setChatId(id);
-        setFinished(data.finished);
+        setFailed(data.failed);
+        if (data.ready) setReport(data.draft);
       })
       .catch(() => setError("We couldn't load your chat. Reload the page to try again."));
   }, []);
@@ -52,7 +59,7 @@ export function Chat() {
     if (messages.length === 0) return; // a first visit stays at the top of the page
     log.current?.scrollTo({ top: log.current.scrollHeight });
     end.current?.scrollIntoView({ block: "nearest" }); // a long reply mustn't push the message box off the screen
-  }, [messages]);
+  }, [messages, report, busy, sent]); // busy, because the network buttons come once the reply is complete
 
   /** Adds to the reply being written, which is always the last message. */
   function addToReply(more: string, items: Schemas["ItemSummary"][]) {
@@ -63,12 +70,19 @@ export function Chat() {
     });
   }
 
-  async function send(event: FormEvent) {
+  function send(event: FormEvent) {
     event.preventDefault();
     const message = textRef.current?.value.trim();
-    if (!message || busy) return;
+    if (message) void ask(message);
+  }
+
+  /** With `again`, for a message the model couldn't answer. The API picks up where it stopped. */
+  async function ask(message: string, again = false) {
+    if (busy) return;
+    let unanswered = failed; // what a failure from here on leaves
     setBusy(true);
     setError("");
+    setFailed(false);
     try {
       let id = sessionStorage.getItem(CHAT_KEY);
       if (!id) {
@@ -82,20 +96,32 @@ export function Chat() {
         body: { text: message },
         parseAs: "stream",
       });
-      if (!data) return setError(refusal(error).message);
-      if (textRef.current) textRef.current.value = "";
+      if (!data) {
+        setFailed(unanswered);
+        return setError(refusal(error).message);
+      }
+      // A tapped network leaves what they were typing.
+      if (textRef.current?.value.trim() === message) textRef.current.value = "";
       setChatId(id);
-      setMessages((all) => [...all, { role: "passenger", text: message }, { role: "assistant", text: "" }]);
+      unanswered = true;
+      setMessages((all) => {
+        const reply = all.at(-1);
+        if (!again) return [...all, { role: "passenger", text: message }, { role: "assistant", text: "" }];
+        // Writes over a reply that broke off, but keeps its cards.
+        return reply?.role === "assistant" ? [...all.slice(0, -1), { ...reply, text: "" }] : [...all, { role: "assistant", text: "" }];
+      });
       let complete = false;
       for await (const e of readEvents<Schemas["ChatEvent"]>(data)) {
         addToReply(e.text, e.items);
         if (e.draft) {
           complete = true;
-          setFinished(e.finished);
+          setFailed(e.failed);
+          if (e.ready) setReport(e.draft);
         }
       }
-      if (!complete) setError("The reply was cut off. Send your message again, or use the form.");
+      if (!complete) setFailed(true);
     } catch {
+      setFailed(unanswered);
       setError("We couldn't reach the assistant. Try again, or use the form.");
     } finally {
       setBusy(false);
@@ -109,16 +135,25 @@ export function Chat() {
     textRef.current.focus();
   }
 
+  // The chat is done with, so the next loss starts a new one.
+  const onSent = useCallback(() => {
+    sessionStorage.removeItem(CHAT_KEY);
+    setSent(true);
+  }, []);
+
   function startAgain() {
     sessionStorage.removeItem(CHAT_KEY);
     setMessages([]);
     setChatId("");
-    setFinished(false);
+    setReport(null);
+    setSent(false);
+    setFailed(false);
+    setError("");
   }
 
-  // Out of model calls, or the model is down: the last thing said is theirs, with no answer.
   const last = messages.at(-1);
-  const unanswered = finished && (last?.role === "passenger" || !last?.text);
+  const pickNetwork = !busy && !failed && !report && last?.role === "assistant" && ASKS_NETWORK.test(last.text);
+  const lastSaid = messages.filter((m) => m.role === "passenger").at(-1)?.text;
 
   return (
     // overflow-clip, because the scrollIntoView above can scroll an overflow-hidden box and cut off its header.
@@ -139,6 +174,11 @@ export function Chat() {
           <p className="font-semibold">Lost and found assistant</p>
           <p className="text-sm text-muted-foreground">Automated. Can make mistakes.</p>
         </div>
+        {messages.length > 0 && (
+          <Button type="button" variant="ghost" disabled={busy} onClick={startAgain} className="ml-auto">
+            New chat
+          </Button>
+        )}
       </div>
 
       {/* Focusable, so the keyboard can scroll it. relative keeps the sr-only labels inside, or they stretch the page. */}
@@ -182,46 +222,82 @@ export function Chat() {
             )}
           </li>
         ))}
+        {pickNetwork && (
+          <li>
+            <ul aria-label="Networks" className="flex flex-wrap gap-2">
+              {networks.map(([id, name]) => (
+                <li key={id}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      log.current?.focus({ preventScroll: true }); // the button is about to go
+                      void ask(name);
+                    }}
+                    className="h-auto min-h-10 rounded-full bg-card px-4 text-left whitespace-normal"
+                  >
+                    {name}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </li>
+        )}
+        {report && (
+          <li>
+            <ReportCard key={chatId} draft={report} chatId={chatId} networks={networks} signedIn={signedIn} onSent={onSent} />
+            {sent && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  log.current?.focus({ preventScroll: true }); // the button is about to go
+                  startAgain();
+                }}
+                className="mt-3 h-10 rounded-full bg-card px-4"
+              >
+                Report another item
+              </Button>
+            )}
+          </li>
+        )}
       </ul>
 
-      <div ref={end} className="scroll-mb-24 border-t p-3 sm:scroll-mb-6 sm:p-4">
-        {error && (
+      <div ref={end} className={cn("scroll-mb-24 border-t p-3 sm:scroll-mb-6 sm:p-4", sent && "hidden")}>
+        {error && !failed && (
           <p role="alert" className="mb-3 rounded-lg bg-red-50 p-3 text-red-800">
             {error} {!chatId && <ReportLink text={() => textRef.current?.value ?? ""}>Open the form</ReportLink>}
           </p>
         )}
 
-        {finished ? (
-          <p role="status">
-            {unanswered
-              ? "The assistant can't answer right now, but we kept what you wrote. Review your report and send it, or"
-              : "This chat is finished. Review your report and send it, or"}{" "}
-            <button type="button" onClick={startAgain} className="underline">
-              start a new chat
-            </button>
-            .
-          </p>
-        ) : (
-          <form onSubmit={send} className="flex items-center gap-2">
-            <input
-              ref={textRef}
-              aria-label="Your message"
-              placeholder="Type a message"
-              maxLength={1000}
-              autoComplete="off"
-              className="h-12 min-w-0 flex-1 rounded-full border border-input bg-background px-5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-            />
-            <Button disabled={busy} aria-label="Send" className="size-12 shrink-0 rounded-full">
-              <SendHorizontal className="size-5" />
+        {failed && lastSaid && (
+          <div role="alert" className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-amber-50 p-3 text-amber-950">
+            <p className="flex-1 basis-56">{error || "The assistant can't answer right now. What you wrote is saved."}</p>
+            <Button type="button" variant="outline" onClick={() => void ask(lastSaid, true)} className="bg-card">
+              Try again
             </Button>
-          </form>
+            {chatId && (
+              <Link href={`/report?chat=${chatId}`} className="font-medium underline">
+                Use the form
+              </Link>
+            )}
+          </div>
         )}
 
-        {chatId && messages.length > 0 && (
-          <Link href={`/report?chat=${chatId}`} className={buttonVariants({ variant: "outline", size: "lg", className: "mt-3 w-full rounded-full" })}>
-            Review and send
-          </Link>
-        )}
+        <form onSubmit={send} className="flex items-center gap-2">
+          <input
+            ref={textRef}
+            aria-label="Your message"
+            placeholder="Type a message"
+            maxLength={1000}
+            autoComplete="off"
+            className="h-12 min-w-0 flex-1 rounded-full border border-input bg-background px-5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          />
+          <Button disabled={busy} aria-label="Send" className="size-12 shrink-0 rounded-full">
+            <SendHorizontal className="size-5" />
+          </Button>
+        </form>
+
       </div>
     </section>
   );

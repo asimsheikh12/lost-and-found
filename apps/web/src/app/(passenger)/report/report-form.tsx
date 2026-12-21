@@ -5,6 +5,7 @@ import { useActionState, useEffect, useRef } from "react";
 import { button, SignInFields } from "@/components/sign-in-fields";
 import { NetworkField, ReportFields } from "@/components/report-fields";
 import { CHAT_KEY, SEARCH_TEXT_KEY } from "@/components/report-link";
+import { ReportSent } from "@/components/report-sent";
 import { reportAction, type ReportFields as Fields, type ReportFormState } from "./actions";
 
 type Props = { fields: Fields; networks: [string, string][]; today: string; signedIn: boolean };
@@ -33,18 +34,9 @@ export function ReportForm({ fields: initial, networks, today, signedIn }: Props
 
   if (state.sentCode) {
     return (
-      <section role="status" className="mt-6">
-        <h2 className="text-xl font-semibold">Report sent</h2>
-        <p className="mt-4 text-sm text-muted-foreground">Your report code</p>
-        <p className="font-mono text-4xl font-semibold tracking-wider">{state.sentCode}</p>
-        <p className="mt-4">
-          We&apos;re watching for it. You can follow your report on{" "}
-          <Link href="/me" className="underline">
-            your page
-          </Link>
-          .
-        </p>
-      </section>
+      <div className="mt-6">
+        <ReportSent code={state.sentCode} />
+      </div>
     );
   }
 

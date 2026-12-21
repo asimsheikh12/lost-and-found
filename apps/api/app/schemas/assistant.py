@@ -21,7 +21,8 @@ class ChatEvent(BaseModel):
     text: str = ""
     items: list[ItemSummary] = []
     draft: ReportDraft | None = None  # only on the last event
-    finished: bool = False  # this chat takes no more messages
+    ready: bool = False  # show the draft as a finished report they can send
+    failed: bool = False  # the model couldn't answer; sending the same text tries again
 
 
 class ChatMessage(BaseModel):
@@ -33,4 +34,5 @@ class ChatMessage(BaseModel):
 class Conversation(BaseModel):
     messages: list[ChatMessage]
     draft: ReportDraft
-    finished: bool
+    ready: bool
+    failed: bool  # the last message has no answer yet

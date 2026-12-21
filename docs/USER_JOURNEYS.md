@@ -109,7 +109,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  A["Report assistant on the home page, or the plain form"] --> B["Short questions, network first"]
+  A["Report assistant on the home page, or the plain form"] --> B["Short questions, one at a time"]
   B --> C["Reviews the report, which can't be edited after sending"]
   C --> D["Confirms email with a one-time code"]
   D --> E{"Within the report limits?"}
@@ -134,10 +134,10 @@ flowchart TD
 ### When it goes well
 
 1. The home page opens with the assistant asking "What did you lose?" They type "black backpack, this morning" and send it.
-2. The assistant asks which network first, then one short question at a time: where, when, what's inside. After two answers it searches and says "Nothing matches yet."
-3. It shows the report as it understood it. The review screen says "You can't change a report after you send it, so check it now." They fix the colour.
-4. They enter their email. The code screen shows the address they typed, with "Change" next to it. The code arrives and they enter it.
-5. They press Submit. The confirmation shows the report code `R-4MX-9TP`, says "We're watching for it and will email you if it's handed in", and links to `/me`.
+2. The assistant asks which network, with a button for each one to tap. Then it asks one short question at a time: where, when, what's inside. After two answers it searches and says "Nothing matches yet."
+3. When it has enough, it shows the report in the chat, with "A sent report can't be changed." They tell it the colour is wrong, and the report on screen changes.
+4. They enter their email under the report. The code arrives and they enter it.
+5. They press "Send my report". The confirmation shows the report code `R-4MX-9TP`, says "We're watching for it and will email you if it's handed in", and links to `/me`.
 6. `/me` shows the report: "214 items handed in at 5 counters since 14 December. Every new item is checked against your report. Last check today at 6:10 pm. Open until 29 January." (flow 6.3)
 7. Two days later an item matching the bag is logged. They get an email: "A possible match for your report has been handed in." The link opens the item page, and they go on to journey 3.
 
@@ -145,8 +145,7 @@ flowchart TD
 
 | What happens | What they see | What they can do |
 |---|---|---|
-| The assistant is down, or the anonymous daily cap is used up | A message saying so, with a link to the plain form. Their text is already in the description box | Fill in the form. It makes the same report |
-| The assistant hits its question, tool or time limit | The draft as it stands, ready to edit by hand | Submit it, or edit it first |
+| The assistant can't answer | A message saying so, with "Try again". What they wrote is saved | Try again, or use the form, which has their words in it already |
 | They already have 3 open reports (including any still being processed) | "You have 3 open reports, which is the most at once," with the reports listed | Withdraw one they no longer need |
 | They've filed 5 reports in 7 days | "You can file another report from 19 December." | Wait until then. The limit stops people filing reports full of guesses |
 | The sign-in email doesn't arrive | After 30 seconds, "Send a new code" and "Check your spam folder" | Press it. After 3 codes in an hour: "Try again after 4:15 pm" |

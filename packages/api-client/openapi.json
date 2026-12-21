@@ -4299,9 +4299,6 @@
               }
             }
           },
-          "429": {
-            "description": "Over a daily limit. The form still works"
-          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -4400,7 +4397,7 @@
           "assistant"
         ],
         "summary": "Send Message",
-        "description": "Answers a message as server-sent events, while the reply is being written.",
+        "description": "Answers a message as server-sent events: the cards as they are found, then the reply.",
         "operationId": "assistant-send_message",
         "parameters": [
           {
@@ -4880,9 +4877,14 @@
               }
             ]
           },
-          "finished": {
+          "ready": {
             "type": "boolean",
-            "title": "Finished",
+            "title": "Ready",
+            "default": false
+          },
+          "failed": {
+            "type": "boolean",
+            "title": "Failed",
             "default": false
           }
         },
@@ -5198,16 +5200,21 @@
           "draft": {
             "$ref": "#/components/schemas/ReportDraft"
           },
-          "finished": {
+          "ready": {
             "type": "boolean",
-            "title": "Finished"
+            "title": "Ready"
+          },
+          "failed": {
+            "type": "boolean",
+            "title": "Failed"
           }
         },
         "type": "object",
         "required": [
           "messages",
           "draft",
-          "finished"
+          "ready",
+          "failed"
         ],
         "title": "Conversation"
       },

@@ -1,16 +1,12 @@
-import asyncio
 import json
 import uuid
 from datetime import timedelta
-from typing import cast
 
 import pytest
-from fastapi import HTTPException, Response
+from fastapi import HTTPException
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.assistant import own_conversation, start_conversation
-from core.config import get_settings
+from app.assistant import own_conversation
 from core.db.models import AssistantConversation, LostReport
 from core.lostfound import assistant
 from tests.test_assistant import Script, save, use
@@ -66,46 +62,6 @@ async def test_signing_in_keeps_the_chat_started_before(client, db_session, redi
     assert await can_open(db_session, chat_id, asha, client.cookies["device_id"])
 
 
-async def test_three_chats_a_day_for_a_browser_and_for_an_account(client, db_session, redis):
-    for _ in range(3):
-        assert (await start(client)).status_code == 201
-    assert (await start(client)).status_code == 429
-
-    await sign_in(client, db_session, redis, "asha@example.com")
-    for _ in range(3):
-        assert (await start(client)).status_code == 201
-    assert (await start(client)).status_code == 429
-
-
-async def test_past_the_days_total_only_signed_in_passengers_can_chat(
-    client, db_session, redis, monkeypatch
-):
-    monkeypatch.setattr(get_settings(), "recovery_anonymous_conversations_per_day_total", 2)
-    for _ in range(2):
-        assert (await start(client)).status_code == 201
-        client.cookies.clear()  # a new browser each time
-    assert (await start(client)).status_code == 429
-
-    await sign_in(client, db_session, redis, "asha@example.com")
-    assert (await start(client)).status_code == 201
-
-
-async def test_chats_started_at_the_same_moment_share_the_limit(redis):
-    class NoDatabase:
-        def add(self, chat): ...
-        async def flush(self): ...
-
-    tries = [
-        start_conversation(
-            cast(AsyncSession, NoDatabase()), redis, Response(), None, "one browser", "203.0.113.7"
-        )
-        for _ in range(10)
-    ]
-    results = await asyncio.gather(*tries, return_exceptions=True)
-
-    assert sum(isinstance(r, AssistantConversation) for r in results) == 3
-
-
 @pytest.mark.parametrize("cookie", ["x" * 5000, '"\\000"'])
 async def test_an_odd_device_cookie_is_harmless(client, cookie):
     response = await client.post(
@@ -143,7 +99,7 @@ async def test_a_reply_is_streamed_and_the_chat_can_be_read_again(client, db_ses
     assert (first["text"], last["text"]) == ("Let me look.", "\n\nIs this yours?")
     assert [i["reference_code"] for i in cards["items"]] == [code]
     assert set(cards["items"][0]) == PUBLIC_FIELDS
-    assert end["draft"]["colour"] == "purple" and not end["finished"]
+    assert end["draft"]["colour"] == "purple" and not end["failed"]
 
     chat = (await client.get(url)).json()
     assert [(m["role"], m["text"], len(m["items"])) for m in chat["messages"]] == [
@@ -188,7 +144,7 @@ async def test_an_empty_or_huge_message_is_refused(client, model, text):
 async def test_a_new_chat_is_empty(client):
     chat_id = (await start(client)).json()["id"]
     chat = (await client.get(f"/assistant/conversations/{chat_id}")).json()
-    assert chat["messages"] == [] and not chat["finished"]
+    assert chat["messages"] == [] and not chat["failed"]
 
 
 async def test_a_message_moves_the_date_the_chat_is_deleted_from(client, db_session, model):

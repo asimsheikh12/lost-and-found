@@ -10,8 +10,7 @@ tools read public data only, and nothing here writes a report: the passenger sen
 import asyncio
 import json
 import logging
-import operator
-import time
+import re
 import uuid
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager
@@ -21,7 +20,6 @@ from typing import Annotated, Any, cast
 
 from langchain_core.messages import (
     AIMessage,
-    AIMessageChunk,
     AnyMessage,
     HumanMessage,
     SystemMessage,
@@ -56,6 +54,13 @@ from core.prompts import load_prompt
 log = logging.getLogger(__name__)
 
 TOOLS_PER_TURN = 4  # then the model has to answer the passenger
+SHOWN = "Here's your report."  # the card says the rest, and this stays true once it's sent
+NOTHING_LIKE_IT = "Nothing like it has been handed in yet."
+NO_CLEAR_MATCH = "These are the closest items handed in, but none is a clear match."
+# "(Waiting for your reply...)": the model narrating itself.
+_WAITING = re.compile(
+    r"\(?[^.?!()\n]*\bwait(?:ing)? for your (?:answer|reply|response)\b[^.?!()\n]*[.?!]*\)?", re.I
+)
 
 
 class ReportDraft(ExtractedReport):
@@ -75,10 +80,20 @@ class ReportDraft(ExtractedReport):
         return day
 
 
+def _next_question(draft: ReportDraft) -> str | None:
+    """Asks for the first thing a report can't be sent without, or None if it has them all."""
+    if len((draft.english_text or "").strip()) < 10:
+        return "What did you lose, and what does it look like?"
+    if not draft.network:
+        return "Which network did you lose it on?"
+    if not draft.lost_on:
+        return "Which day did you lose it?"
+    return None
+
+
 class AssistantState(MessagesState):
     report_draft: dict[str, Any]  # ReportDraft as JSON, with only the fields that are known
-    model_seconds: Annotated[float, operator.add]
-    finished: bool  # no more messages: the last reply was given, or the model failed
+    ready: bool  # the passenger sees the report, with a button to send it
 
 
 type Sessions = Callable[[], AbstractAsyncContextManager[AsyncSession]]
@@ -90,22 +105,12 @@ class Context:
     networks: list[str]
 
 
-def _use_a_lookup(runtime: ToolRuntime[Context, AssistantState]) -> None:
-    used = sum(
-        isinstance(m, ToolMessage) and m.name != "update_report_draft"
-        for m in runtime.state["messages"]
-    )
-    if used >= get_settings().recovery_assistant_max_tool_calls:
-        raise ToolException("No lookups left in this chat. Finish the report without them.")
-
-
 @tool
 async def search_found_items(
     query: Annotated[str, "What the item looks like, in a few words: 'navy blue backpack'"],
     runtime: ToolRuntime[Context, AssistantState],
 ) -> str:
     """Items handed in at the counters. Keeps to the network and day already in the draft."""
-    _use_a_lookup(runtime)
     draft = ReportDraft(**runtime.state.get("report_draft", {}))
     network = TransitOperator.name == draft.network if draft.network else None
     where = narrowed(network, draft.lost_on)
@@ -113,7 +118,7 @@ async def search_found_items(
         items = await search_items(session, query[:200], datetime.now(UTC), 5, *where)
     if items:
         runtime.stream_writer({"items": items})
-    return json.dumps(items, default=str) if items else "Nothing like that has been handed in."
+    return json.dumps(items, default=str) if items else NOTHING_LIKE_IT
 
 
 @tool
@@ -122,7 +127,6 @@ async def get_service_counter(
     runtime: ToolRuntime[Context, AssistantState],
 ) -> str:
     """Where a lost and found counter is and when it's open."""
-    _use_a_lookup(runtime)
     columns = (ServiceCounter.station_name, ServiceCounter.display_name, ServiceCounter.short_code)
     async with runtime.context.sessions() as session:
         rows = await session.execute(
@@ -149,20 +153,28 @@ async def get_service_counter(
 @tool
 async def update_report_draft(
     runtime: ToolRuntime[Context, AssistantState],
-    english_text: Annotated[str | None, "The whole description so far, in plain English"] = None,
+    english_text: Annotated[
+        str | None, "The item so far, in plain English, without the network, day or place"
+    ] = None,
     network: str | None = None,
     category_slug: CategorySlug | None = None,
     colour: str | None = None,
     brand: str | None = None,
     specific_details: Annotated[dict[str, str] | None, "Detail kind to what was said"] = None,
-    lost_on: Annotated[str | None, "YYYY-MM-DD, the earliest likely day"] = None,
+    lost_on: Annotated[str | None, "The earliest likely day, only as YYYY-MM-DD"] = None,
     lost_location: Annotated[str | None, "Station, line, train or platform"] = None,
+    next_question: Annotated[
+        str | None,
+        "The one short question to ask the passenger now. Leave it out if you'll search or show "
+        "the report next",
+    ] = None,
 ) -> Command:
-    """Saves what the passenger said. Fields you leave out keep their value."""
+    """Saves what the passenger said, and asks next_question. Fields you leave out keep their
+    value."""
     if network:
         same = [n for n in runtime.context.networks if n.casefold() == network.strip().casefold()]
         if not same:
-            raise ToolException(f"network must be one of: {', '.join(runtime.context.networks)}")
+            raise ToolException(f"network must be one of: {'; '.join(runtime.context.networks)}")
         network = same[0]
     draft = dict(runtime.state.get("report_draft", {}))
     details = {**draft.get("specific_details", {}), **(specific_details or {})}
@@ -182,10 +194,26 @@ async def update_report_draft(
     reply = ToolMessage(
         json.dumps(saved), name="update_report_draft", tool_call_id=runtime.tool_call_id or ""
     )
-    return Command(update={"report_draft": saved, "messages": [reply]})
+    messages: list[AnyMessage] = [reply]
+    question, mark, _ = _plain(next_question or "").partition("?")  # only the first one
+    if mark and not _presents_report(question + mark):
+        runtime.stream_writer({"text": question + mark})
+        messages.append(AIMessage(question + mark))  # ends the turn without another model call
+    return Command(update={"report_draft": saved, "messages": messages})
 
 
-TOOLS = [search_found_items, get_service_counter, update_report_draft]
+@tool
+async def show_report(runtime: ToolRuntime[Context, AssistantState]) -> Command:
+    """Shows the passenger the finished report, with a button to send it."""
+    if question := _next_question(ReportDraft(**runtime.state.get("report_draft", {}))):
+        raise ToolException(f"Not shown, something is missing. Ask: {question}")
+    text = _shown(runtime.state["messages"])
+    runtime.stream_writer({"text": text})
+    done = ToolMessage("Shown.", name="show_report", tool_call_id=runtime.tool_call_id or "")
+    return Command(update={"ready": True, "messages": [done, AIMessage(text)]})
+
+
+TOOLS = [search_found_items, get_service_counter, update_report_draft, show_report]
 
 
 def _tool_error(e: Exception) -> str:
@@ -197,39 +225,79 @@ def _tool_error(e: Exception) -> str:
 
 
 async def _ask_model(state: AssistantState, runtime: Runtime[Context]) -> dict[str, Any]:
-    settings = get_settings()
     messages = state["messages"]
-    replies = sum(isinstance(m, AIMessage) and not m.tool_calls for m in messages)
-    last_reply = replies >= settings.recovery_assistant_max_questions
     turn = len(messages) - max(i for i, m in enumerate(messages) if isinstance(m, HumanMessage))
     can_use_tools = turn <= 2 * TOOLS_PER_TURN  # each use adds a call and its result
     prompt = (
         load_prompt("report_assistant")
-        .replace("{today}", f"{datetime.now(IST):%A %d %B %Y}")
-        .replace("{networks}", ", ".join(runtime.context.networks))
+        .replace("{today}", f"{datetime.now(IST):%A %d %B %Y (%Y-%m-%d)}")
+        .replace("{networks}", "; ".join(runtime.context.networks))  # a name can have a comma
         .replace("{categories}", ", ".join(CATEGORIES))
         .replace("{detail_kinds}", ", ".join(DETAIL_KINDS))
     )
-    if last_reply:
-        prompt += "\n\nThis is your last reply. Don't ask anything. Do step 5."
     model = get_chat_model().bind_tools(TOOLS, tool_choice="auto" if can_use_tools else "none")
-    start = time.perf_counter()
     try:
-        left = settings.recovery_assistant_timeout_s - state.get("model_seconds", 0)
-        async with asyncio.timeout(left):
+        # The provider's own timeout is per try, and its client can try several times.
+        async with asyncio.timeout(get_settings().chat_timeout_s):
             answer = await model.ainvoke([SystemMessage(prompt), *_complete(messages)])
         # One tool at a time, so each one sees the draft and the count the last one left.
         calls = answer.tool_calls[:1] if can_use_tools else []
-        if not calls and not answer.text.strip():
+        text = _plain(answer.text)
+        if not calls and not text:
             raise ValueError("empty answer")
-    except Exception as e:  # out of time, rate limit, unusable answer: the draft stands
+    except Exception as e:  # out of time, over the provider's quota, unusable answer
         log.warning("assistant model call failed: %s", type(e).__name__)  # no content
-        return {"finished": True, "model_seconds": time.perf_counter() - start}
-    return {
-        "messages": [AIMessage(answer.text, tool_calls=calls, id=answer.id)],
-        "model_seconds": time.perf_counter() - start,
-        "finished": last_reply and not calls,
-    }
+        return {}  # the message stays unanswered, so it can be tried again
+    ready = state.get("ready", False)
+    if calls and calls[0]["name"] == show_report.name:
+        text = ""  # the tool says it
+    elif calls and calls[0]["name"] == update_report_draft.name:
+        if "?" in text:  # it asked beside the call, so the tool asks it once the save worked
+            calls[0]["args"].setdefault("next_question", text)
+        text = ""
+    elif not calls and _presents_report(text):
+        # It wrote the report out, or named the button, without show_report. The passenger gets
+        # the report itself or, if it can't be sent yet, the question that's still open.
+        question = _next_question(ReportDraft(**state.get("report_draft", {})))
+        text, ready = question or _shown(messages), not question
+    if text:
+        runtime.stream_writer({"text": text})
+    return {"messages": [AIMessage(text, tool_calls=calls, id=answer.id)], "ready": ready}
+
+
+def _plain(text: str) -> str:
+    """The chat shows plain text."""
+    return _WAITING.sub("", text.replace("**", "")).strip()
+
+
+def _shown(messages: list[AnyMessage]) -> str:
+    """What the passenger reads above the report. Going from a search straight to the report means
+    nothing fitted, so it says that about the cards they've just been shown."""
+    for m in reversed(messages):
+        if isinstance(m, HumanMessage):
+            break
+        if isinstance(m, ToolMessage) and m.name == search_found_items.name:
+            if m.text == NOTHING_LIKE_IT:
+                return f"{NOTHING_LIKE_IT} {SHOWN}"
+            if m.text.startswith("["):  # not an error
+                return f"{NO_CLEAR_MATCH} {SHOWN}"
+            break
+    return SHOWN
+
+
+def _presents_report(text: str) -> bool:
+    said = text.lower()
+    return "send my report" in said or ("report" in said and "?" not in said)
+
+
+def _unanswered(messages: list[AnyMessage]) -> str | None:
+    """The passenger's last message, if the model never replied to it."""
+    for m in reversed(messages):
+        if isinstance(m, HumanMessage):
+            return m.text
+        if isinstance(m, AIMessage) and not m.tool_calls:
+            return None
+    return None
 
 
 def _complete(messages: list[AnyMessage]) -> list[AnyMessage]:
@@ -248,6 +316,11 @@ def _next(state: AssistantState) -> str:
     return "tools" if isinstance(last, AIMessage) and last.tool_calls else END
 
 
+def _after_tools(state: AssistantState) -> str:
+    """A tool that already answered the passenger ends the turn. Other results go to the model."""
+    return END if isinstance(state["messages"][-1], AIMessage) else "model"
+
+
 AssistantGraph = CompiledStateGraph[AssistantState, Context, AssistantState, AssistantState]
 
 
@@ -257,44 +330,47 @@ def build_assistant(checkpointer: BaseCheckpointSaver) -> AssistantGraph:
     graph.add_node("tools", ToolNode(TOOLS, handle_tool_errors=_tool_error))
     graph.add_edge(START, "model")
     graph.add_conditional_edges("model", _next, ["tools", END])
-    graph.add_edge("tools", "model")
+    graph.add_conditional_edges("tools", _after_tools, ["model", END])
     return graph.compile(checkpointer=checkpointer)
 
 
 async def reply(
     graph: AssistantGraph, conversation_id: uuid.UUID, text: str, sessions: Sessions
 ) -> AsyncIterator[dict[str, Any]]:
-    """Answers one passenger message. Yields {"text"} pieces as they're written, {"items"} when a
-    search finds some, and last {"draft", "finished"}. Once finished, a chat takes no more
-    messages. The caller checks whose conversation it is."""
+    """Answers one passenger message. Yields each {"text"} once it's been checked, {"items"} when a
+    search finds some, and last {"draft", "ready", "failed"}. After a failure, the same text
+    again picks up where the model stopped. The caller checks whose conversation it is."""
     config: RunnableConfig = {"configurable": {"thread_id": str(conversation_id)}}
-    if not (await graph.aget_state(config)).values.get("finished"):
-        async with sessions() as session:
-            names = await session.scalars(select(TransitOperator.name).order_by("name"))
-            context = Context(sessions, list(names))
-            await session.execute(
-                update(AssistantConversation)
-                .where(AssistantConversation.id == conversation_id)
-                .values(last_message_at=func.now())
-            )
-        said_in = None
-        async for mode, data in graph.astream(
-            cast(AssistantState, {"messages": [HumanMessage(text)]}),
-            config,
-            context=context,
-            stream_mode=["messages", "custom"],
-        ):
-            if mode == "custom":
-                yield cast(dict[str, Any], data)  # what our tools write
-                continue
-            message, metadata = cast(tuple[AIMessageChunk, dict[str, Any]], data)
-            if metadata["langgraph_node"] == "model" and message.text:
-                # What it says before and after using a tool are separate messages.
-                gap = "\n\n" if said_in not in (None, message.id) else ""
-                said_in = message.id
-                yield {"text": gap + message.text}
+    before = (await graph.aget_state(config)).values.get("messages", [])
+    said_now = [] if _unanswered(before) == text else [HumanMessage(text)]
+    async with sessions() as session:
+        names = await session.scalars(select(TransitOperator.name).order_by("name"))
+        context = Context(sessions, list(names))
+        await session.execute(
+            update(AssistantConversation)
+            .where(AssistantConversation.id == conversation_id)
+            .values(last_message_at=func.now())
+        )
+    said = False
+    async for data in graph.astream(
+        cast(AssistantState, {"messages": said_now}),
+        config,
+        context=context,
+        stream_mode="custom",  # what our nodes and tools write
+    ):
+        event = cast(dict[str, Any], data)
+        if "text" in event:
+            # What it says before and after using a tool are separate messages.
+            event = {"text": ("\n\n" if said else "") + event["text"]}
+            said = True
+        yield event
     state = (await graph.aget_state(config)).values
-    yield {"draft": state.get("report_draft", {}), "finished": state.get("finished", False)}
+    failed = _unanswered(state["messages"]) is not None
+    yield {
+        "draft": state.get("report_draft", {}),
+        "ready": state.get("ready", False),
+        "failed": failed,
+    }
 
 
 async def read_chat(graph: AssistantGraph, conversation_id: uuid.UUID) -> dict[str, Any]:
@@ -315,5 +391,6 @@ async def read_chat(graph: AssistantGraph, conversation_id: uuid.UUID) -> dict[s
     return {
         "messages": messages,
         "draft": state.get("report_draft", {}),
-        "finished": state.get("finished", False),
+        "ready": state.get("ready", False),
+        "failed": _unanswered(state.get("messages", [])) is not None,
     }

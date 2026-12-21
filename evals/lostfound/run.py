@@ -60,6 +60,7 @@ CASES = [json.loads(x) for x in (HERE / "datasets/assistant_cases.jsonl").read_t
 INVENTORY = [json.loads(x) for x in (HERE / "datasets/inventory.jsonl").read_text().splitlines()]
 
 PROGRESS = HERE / "progress.jsonl"
+MAX_QUESTIONS = 10  # a person would have given up by then
 LABELS = {
     "form": "Form, vague message",
     "assistant": "Assistant",
@@ -76,8 +77,8 @@ def use_throwaway_database() -> None:
         conn.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(db))
         conn.execute(sql.SQL("CREATE DATABASE {}").format(db))
     os.environ["DATABASE_URL"] = url.set(database=name).render_as_string(hide_password=False)
-    # Waiting for a rate limit counts as model time. Here only what the chat achieves matters.
-    os.environ["RECOVERY_ASSISTANT_TIMEOUT_S"] = "900"
+    # Leaves time to wait for a rate limit. Here only what the chat achieves matters.
+    os.environ["CHAT_TIMEOUT_S"] = "900"
     get_settings.cache_clear()
     migrate.main()
 
@@ -142,12 +143,11 @@ async def chat(
             reply = "".join(e.get("text", "") for e in events)
             cards = [i["reference_code"] for e in events for i in e.get("items", [])]
             shown = shown or item.reference_code in cards
-            if end["finished"] or "?" not in reply:  # done, or the model failed
+            if end["failed"] or end["ready"] or "?" not in reply or questions == MAX_QUESTIONS:
                 break
             questions += 1
             said.append(answer(reply, facts))
-        all_asked = questions >= get_settings().recovery_assistant_max_questions
-        if reply and (all_asked or not end["finished"]):  # finished early means the model failed
+        if not end["failed"]:
             break
         print(f"  the chat's model call failed, starting it again in {60 * attempt}s")
         await asyncio.sleep(60 * attempt)

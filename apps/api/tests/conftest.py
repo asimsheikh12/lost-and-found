@@ -8,6 +8,8 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 # Settings require an encryption key. Tests get a throwaway one unless the shell set it.
 os.environ.setdefault("RECOVERY_ENCRYPTION_KEYS", Fernet.generate_key().decode())
+# Tests never send traces, even when .env has real Langfuse keys.
+os.environ["LANGFUSE_PUBLIC_KEY"] = os.environ["LANGFUSE_SECRET_KEY"] = ""
 
 from datetime import timedelta
 

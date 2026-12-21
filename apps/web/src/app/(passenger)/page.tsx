@@ -6,6 +6,7 @@ import { Counters, HowItWorks } from "@/components/passenger-info";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { serverApi } from "@/lib/api";
+import { getPassenger } from "@/lib/passenger-session";
 import { cn } from "@/lib/utils";
 
 const ACTIONS = [
@@ -36,8 +37,9 @@ const ACTIONS = [
 ];
 
 export default async function Home() {
-  const { data } = await (await serverApi()).GET("/service-counters");
+  const [{ data }, passenger] = await Promise.all([(await serverApi()).GET("/service-counters"), getPassenger()]);
   const counters = data ?? [];
+  const networks = [...new Map(counters.map((c) => [c.operator_id, c.operator_name]))];
   const openNow = counters.filter((c) => c.open_status === "Open now").length;
 
   return (
@@ -68,7 +70,7 @@ export default async function Home() {
             )}
           </ul>
         </div>
-        <Chat />
+        <Chat networks={networks} signedIn={passenger !== null} />
       </Banner>
 
       <ul className="mt-6 grid gap-4 sm:grid-cols-3">
