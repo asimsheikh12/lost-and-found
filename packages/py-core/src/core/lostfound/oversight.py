@@ -1,5 +1,5 @@
 """The supervisor page (CAPSTONE_ARCHITECTURE.md section 14, GET /supervisor/overview): lists a
-supervisor reads to spot stuck items and misuse, scoped to their operator. Nothing here decides
+supervisor reads to spot stuck items and misuse, across every operator. Nothing here decides
 anything by itself; a person reads the lists.
 """
 
@@ -8,7 +8,8 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import ColumnElement, func, or_, select
+from sqlalchemy import ColumnElement, func, or_, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -44,9 +45,7 @@ NEAR_UNCLAIMED_DAYS = 7  # held items that turn unclaimed this soon
 FAILED_SHOWN = 100  # a mail outage can fail every email at once
 
 
-async def overview(
-    session: AsyncSession, visible: Visible, operator_id: uuid.UUID, now: datetime
-) -> dict[str, Any]:
+async def overview(session: AsyncSession, visible: Visible, now: datetime) -> dict[str, Any]:
     on_shelf = visible(FoundItem.current_service_counter_id)
     keep_days = (
         select(TransitOperator.unclaimed_after_days)
@@ -71,16 +70,15 @@ async def overview(
         ),
         "flagged_accounts": await _flagged(session, on_shelf),
         "assisted_by_item": await _assisted_by_item(session, on_shelf),
-        "assisted_by_staff": await _assisted_by_staff(session, operator_id),
+        "assisted_by_staff": await _assisted_by_staff(session),
         "assisted_by_account": await _assisted_by_account(session, on_shelf),
         "views_outside_claims": await _views(session, on_shelf, now),
         "approvals_against_recommendation": await _approvals(session, on_shelf, now),
         "returns": await _returns(session, on_shelf, now),
         "decisions_by_recommendation": await _decisions(session, on_shelf, now),
-        "reports_by_staff": await _reports_by_staff(session, operator_id, now),
+        "reports_by_staff": await _reports_by_staff(session, now),
         "alerts": await _alerts(session, on_shelf, now),
-        "failed_emails": await _failed_emails(session, on_shelf, operator_id, now),
-        "staff": await _staff(session, operator_id),
+        "failed_emails": await _failed_emails(session, now),
     }
 
 
@@ -201,12 +199,11 @@ async def _assisted_by_item(
     return [{"reference_code": r, "summary": s, "claims": n} for r, s, n in rows]
 
 
-async def _assisted_by_staff(session: AsyncSession, operator_id: uuid.UUID) -> list[dict[str, Any]]:
+async def _assisted_by_staff(session: AsyncSession) -> list[dict[str, Any]]:
     claims = func.count(Claim.id)
     rows = await session.execute(
         select(StaffAccount.username, claims)
         .join(Claim, Claim.assisted_by_staff_id == StaffAccount.id)
-        .where(StaffAccount.transit_operator_id == operator_id)
         .group_by(StaffAccount.id)
         .order_by(claims.desc())
     )
@@ -320,16 +317,13 @@ async def _decisions(
     return [{"recommendation": r, "approved": a, "rejected": n} for r, a, n in rows]
 
 
-async def _reports_by_staff(
-    session: AsyncSession, operator_id: uuid.UUID, now: datetime
-) -> list[dict[str, Any]]:
+async def _reports_by_staff(session: AsyncSession, now: datetime) -> list[dict[str, Any]]:
     """Reports filed for walk-ins lately. They have no limit per person, so a person reads this."""
     reports = func.count(LostReport.id)
     rows = await session.execute(
         select(StaffAccount.username, reports)
         .join(LostReport, LostReport.filed_by_staff_id == StaffAccount.id)
         .where(
-            StaffAccount.transit_operator_id == operator_id,
             LostReport.created_at > now - timedelta(days=REPORTS_DAYS),
         )
         .group_by(StaffAccount.id)
@@ -362,9 +356,7 @@ async def _alerts(
     return {"sent": sent, "not_mine": not_mine}
 
 
-async def _failed_emails(
-    session: AsyncSession, on_shelf: ColumnElement[bool], operator_id: uuid.UUID, now: datetime
-) -> list[dict[str, Any]]:
+async def _failed_emails(session: AsyncSession, now: datetime) -> list[dict[str, Any]]:
     """Emails given up on after the last try, newest first. The passenger still has the message on
     their own page, but may not know to look."""
     rows = await session.execute(
@@ -388,7 +380,6 @@ async def _failed_emails(
             FoundItem.id == func.coalesce(Claim.found_item_id, MatchCandidate.found_item_id),
         )
         .where(
-            or_(on_shelf, LostReport.transit_operator_id == operator_id),
             Notification.channel == "email",
             Notification.delivery_status == "failed",
             Notification.created_at > now - timedelta(days=ALERTS_DAYS),
@@ -410,11 +401,10 @@ async def _failed_emails(
     ]
 
 
-async def _staff(session: AsyncSession, operator_id: uuid.UUID) -> list[dict[str, Any]]:
+async def staff_accounts(session: AsyncSession) -> list[dict[str, Any]]:
     rows = await session.execute(
         select(StaffAccount, ServiceCounter.display_name)
         .outerjoin(ServiceCounter, ServiceCounter.id == StaffAccount.service_counter_id)
-        .where(StaffAccount.transit_operator_id == operator_id)
         .order_by(StaffAccount.is_active.desc(), StaffAccount.username)
     )
     return [
@@ -429,10 +419,54 @@ async def _staff(session: AsyncSession, operator_id: uuid.UUID) -> list[dict[str
     ]
 
 
+async def create_counter_staff(
+    session: AsyncSession,
+    username: str,
+    service_counter_id: uuid.UUID,
+    password_hash: str,
+) -> bool:
+    """Adds a staff account at a counter. False if the username is taken. Raises LookupError if
+    there's no such counter."""
+    counter = await session.get(ServiceCounter, service_counter_id)
+    if counter is None:
+        raise LookupError(service_counter_id)
+    # One statement, so two people adding the same username at once can't both pass a check first.
+    created = await session.scalar(
+        insert(StaffAccount)
+        .values(
+            username=username,
+            password_hash=password_hash,
+            role="counter_staff",
+            transit_operator_id=counter.transit_operator_id,
+            service_counter_id=counter.id,
+        )
+        .on_conflict_do_nothing(index_elements=[StaffAccount.username])
+        .returning(StaffAccount.id)
+    )
+    return created is not None
+
+
+async def reset_staff_password(
+    session: AsyncSession, staff_id: uuid.UUID, password_hash: str
+) -> str | None:
+    """Sets a new password on an active counter staff account and returns its username. None if
+    there's no such account. The supervisor's password is an env var."""
+    return await session.scalar(
+        update(StaffAccount)
+        .where(
+            StaffAccount.id == staff_id,
+            StaffAccount.role == "counter_staff",
+            StaffAccount.is_active,
+        )
+        .values(password_hash=password_hash)
+        .returning(StaffAccount.username)
+    )
+
+
 async def deactivate_staff(
     session: AsyncSession, supervisor: StaffAccount, staff_id: uuid.UUID
 ) -> bool:
-    """Turns off a staff account of the supervisor's operator. False if there's no such account.
+    """Turns off a staff account. False if there's no such account.
     Raises ValueError for the supervisor's own account, so nobody locks themselves out.
 
     shortcut: the account's Redis sessions stay until they expire (12 hours), but every staff
@@ -442,12 +476,7 @@ async def deactivate_staff(
     if staff_id == supervisor.id:
         raise ValueError("You can't deactivate your own account.")
     staff = await session.scalar(
-        select(StaffAccount)
-        .where(
-            StaffAccount.id == staff_id,
-            StaffAccount.transit_operator_id == supervisor.transit_operator_id,
-        )
-        .with_for_update()
+        select(StaffAccount).where(StaffAccount.id == staff_id).with_for_update()
     )
     if staff is None:
         return False

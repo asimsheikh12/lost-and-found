@@ -4,10 +4,11 @@ import { serverApi } from "@/lib/api";
 import { formatWait } from "@/lib/format";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { lookupClaimAction } from "./lookup-action";
+import { StaffAccounts } from "./staff-accounts";
 
-export default async function StaffHome({ searchParams }: { searchParams: Promise<{ lookup?: string }> }) {
+export default async function StaffHome({ searchParams }: { searchParams: Promise<{ lookup?: string; error?: string }> }) {
   const staff = await requireStaff();
-  const { lookup } = await searchParams;
+  const { lookup, error } = await searchParams;
   const { data: home, response } = await (await serverApi()).GET("/staff/home");
   if (!home) throw new Error(`Staff home failed with ${response.status}`);
 
@@ -102,6 +103,8 @@ export default async function StaffHome({ searchParams }: { searchParams: Promis
           );
         })}
       </ul>
+
+      {staff.role === "supervisor" && <StaffAccounts me={staff.username} error={error} />}
     </div>
   );
 }

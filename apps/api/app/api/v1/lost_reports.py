@@ -118,21 +118,30 @@ async def renew(report_id: uuid.UUID, passenger: CurrentPassenger, session: Sess
 # --- For walk-ins, at the counter --------------------------------------------------------------
 
 
-@router.post("/assisted", status_code=201, response_model=ReportCreated)
+@router.post(
+    "/assisted",
+    status_code=201,
+    response_model=ReportCreated,
+    responses={404: {"description": "Unknown network"}},
+)
 async def file_for_walk_in(
     body: WalkInReport,
     staff: CurrentStaff,
     session: Session,
     queue: Annotated[ArqRedis, Depends(get_queue)],
 ):
-    """A report for someone without a phone or email, on your own operator."""
-    report = await reports.file_walk_in_report(
-        session,
-        staff,
-        text=body.text,
-        lost_on=body.lost_on,
-        lost_location=body.lost_location or None,
-    )
+    """A report for someone without a phone or email, on your own operator. A supervisor picks."""
+    try:
+        report = await reports.file_walk_in_report(
+            session,
+            staff,
+            transit_operator_id=body.transit_operator_id,
+            text=body.text,
+            lost_on=body.lost_on,
+            lost_location=body.lost_location or None,
+        )
+    except LookupError as e:
+        raise HTTPException(404, "Choose a network from the list.") from e
     await session.commit()  # before queueing, so the worker always finds the row
     await queue.enqueue_job("extract_lost_report", str(report.id))
     return ReportCreated(report_code=show_code(report.report_code))

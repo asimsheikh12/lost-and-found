@@ -1,18 +1,15 @@
 """Load the demo organisation: `python -m app.seed` (or `pnpm db:seed`).
 
-`python -m app.seed --new-passwords` gives every existing staff account a fresh password, for
-when the printed ones were lost.
-
-Two operators (a metro with a central office and a railway zone without one), five counters,
-their staff (CAPSTONE_ARCHITECTURE.md section 2) and the 300 demo items from
-evals/lostfound/datasets/inventory.jsonl. Staff passwords are random and printed once, so no
-working password lives in the repo. Runs only on an empty database.
+Two operators (a metro with a central office and a railway zone without one), five counters, one
+supervisor for all of it (CAPSTONE_ARCHITECTURE.md section 2) and the 300 demo items from
+evals/lostfound/datasets/inventory.jsonl. The supervisor's email and password come from env vars.
+They create the counter staff in the app. Demo data goes into an empty database only, but every
+run sets the supervisor again, which is how the password is changed.
 """
 
 import asyncio
 import json
 import secrets
-import sys
 import uuid
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -22,6 +19,7 @@ from pwdlib import PasswordHash
 from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.config import get_settings
 from core.crypto import encrypt
 from core.db import session_scope
 from core.db.models import (
@@ -43,6 +41,7 @@ IST = ZoneInfo("Asia/Kolkata")
 METRO_HOURS = {
     day: [["06:00", "23:00"]] for day in ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 }
+MIN_PASSWORD = 12
 ALWAYS_OPEN = {day: [["00:00", "24:00"]] for day in METRO_HOURS}
 
 
@@ -92,7 +91,6 @@ OPERATORS = [
                 "phone": "011-0000-0103",
             },
         ],
-        "supervisor": "dmrc.supervisor",
     },
     {
         "operator": {
@@ -122,52 +120,52 @@ OPERATORS = [
                 "phone": "011-0000-0202",
             },
         ],
-        "supervisor": "nr.supervisor",
     },
 ]
 
 
-async def seed(session: AsyncSession) -> dict[str, str] | None:
-    """Add the demo organisation. Returns each new username's password, or None if the
-    database already has operators."""
+async def set_supervisor(session: AsyncSession) -> StaffAccount:
+    """Create the supervisor from the env vars, or give the existing one the password there.
+    Without a password (tests, evals) nobody can sign in."""
+    settings = get_settings()
+    email = settings.recovery_supervisor_email.strip().lower()
+    account = await session.scalar(select(StaffAccount).where(StaffAccount.username == email))
+    if account is None:
+        account = StaffAccount(username=email, role="supervisor")
+        session.add(account)
+    elif account.role != "supervisor" or not account.is_active:
+        raise ValueError(f"{email} is deactivated or isn't a supervisor.")
+    password = settings.recovery_supervisor_password.get_secret_value()
+    account.password_hash = PasswordHash.recommended().hash(password or secrets.token_urlsafe(32))
+    await session.flush()
+    return account
+
+
+async def seed(session: AsyncSession) -> bool:
+    """Add the demo organisation and its supervisor. False if there are operators already."""
     if await session.scalar(select(exists().where(TransitOperator.id.is_not(None)))):
-        return None
-
-    hasher = PasswordHash.recommended()
-    passwords: dict[str, str] = {}
-    staff_by_counter: dict[str, StaffAccount] = {}
-
-    def staff_account(username: str, **fields) -> StaffAccount:
-        passwords[username] = secrets.token_urlsafe(12)
-        return StaffAccount(
-            username=username, password_hash=hasher.hash(passwords[username]), **fields
-        )
-
+        return False
+    counters: dict[str, ServiceCounter] = {}
     for entry in OPERATORS:
         operator = TransitOperator(**entry["operator"])
         session.add(operator)
         await session.flush()
-        session.add(
-            staff_account(entry["supervisor"], role="supervisor", transit_operator_id=operator.id)
-        )
         for fields in entry["counters"]:
-            service_counter = ServiceCounter(transit_operator_id=operator.id, **fields)
-            session.add(service_counter)
-            await session.flush()
-            staff_by_counter[fields["short_code"]] = staff_account(
-                f"{fields['short_code'].split('-')[0].lower()}.staff",
-                role="counter_staff",
-                transit_operator_id=operator.id,
-                service_counter_id=service_counter.id,
+            counters[fields["short_code"]] = ServiceCounter(
+                transit_operator_id=operator.id, **fields
             )
-            session.add(staff_by_counter[fields["short_code"]])
+    session.add_all(counters.values())
     await session.flush()
-    await _load_inventory(session, staff_by_counter)
-    return passwords
+    await _load_inventory(session, counters, await set_supervisor(session))
+    return True
 
 
-async def _load_inventory(session: AsyncSession, staff_by_counter: dict[str, StaffAccount]) -> None:
-    """Add the demo items as counter staff confirmed them, handed in over the past 45 days.
+async def _load_inventory(
+    session: AsyncSession,
+    counters: dict[str, ServiceCounter],
+    supervisor: StaffAccount,
+) -> None:
+    """Add the demo items as the supervisor confirmed them, handed in over the past 45 days.
     Items older than their operator's unclaimed_after_days are already unclaimed."""
     unclaimed_after = dict(
         (
@@ -185,16 +183,16 @@ async def _load_inventory(session: AsyncSession, staff_by_counter: dict[str, Sta
         rows.append((handed_in - timedelta(days=1) if handed_in > now else handed_in, row))
     # Reference numbers rise with hand-in time, as at a real counter.
     for handed_in, row in sorted(rows, key=lambda pair: pair[0]):
-        staff = staff_by_counter[row.pop("counter")]
-        unclaimed_at = handed_in + timedelta(days=unclaimed_after[staff.transit_operator_id])
+        counter = counters[row.pop("counter")]
+        unclaimed_at = handed_in + timedelta(days=unclaimed_after[counter.transit_operator_id])
         item = FoundItem(
             id=uuid.uuid4(),  # known before the insert, so the child rows need no flush per item
             reference_code=await next_reference_code(session, handed_in),
             created_at=handed_in,
             handed_in_at=handed_in,
-            current_service_counter_id=staff.service_counter_id,
+            current_service_counter_id=counter.id,
             status="unclaimed" if unclaimed_at < now else "held",
-            reviewed_by_staff_id=staff.id,
+            reviewed_by_staff_id=supervisor.id,
             reviewed_at=handed_in + timedelta(minutes=20),
             latest_question_set_version=1,
             current_question_set_version=1,
@@ -228,8 +226,8 @@ async def _load_inventory(session: AsyncSession, staff_by_counter: dict[str, Sta
             FoundItemCustodyEvent(
                 found_item_id=item.id,
                 event_type="handed_in",
-                to_service_counter_id=staff.service_counter_id,
-                recorded_by_staff_id=staff.id,
+                to_service_counter_id=counter.id,
+                recorded_by_staff_id=supervisor.id,
                 created_at=handed_in,
             )
         )
@@ -242,28 +240,27 @@ async def _load_inventory(session: AsyncSession, staff_by_counter: dict[str, Sta
     await session.flush()
 
 
-async def new_passwords(session: AsyncSession) -> dict[str, str]:
-    """Give every staff account a fresh random password and return them by username."""
-    hasher = PasswordHash.recommended()
-    passwords: dict[str, str] = {}
-    for account in await session.scalars(select(StaffAccount).order_by(StaffAccount.username)):
-        passwords[account.username] = secrets.token_urlsafe(12)
-        account.password_hash = hasher.hash(passwords[account.username])
-    await session.flush()
-    return passwords
-
-
-async def _main(reset: bool) -> None:
-    async with session_scope() as session:
-        passwords = await (new_passwords(session) if reset else seed(session))
-    if passwords is None:
-        print("The database already has operators. Nothing was added.")
-        print("Lost the passwords? Run again with --new-passwords.")
-        return
-    print("Staff accounts. Passwords are shown only now:")
-    for username, password in passwords.items():
-        print(f"  {username:<18} {password}")
+async def _main() -> None:
+    settings = get_settings()
+    email = settings.recovery_supervisor_email.strip().lower()
+    if (
+        "@" not in email
+        or len(settings.recovery_supervisor_password.get_secret_value()) < MIN_PASSWORD
+    ):
+        raise SystemExit(
+            "Set RECOVERY_SUPERVISOR_EMAIL and RECOVERY_SUPERVISOR_PASSWORD in apps/api/.env "
+            f"first (see .env.example). The password needs {MIN_PASSWORD} characters or more."
+        )
+    try:
+        async with session_scope() as session:
+            added = await seed(session)
+            if not added:
+                await set_supervisor(session)
+    except ValueError as e:
+        raise SystemExit(f"{e} Nothing was changed.") from e
+    print("Added the demo data." if added else "The demo data is already there.")
+    print(f"Supervisor: {email}, with the password from apps/api/.env.")
 
 
 if __name__ == "__main__":
-    asyncio.run(_main(reset="--new-passwords" in sys.argv[1:]))
+    asyncio.run(_main())

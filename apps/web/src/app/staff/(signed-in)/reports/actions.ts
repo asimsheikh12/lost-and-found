@@ -9,7 +9,7 @@ import { refusal } from "@/lib/passenger-session";
 import { requireStaff } from "@/lib/staff-session";
 
 // React empties a form after its action, so what was typed comes back in `fields`.
-export type WalkInState = { fields: LossFields; error?: string };
+export type WalkInState = { fields: LossFields; network: string; error?: string };
 
 export async function fileWalkInAction(_previous: WalkInState, formData: FormData): Promise<WalkInState> {
   await requireStaff();
@@ -18,13 +18,16 @@ export async function fileWalkInAction(_previous: WalkInState, formData: FormDat
     lost_on: formText(formData.get("lost_on")),
     lost_location: formText(formData.get("lost_location")),
   };
-  const { data, error, response } = await (await serverApi()).POST("/lost-reports/assisted", { body: fields });
+  const network = formText(formData.get("transit_operator_id")); // only on a supervisor's form
+  const { data, error, response } = await (await serverApi()).POST("/lost-reports/assisted", {
+    body: { ...fields, transit_operator_id: network || null },
+  });
   if (data) redirect(`/staff/reports/${data.report_code}`);
   const message =
     response.status === 422
       ? "Check the form. The description needs at least 10 characters, and the date can't be in the future."
       : refusal(error).message;
-  return { fields, error: message };
+  return { fields, network, error: message };
 }
 
 type Report = { id: string; code: string };

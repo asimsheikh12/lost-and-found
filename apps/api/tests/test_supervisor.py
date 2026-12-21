@@ -1,7 +1,8 @@
 from datetime import timedelta
+from uuid import uuid4
 
 import pytest
-from sqlalchemy import func, select, true, update
+from sqlalchemy import func, true, update
 
 from core.db.models import (
     AccessEvent,
@@ -9,7 +10,6 @@ from core.db.models import (
     FoundItem,
     PublicAccount,
     ServiceCounter,
-    StaffAccount,
     TransitOperator,
 )
 from core.lostfound import claims
@@ -26,7 +26,7 @@ async def other_operators_item(db_session):
     return await make_item(db_session, counter.id, staff)
 
 
-async def test_the_overview_lists_stuck_items_and_misuse_for_my_operator_only(
+async def test_the_overview_lists_stuck_items_and_misuse_at_every_operator(
     client,
     db_session,
     redis,
@@ -54,22 +54,18 @@ async def test_the_overview_lists_stuck_items_and_misuse_for_my_operator_only(
         )
     counter = await db_session.get(ServiceCounter, counter_id)
     await factories.add(db_session, factories.draft_item(counter))
-    for item, email, days in (
-        (elsewhere, "other@example.com", 1),
-        (unclaimed, "old@example.com", 40),
-    ):
-        # Not counted: another operator's item, and a handover older than 30 days.
-        decided = await make_claim(db_session, item, email)
-        await db_session.execute(
-            update(Claim)
-            .where(Claim.id == decided.id)
-            .values(
-                status="approved",
-                closed_at=func.now() - timedelta(days=days),
-                decided_by_staff_id=counter_staff.id,
-                proof_items_checked=["photo_id"],
-            )
+    # Not counted: a handover older than 30 days.
+    decided = await make_claim(db_session, unclaimed, "old@example.com")
+    await db_session.execute(
+        update(Claim)
+        .where(Claim.id == decided.id)
+        .values(
+            status="approved",
+            closed_at=func.now() - timedelta(days=40),
+            decided_by_staff_id=counter_staff.id,
+            proof_items_checked=["photo_id"],
         )
+    )
     for item in (missing, elsewhere):
         item.missing_from_shelf_at = func.now()
     paused.claims_paused_at = func.now()
@@ -148,12 +144,13 @@ async def test_the_overview_lists_stuck_items_and_misuse_for_my_operator_only(
     page = (await client.get("/supervisor/overview")).json()
 
     refs = lambda rows: [r["reference_code"] for r in rows]  # noqa: E731
-    assert refs(page["missing"]) == [missing.reference_code]  # not the other operator's
+    assert set(refs(page["missing"])) == {missing.reference_code, elsewhere.reference_code}
     assert refs(page["paused"]) == [paused.reference_code]
     assert refs(page["unclaimed"]) == [unclaimed.reference_code]
     assert refs(page["near_unclaimed"]) == [near.reference_code]  # not the one due in 8 days
-    assert page["counters"] == [  # not the other operator's counter
+    assert page["counters"] == [
         {"counter_name": "KSG-1 counter", "held": 0, "drafts": 0},
+        {"counter_name": "NDLS-1 counter", "held": 1, "drafts": 0},  # another operator's
         # Unclaimed and missing items count; ones in transit or returned don't.
         {"counter_name": "RCK-1 counter", "held": 6, "drafts": 1},
     ]
@@ -181,10 +178,77 @@ async def test_the_overview_lists_stuck_items_and_misuse_for_my_operator_only(
         {"recommendation": "unlikely_owner", "approved": 1, "rejected": 0},
         {"recommendation": None, "approved": 0, "rejected": 2},  # walk-in claims never answered
     ]
-    assert {s["username"] for s in page["staff"]} == {
-        counter_staff.username,
-        supervisor.username,
+
+
+async def test_a_supervisor_adds_staff_who_can_sign_in_at_their_counter(
+    client,
+    db_session,
+    redis,
+    counter_staff,
+    supervisor,  # noqa: F811
+):
+    counter_id = str(counter_staff.service_counter_id)
+    elsewhere = str((await other_operators_item(db_session)).current_service_counter_id)
+    await db_session.commit()
+    new = {"username": " RCK.Priya ", "service_counter_id": counter_id}
+    assert (await client.post("/supervisor/staff-accounts", json=new)).status_code == 403
+    assert (await client.get("/supervisor/staff-accounts")).status_code == 403
+
+    await act_as(client, db_session, redis, supervisor)
+    page = (await client.get("/supervisor/staff-accounts")).json()
+    assert {(c["id"], c["display_name"]) for c in page["counters"]} == {
+        (counter_id, "RCK-1 counter"),
+        (elsewhere, "NDLS-1 counter"),
     }
+    assert len(page["staff"]) == 3  # one at each counter, and the supervisor
+
+    made = await client.post("/supervisor/staff-accounts", json=new)
+    assert made.status_code == 201 and made.json()["username"] == "rck.priya"
+    again = await client.post("/supervisor/staff-accounts", json=new)
+    assert again.status_code == 409
+    nowhere = {"username": "ndls.amit", "service_counter_id": str(uuid4())}
+    assert (await client.post("/supervisor/staff-accounts", json=nowhere)).status_code == 404
+    railway = nowhere | {"service_counter_id": elsewhere}
+    assert (await client.post("/supervisor/staff-accounts", json=railway)).status_code == 201
+    for bad in ("boss@metro.example", "ab", "two words"):
+        body = new | {"username": bad}
+        assert (await client.post("/supervisor/staff-accounts", json=body)).status_code == 422
+
+    me = await client.post("/auth/staff/login", json=made.json())
+    assert (me.json()["role"], me.json()["counter_name"]) == ("counter_staff", "RCK-1 counter")
+
+
+async def test_a_new_password_replaces_the_old_one_and_ends_its_sessions(
+    client,
+    db_session,
+    redis,
+    counter_staff,
+    supervisor,  # noqa: F811
+):
+    staff_id, boss_id = counter_staff.id, supervisor.id
+    await db_session.commit()
+    old_cookie = client.cookies["session"]
+    route = "/supervisor/staff-accounts/{}/new-password"
+    assert (await client.post(route.format(staff_id))).status_code == 403
+
+    await act_as(client, db_session, redis, supervisor)
+    # A supervisor's password is an env var.
+    assert (await client.post(route.format(boss_id))).status_code == 404
+    first = (await client.post(route.format(staff_id))).json()
+    second = (await client.post(route.format(staff_id))).json()
+
+    db_session.expire_all()  # every real request has its own session; tests share one
+    boss_cookie = client.cookies["session"]
+    client.cookies["session"] = old_cookie
+    assert (await client.get("/auth/staff/me")).status_code == 401
+    assert (await client.post("/auth/staff/login", json=first)).status_code == 401
+    assert (await client.post("/auth/staff/login", json=second)).status_code == 200
+
+    client.cookies.clear()  # signing in added a second one
+    client.cookies["session"] = boss_cookie
+    response = await client.post(f"/supervisor/staff-accounts/{staff_id}/deactivate")
+    assert response.status_code == 204
+    assert (await client.post(route.format(staff_id))).status_code == 404
 
 
 async def test_a_deactivated_staff_member_is_signed_out_at_once(
@@ -195,12 +259,6 @@ async def test_a_deactivated_staff_member_is_signed_out_at_once(
     supervisor,  # noqa: F811
 ):
     staff_id, boss_id = counter_staff.id, supervisor.id
-    elsewhere = await other_operators_item(db_session)
-    outsider = await db_session.scalar(
-        select(StaffAccount.id).where(
-            StaffAccount.service_counter_id == elsewhere.current_service_counter_id
-        )
-    )
     staff_cookie = client.cookies["session"]
     await db_session.commit()
 
@@ -209,7 +267,7 @@ async def test_a_deactivated_staff_member_is_signed_out_at_once(
         await client.post(f"/supervisor/staff-accounts/{boss_id}/deactivate")
     ).status_code == 409
     assert (
-        await client.post(f"/supervisor/staff-accounts/{outsider}/deactivate")
+        await client.post(f"/supervisor/staff-accounts/{uuid4()}/deactivate")
     ).status_code == 404
     assert (
         await client.post(f"/supervisor/staff-accounts/{staff_id}/deactivate")
@@ -219,7 +277,7 @@ async def test_a_deactivated_staff_member_is_signed_out_at_once(
     assert (await client.get("/auth/staff/me")).status_code == 401
 
 
-async def test_a_supervisor_clears_a_flag_only_for_accounts_seen_at_their_operator(
+async def test_a_supervisor_clears_a_flag_once(
     client,
     db_session,
     redis,
@@ -227,25 +285,17 @@ async def test_a_supervisor_clears_a_flag_only_for_accounts_seen_at_their_operat
     supervisor,  # noqa: F811
 ):
     item = await make_item(db_session, counter_staff.service_counter_id, counter_staff)
-    elsewhere = await other_operators_item(db_session)
     here = await factories.add(
         db_session, PublicAccount(email="here@example.com", is_flagged_for_review=True)
     )
-    away = await factories.add(
-        db_session, PublicAccount(email="away@example.com", is_flagged_for_review=True)
-    )
     await claims.start_claim(db_session, item.reference_code, here)
-    await claims.start_claim(db_session, elsewhere.reference_code, away)
-    here_id, away_id = here.id, away.id
+    here_id = here.id
     await db_session.commit()
     await act_as(client, db_session, redis, supervisor)
 
     [listed] = (await client.get("/supervisor/overview")).json()["flagged_accounts"]
     assert listed["email"] == "h***@example.com" and len(listed["claims"]) == 1
 
-    assert (
-        await client.post(f"/supervisor/public-accounts/{away_id}/clear-flag")
-    ).status_code == 404
     assert (
         await client.post(f"/supervisor/public-accounts/{here_id}/clear-flag")
     ).status_code == 204

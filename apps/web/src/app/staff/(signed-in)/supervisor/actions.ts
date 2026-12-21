@@ -11,14 +11,6 @@ function done(response: Response, error: unknown): void {
   refresh();
 }
 
-export async function deactivateAction(staffId: string) {
-  await requireStaff();
-  const { response, error } = await (await serverApi()).POST("/supervisor/staff-accounts/{staff_id}/deactivate", {
-    params: { path: { staff_id: staffId } },
-  });
-  done(response, error);
-}
-
 export async function clearFlagAction(accountId: string) {
   await requireStaff();
   const { response, error } = await (await serverApi()).POST("/supervisor/public-accounts/{account_id}/clear-flag", {

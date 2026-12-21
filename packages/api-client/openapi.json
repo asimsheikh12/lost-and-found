@@ -2807,7 +2807,7 @@
           "supervisor"
         ],
         "summary": "Overview",
-        "description": "Stuck items and signs of misuse across my operator's counters.",
+        "description": "Stuck items and signs of misuse across every counter.",
         "operationId": "supervisor-overview",
         "parameters": [
           {
@@ -2837,6 +2837,183 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/supervisor/staff-accounts": {
+      "get": {
+        "tags": [
+          "supervisor"
+        ],
+        "summary": "Staff Accounts",
+        "description": "Every staff account, and the counters new staff can work at.",
+        "operationId": "supervisor-staff_accounts",
+        "parameters": [
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffAccounts"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "supervisor"
+        ],
+        "summary": "Create Staff",
+        "description": "Creates a counter staff account with a random password, which only this answer shows.",
+        "operationId": "supervisor-create_staff",
+        "parameters": [
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewStaff"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffPassword"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "The username is taken"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/supervisor/staff-accounts/{staff_id}/new-password": {
+      "post": {
+        "tags": [
+          "supervisor"
+        ],
+        "summary": "New Password",
+        "description": "Replaces a counter staff member's password and signs them out everywhere.",
+        "operationId": "supervisor-new_password",
+        "parameters": [
+          {
+            "name": "staff_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Staff Id"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffPassword"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found"
           },
           "422": {
             "description": "Validation Error",
@@ -2892,7 +3069,7 @@
             "description": "Successful Response"
           },
           "404": {
-            "description": "Not found for your operator"
+            "description": "Not found"
           },
           "422": {
             "description": "Validation Error",
@@ -2948,7 +3125,7 @@
             "description": "Successful Response"
           },
           "404": {
-            "description": "Not found for your operator"
+            "description": "Not found"
           },
           "422": {
             "description": "Validation Error",
@@ -3223,7 +3400,7 @@
           "lost reports"
         ],
         "summary": "File For Walk In",
-        "description": "A report for someone without a phone or email, on your own operator.",
+        "description": "A report for someone without a phone or email, on your own operator. A supervisor picks.",
         "operationId": "lost reports-file_for_walk_in",
         "parameters": [
           {
@@ -3263,6 +3440,9 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "Unknown network"
           },
           "422": {
             "description": "Validation Error",
@@ -4912,6 +5092,25 @@
         ],
         "title": "ConversationStarted"
       },
+      "CounterChoice": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "display_name"
+        ],
+        "title": "CounterChoice"
+      },
       "CounterLoad": {
         "properties": {
           "counter_name": {
@@ -5804,6 +6003,26 @@
         "title": "MyReport",
         "description": "One of the passenger's reports on /me."
       },
+      "NewStaff": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,39}$",
+            "title": "Username"
+          },
+          "service_counter_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Service Counter Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "service_counter_id"
+        ],
+        "title": "NewStaff"
+      },
       "OnShelf": {
         "properties": {
           "shelf_location": {
@@ -5981,13 +6200,6 @@
             },
             "type": "array",
             "title": "Failed Emails"
-          },
-          "staff": {
-            "items": {
-              "$ref": "#/components/schemas/StaffMember"
-            },
-            "type": "array",
-            "title": "Staff"
           }
         },
         "type": "object",
@@ -6008,8 +6220,7 @@
           "decisions_by_recommendation",
           "reports_by_staff",
           "alerts",
-          "failed_emails",
-          "staff"
+          "failed_emails"
         ],
         "title": "Overview"
       },
@@ -6608,7 +6819,7 @@
           "transit_operator_id"
         ],
         "title": "ReportIn",
-        "description": "The same from a passenger, who says which network."
+        "description": "From a passenger, who says which network."
       },
       "ReportMatch": {
         "properties": {
@@ -6781,6 +6992,30 @@
           "open_status"
         ],
         "title": "ServiceCounterOut"
+      },
+      "StaffAccounts": {
+        "properties": {
+          "staff": {
+            "items": {
+              "$ref": "#/components/schemas/StaffMember"
+            },
+            "type": "array",
+            "title": "Staff"
+          },
+          "counters": {
+            "items": {
+              "$ref": "#/components/schemas/CounterChoice"
+            },
+            "type": "array",
+            "title": "Counters"
+          }
+        },
+        "type": "object",
+        "required": [
+          "staff",
+          "counters"
+        ],
+        "title": "StaffAccounts"
       },
       "StaffAnswer": {
         "properties": {
@@ -7328,7 +7563,14 @@
             "title": "Role"
           },
           "operator_name": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Operator Name"
           },
           "counter_name": {
@@ -7392,6 +7634,25 @@
           "is_active"
         ],
         "title": "StaffMember"
+      },
+      "StaffPassword": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "password": {
+            "type": "string",
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "StaffPassword",
+        "description": "The only time the password is sent. The database keeps its hash."
       },
       "StaffReport": {
         "properties": {
@@ -7892,6 +8153,18 @@
             "maxLength": 200,
             "title": "Lost Location",
             "default": ""
+          },
+          "transit_operator_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transit Operator Id"
           }
         },
         "type": "object",
@@ -7900,7 +8173,7 @@
           "lost_on"
         ],
         "title": "WalkInReport",
-        "description": "What staff type for someone at the counter. The operator is the staff member's own."
+        "description": "What staff type for someone at the counter."
       },
       "WalkInVerify": {
         "properties": {

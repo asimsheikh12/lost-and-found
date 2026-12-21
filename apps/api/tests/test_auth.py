@@ -1,22 +1,36 @@
+from pwdlib import PasswordHash
 from sqlalchemy import update
 
-from app.seed import seed
 from core.db.models import StaffAccount
+from tests import factories
+
+PASSWORD = "the right password"
+
+
+async def make_staff(db_session):
+    """rck.staff at one counter and boss@metro.example over them all, both with PASSWORD."""
+    op = await factories.add(db_session, factories.operator("Delhi Metro Rail Corporation"))
+    counter = await factories.add(db_session, factories.counter(op, "RCK-1"))
+    password_hash = PasswordHash.recommended().hash(PASSWORD)
+    for username, role, counter_id in (
+        ("rck.staff", "counter_staff", counter.id),
+        ("boss@metro.example", "supervisor", None),
+    ):
+        account = factories.staff(op, role, counter_id)
+        account.username, account.password_hash = username, password_hash
+        await factories.add(db_session, account)
 
 
 async def sign_in(client, db_session, username="rck.staff"):
-    passwords = await seed(db_session)
-    assert passwords is not None  # a fresh test database
-    return await client.post(
-        "/auth/staff/login", json={"username": username, "password": passwords[username]}
-    )
+    await make_staff(db_session)
+    return await client.post("/auth/staff/login", json={"username": username, "password": PASSWORD})
 
 
 async def test_sign_in_sets_a_session_that_opens_staff_routes(client, db_session, redis):
     response = await sign_in(client, db_session)
 
     assert response.status_code == 200
-    assert response.json()["counter_name"] == "Rajiv Chowk lost and found counter"
+    assert response.json()["counter_name"] == "RCK-1 counter"
     cookie = response.headers["set-cookie"]
     assert all(flag in cookie for flag in ("HttpOnly", "Secure", "SameSite=lax"))
     session_id = client.cookies["session"]
@@ -26,18 +40,18 @@ async def test_sign_in_sets_a_session_that_opens_staff_routes(client, db_session
     assert me.json()["username"] == "rck.staff"
 
 
-async def test_supervisor_has_no_counter(client, db_session):
-    response = await sign_in(client, db_session, "dmrc.supervisor")
+async def test_a_supervisor_signs_in_with_an_email_and_has_no_counter(client, db_session):
+    response = await sign_in(client, db_session, " Boss@Metro.example")  # as a phone types it
     assert response.json() | {"username": None} == {
         "username": None,
         "role": "supervisor",
-        "operator_name": "Delhi Metro Rail Corporation",
+        "operator_name": None,  # they cover every operator
         "counter_name": None,
     }
 
 
 async def test_wrong_password_and_unknown_user_get_the_same_answer(client, db_session):
-    await seed(db_session)
+    await make_staff(db_session)
     wrong = await client.post("/auth/staff/login", json={"username": "rck.staff", "password": "x"})
     unknown = await client.post("/auth/staff/login", json={"username": "nobody", "password": "x"})
     assert wrong.status_code == unknown.status_code == 401

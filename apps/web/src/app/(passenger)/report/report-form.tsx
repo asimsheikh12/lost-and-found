@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useActionState, useEffect, useRef } from "react";
-import { button, input, SignInFields } from "@/components/sign-in-fields";
-import { ReportFields } from "@/components/report-fields";
+import { button, SignInFields } from "@/components/sign-in-fields";
+import { NetworkField, ReportFields } from "@/components/report-fields";
 import { CHAT_KEY, SEARCH_TEXT_KEY } from "@/components/report-link";
 import { reportAction, type ReportFields as Fields, type ReportFormState } from "./actions";
 
@@ -70,20 +70,7 @@ export function ReportForm({ fields: initial, networks, today, signedIn }: Props
           )}
         </p>
       )}
-      <label className="block font-medium">
-        Where did you lose it?
-        {/* The key remounts the list: React's form reset would put it back on the first option. */}
-        <select key={fields.transit_operator_id} name="transit_operator_id" required defaultValue={fields.transit_operator_id} className={input}>
-          <option value="" disabled>
-            Choose a network
-          </option>
-          {networks.map(([id, name]) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <NetworkField networks={networks} chosen={fields.transit_operator_id} />
       <ReportFields fields={fields} today={today} textRef={textRef} />
       <p>Check your report before you send it. It can&apos;t be changed afterwards.</p>
       <SignInFields state={state} pending={pending} confirmLabel="Confirm and send my report" />

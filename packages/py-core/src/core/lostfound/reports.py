@@ -94,17 +94,22 @@ async def file_walk_in_report(
     session: AsyncSession,
     staff: StaffAccount,
     *,
+    transit_operator_id: uuid.UUID | None = None,
     text: str,
     lost_on: date,
     lost_location: str | None,
 ) -> LostReport:
-    """A report staff type for someone at the counter, on the staff member's own operator. It has
-    no account, so no limits apply: the supervisor page counts them per staff member. The caller
-    queues extract_lost_report after the commit."""
+    """A report staff type for someone at the counter, on the staff member's own operator. A
+    supervisor has none, so they name it: LookupError if they don't. It has no account, so no
+    limits apply: the supervisor page counts them per staff member. The caller queues
+    extract_lost_report after the commit."""
+    operator_id = staff.transit_operator_id or transit_operator_id
+    if operator_id is None or await session.get(TransitOperator, operator_id) is None:
+        raise LookupError(operator_id)
     return await _save_report(
         session,
         filed_by_staff_id=staff.id,
-        transit_operator_id=staff.transit_operator_id,
+        transit_operator_id=operator_id,
         original_text=text,
         lost_on=lost_on,
         lost_location=lost_location,
@@ -329,7 +334,7 @@ def staff_filed(staff: StaffAccount) -> ColumnElement[bool]:
     """The reports staff can act on: filed for a walk-in, at any counter of their operator. A
     report a passenger sent themselves is theirs to manage."""
     return LostReport.filed_by_staff_id.is_not(None) & (
-        LostReport.transit_operator_id == staff.transit_operator_id
+        staff.covers(LostReport.transit_operator_id)
     )
 
 
@@ -347,7 +352,7 @@ async def staff_report(
             .outerjoin(PublicAccount, PublicAccount.id == LostReport.reporter_id)
             .where(
                 LostReport.report_code == normalize_code(typed),
-                LostReport.transit_operator_id == staff.transit_operator_id,
+                staff.covers(LostReport.transit_operator_id),
             )
         )
     ).first()

@@ -38,3 +38,23 @@ export function ReportFields({ fields, today, textRef }: { fields: LossFields; t
     </>
   );
 }
+
+/** Which network it was lost on. */
+export function NetworkField({ networks, chosen }: { networks: [string, string][]; chosen: string }) {
+  return (
+    <label className="block font-medium">
+      Where did you lose it?
+      {/* The key remounts the list: React's form reset would put it back on the first option. */}
+      <select key={chosen} name="transit_operator_id" required defaultValue={chosen} className={input}>
+        <option value="" disabled>
+          Choose a network
+        </option>
+        {networks.map(([id, name]) => (
+          <option key={id} value={id}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}

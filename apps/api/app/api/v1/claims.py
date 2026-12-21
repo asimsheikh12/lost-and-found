@@ -255,7 +255,7 @@ async def staff_report(
 ):
     """Links a walk-in's lost report to their claim by its code, or clears it."""
     try:
-        await claims.set_report(session, claim_id, _visible(staff), staff, body.report_code)
+        await claims.set_report(session, claim_id, _visible(staff), body.report_code)
     except LookupError as e:
         raise HTTPException(404, "No such claim on your counters.") from e
     except ClaimRefused as e:

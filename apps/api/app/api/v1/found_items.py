@@ -212,7 +212,7 @@ async def list_drafts(staff: CurrentStaff, session: Session, request: Request) -
             .where(
                 FoundItemPhoto.upload_sha256.in_({sha for _, _, sha in photos}),
                 FoundItem.status.not_in(("voided", "returned_to_owner", "disposed")),
-                ServiceCounter.transit_operator_id == staff.transit_operator_id,
+                staff.covers(ServiceCounter.transit_operator_id),
             )
             .order_by(FoundItem.handed_in_at)
         )

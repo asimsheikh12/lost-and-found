@@ -909,11 +909,55 @@ export interface paths {
         };
         /**
          * Overview
-         * @description Stuck items and signs of misuse across my operator's counters.
+         * @description Stuck items and signs of misuse across every counter.
          */
         get: operations["supervisor-overview"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/supervisor/staff-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Staff Accounts
+         * @description Every staff account, and the counters new staff can work at.
+         */
+        get: operations["supervisor-staff_accounts"];
+        put?: never;
+        /**
+         * Create Staff
+         * @description Creates a counter staff account with a random password, which only this answer shows.
+         */
+        post: operations["supervisor-create_staff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/supervisor/staff-accounts/{staff_id}/new-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * New Password
+         * @description Replaces a counter staff member's password and signs them out everywhere.
+         */
+        post: operations["supervisor-new_password"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1048,7 +1092,7 @@ export interface paths {
         put?: never;
         /**
          * File For Walk In
-         * @description A report for someone without a phone or email, on your own operator.
+         * @description A report for someone without a phone or email, on your own operator. A supervisor picks.
          */
         post: operations["lost reports-file_for_walk_in"];
         delete?: never;
@@ -1606,6 +1650,16 @@ export interface components {
              */
             id: string;
         };
+        /** CounterChoice */
+        CounterChoice: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Display Name */
+            display_name: string;
+        };
         /** CounterLoad */
         CounterLoad: {
             /** Counter Name */
@@ -1931,6 +1985,16 @@ export interface components {
             /** Next Steps */
             next_steps: string[];
         };
+        /** NewStaff */
+        NewStaff: {
+            /** Username */
+            username: string;
+            /**
+             * Service Counter Id
+             * Format: uuid
+             */
+            service_counter_id: string;
+        };
         /**
          * OnShelf
          * @description Where staff put the item, for receiving or cancelling a transfer.
@@ -1991,8 +2055,6 @@ export interface components {
             alerts: components["schemas"]["Alerts"];
             /** Failed Emails */
             failed_emails: components["schemas"]["FailedEmail"][];
-            /** Staff */
-            staff: components["schemas"]["StaffMember"][];
         };
         /**
          * PassengerClaim
@@ -2185,7 +2247,7 @@ export interface components {
         };
         /**
          * ReportIn
-         * @description The same from a passenger, who says which network.
+         * @description From a passenger, who says which network.
          */
         ReportIn: {
             /** Text */
@@ -2275,6 +2337,13 @@ export interface components {
             operator_name: string;
             /** Open Status */
             open_status: string;
+        };
+        /** StaffAccounts */
+        StaffAccounts: {
+            /** Staff */
+            staff: components["schemas"]["StaffMember"][];
+            /** Counters */
+            counters: components["schemas"]["CounterChoice"][];
         };
         /** StaffAnswer */
         StaffAnswer: {
@@ -2418,7 +2487,7 @@ export interface components {
             /** Role */
             role: string;
             /** Operator Name */
-            operator_name: string;
+            operator_name: string | null;
             /** Counter Name */
             counter_name: string | null;
         };
@@ -2437,6 +2506,16 @@ export interface components {
             counter_name: string | null;
             /** Is Active */
             is_active: boolean;
+        };
+        /**
+         * StaffPassword
+         * @description The only time the password is sent. The database keeps its hash.
+         */
+        StaffPassword: {
+            /** Username */
+            username: string;
+            /** Password */
+            password: string;
         };
         /**
          * StaffReport
@@ -2599,7 +2678,7 @@ export interface components {
         };
         /**
          * WalkInReport
-         * @description What staff type for someone at the counter. The operator is the staff member's own.
+         * @description What staff type for someone at the counter.
          */
         WalkInReport: {
             /** Text */
@@ -2614,6 +2693,8 @@ export interface components {
              * @default
              */
             lost_location: string;
+            /** Transit Operator Id */
+            transit_operator_id?: string | null;
         };
         /** WalkInVerify */
         WalkInVerify: {
@@ -4499,6 +4580,126 @@ export interface operations {
             };
         };
     };
+    "supervisor-staff_accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffAccounts"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "supervisor-create_staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewStaff"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffPassword"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The username is taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "supervisor-new_password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                staff_id: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffPassword"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     "supervisor-deactivate": {
         parameters: {
             query?: never;
@@ -4519,7 +4720,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Not found for your operator */
+            /** @description Not found */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -4557,7 +4758,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Not found for your operator */
+            /** @description Not found */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -4757,6 +4958,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReportCreated"];
                 };
+            };
+            /** @description Unknown network */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

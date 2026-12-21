@@ -41,7 +41,7 @@ def staff(operator: TransitOperator, role: str, service_counter_id=None) -> Staf
         username=f"{role}.{service_counter_id}",
         password_hash="not-a-real-hash",
         role=role,
-        transit_operator_id=operator.id,
+        transit_operator_id=operator.id if role == "counter_staff" else None,
         service_counter_id=service_counter_id,
     )
 

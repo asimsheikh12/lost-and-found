@@ -23,13 +23,13 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
         <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-red-800">
           {error === "tries"
             ? "There were too many tries to sign in. Wait a while and try again, or ask your supervisor."
-            : "That username and password don't match. Try again, or ask your supervisor if you can't sign in."}
+            : "Those sign-in details don't match. Try again, or ask your supervisor if you can't sign in."}
         </p>
       )}
       <form action={signInAction} className="mt-6 space-y-4">
         <div>
           <label htmlFor="username" className="font-medium">
-            Username
+            Email or username
           </label>
           <input id="username" name="username" required autoComplete="username" autoCapitalize="none" spellCheck={false} className={input} />
         </div>

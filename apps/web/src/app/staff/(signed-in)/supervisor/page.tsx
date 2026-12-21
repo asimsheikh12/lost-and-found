@@ -5,7 +5,7 @@ import { serverApi } from "@/lib/api";
 import { formatDay } from "@/lib/format";
 import { requireStaff } from "@/lib/staff-session";
 import { RECOMMENDATION } from "../claims/labels";
-import { clearFlagAction, deactivateAction } from "./actions";
+import { clearFlagAction } from "./actions";
 import { BackLink } from "@/components/back-link";
 
 const button = "rounded-lg border border-input bg-card px-3 py-1 text-sm font-medium";
@@ -242,24 +242,6 @@ export default async function SupervisorPage({ searchParams }: { searchParams: P
             <p className={muted}>
               {row.counter_name} · handed in {formatDay(row.since)}
             </p>
-          </li>
-        )}
-      </Section>
-
-      <Section title="Staff accounts" rows={data.staff}>
-        {(member) => (
-          <li key={member.id} className="flex items-center justify-between gap-4 py-2">
-            <span>
-              {member.username} · {member.counter_name ?? "Supervisor"}
-              {!member.is_active && <span className={muted}> · deactivated</span>}
-            </span>
-            {member.is_active && member.username !== staff.username && (
-              <form action={deactivateAction.bind(null, member.id)}>
-                <ConfirmButton question={`Deactivate ${member.username}? They're signed out at once and there's no way to turn the account back on here.`} className={button}>
-                  Deactivate
-                </ConfirmButton>
-              </form>
-            )}
           </li>
         )}
       </Section>

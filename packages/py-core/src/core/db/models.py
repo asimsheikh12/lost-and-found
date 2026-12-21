@@ -12,6 +12,7 @@ from typing import Any, Literal, get_args
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     CheckConstraint,
+    ColumnElement,
     Computed,
     ForeignKey,
     ForeignKeyConstraint,
@@ -25,7 +26,7 @@ from sqlalchemy import (
     true,
 )
 from sqlalchemy.dialects.postgresql import INET, JSONB, REAL, TSVECTOR
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import InstrumentedAttribute, Mapped, mapped_column
 
 from core.db.base import Base
 from core.lostfound.categories import CATEGORIES, DETAIL_KINDS
@@ -166,12 +167,17 @@ class ServiceCounter(_Row, Base):
 
 
 class StaffAccount(_Row, Base):
-    """Created by the seed script only (section 14)."""
+    """The supervisor comes from the seed script and signs in with an email. They create the counter
+    staff, whose usernames can't hold an @ (section 14)."""
 
     __tablename__ = "staff_accounts"
     __table_args__ = (
         CheckConstraint(one_of("role", STAFF_ROLES), name="role"),
-        # Counter staff belong to a counter; supervisors cover the whole operator.
+        # Counter staff belong to a counter and its operator. Supervisors cover every operator.
+        CheckConstraint(
+            "(role = 'counter_staff') = (transit_operator_id IS NOT NULL)",
+            name="transit_operator_matches_role",
+        ),
         CheckConstraint(
             "(role = 'counter_staff') = (service_counter_id IS NOT NULL)",
             name="service_counter_matches_role",
@@ -186,9 +192,17 @@ class StaffAccount(_Row, Base):
     username: Mapped[str] = mapped_column(unique=True)
     password_hash: Mapped[str]
     role: Mapped[str]
-    transit_operator_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("transit_operators.id"))
+    transit_operator_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("transit_operators.id")
+    )
     service_counter_id: Mapped[uuid.UUID | None]
     is_active: Mapped[bool] = mapped_column(server_default=true())
+
+    def covers(self, operator_id: InstrumentedAttribute[uuid.UUID]) -> ColumnElement[bool]:
+        """Scopes a query to the staff member's own operator, or to all of them for a supervisor."""
+        if self.role == "supervisor":
+            return true()
+        return operator_id == self.transit_operator_id
 
 
 class PublicAccount(_Row, Base):

@@ -1,13 +1,14 @@
 "use client";
 
 import { useActionState } from "react";
-import { ReportFields } from "@/components/report-fields";
+import { NetworkField, ReportFields } from "@/components/report-fields";
 import { button } from "@/components/sign-in-fields";
 import { fileWalkInAction, type WalkInState } from "../actions";
 
-export function WalkInForm({ today }: { today: string }) {
+export function WalkInForm({ today, networks }: { today: string; networks: [string, string][] }) {
   const [state, action, pending] = useActionState<WalkInState, FormData>(fileWalkInAction, {
     fields: { text: "", lost_on: "", lost_location: "" },
+    network: "",
   });
   return (
     <form action={action} className="mt-6 space-y-4">
@@ -16,6 +17,7 @@ export function WalkInForm({ today }: { today: string }) {
           {state.error}
         </p>
       )}
+      {networks.length > 0 && <NetworkField networks={networks} chosen={state.network} />}
       <ReportFields fields={state.fields} today={today} />
       <p>Read it back to them before you save. It can&apos;t be changed afterwards.</p>
       <button disabled={pending} className={button}>

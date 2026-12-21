@@ -103,24 +103,29 @@ def lost_on(case: dict) -> date:
 
 
 async def file_text(
-    session: AsyncSession, staff: StaffAccount, case: dict, text: str
+    session: AsyncSession, staff: StaffAccount, operator_id: uuid.UUID, case: dict, text: str
 ) -> LostReport:
     # a staff-filed report has no limit per account
     return await reports.file_walk_in_report(
-        session, staff, text=text, lost_on=lost_on(case), lost_location=case["place"]
+        session,
+        staff,
+        transit_operator_id=operator_id,
+        text=text,
+        lost_on=lost_on(case),
+        lost_location=case["place"],
     )
 
 
 async def chat(
     session: AsyncSession,
     sessions: async_sessionmaker[AsyncSession],
-    staff: StaffAccount,
+    operator_id: uuid.UUID,
     case: dict,
     item: FoundItem,
 ) -> tuple[LostReport, dict]:
     """Lets the assistant question the passenger, then sends its draft unchanged, as the review
     page does. Also returns what the chat itself was like."""
-    operator = await session.get_one(TransitOperator, staff.transit_operator_id)
+    operator = await session.get_one(TransitOperator, operator_id)
     facts = {
         **{k: v for k, v in case["knows"].items() if v},
         "network": operator.name,
@@ -250,13 +255,10 @@ async def main(model: bool) -> None:
         for item in items:
             await indexing.index_found_item(session, item.id)
         await session.commit()
-        staff = {
-            code: account
-            for code, account in await session.execute(
-                select(ServiceCounter.short_code, StaffAccount).join(
-                    StaffAccount, StaffAccount.service_counter_id == ServiceCounter.id
-                )
-            )
+        staff = (await session.scalars(select(StaffAccount))).one()  # the supervisor
+        operators = {
+            c.short_code: c.transit_operator_id
+            for c in await session.scalars(select(ServiceCounter))
         }
         for number, case in enumerate(CASES, 1):
             row = INVENTORY[case["inventory_line"] - 1]
@@ -267,11 +269,13 @@ async def main(model: bool) -> None:
                     about_chat: dict = {}
                     if name == "assistant":
                         report, about_chat = await chat(
-                            session, sessions, staff[row["counter"]], case, item
+                            session, sessions, operators[row["counter"]], case, item
                         )
                     else:
                         text = case["first_message"] if name == "form" else everything(case)
-                        report = await file_text(session, staff[row["counter"]], case, text)
+                        report = await file_text(
+                            session, staff, operators[row["counter"]], case, text
+                        )
                     done[key] = await score(session, report, case, item, model) | about_chat
                     if model:
                         with PROGRESS.open("a") as f:

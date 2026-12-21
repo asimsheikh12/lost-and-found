@@ -1,7 +1,8 @@
 import uuid
 from datetime import date, datetime
+from typing import Annotated
 
-from pydantic import BaseModel
+from pydantic import BaseModel, StringConstraints
 
 
 class ItemSince(BaseModel):
@@ -113,6 +114,34 @@ class StaffMember(BaseModel):
     is_active: bool
 
 
+class CounterChoice(BaseModel):
+    id: uuid.UUID
+    display_name: str
+
+
+class StaffAccounts(BaseModel):
+    staff: list[StaffMember]
+    counters: list[CounterChoice]  # where new staff can work
+
+
+class NewStaff(BaseModel):
+    # No @, so it can never be a supervisor's email. Stored lowercased.
+    username: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True, to_lower=True, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{2,39}$"
+        ),
+    ]
+    service_counter_id: uuid.UUID
+
+
+class StaffPassword(BaseModel):
+    """The only time the password is sent. The database keeps its hash."""
+
+    username: str
+    password: str
+
+
 class Overview(BaseModel):
     counters: list[CounterLoad]
     overdue_transfers: list[OverdueTransfer]
@@ -131,4 +160,3 @@ class Overview(BaseModel):
     reports_by_staff: list[StaffReports]  # filed for walk-ins
     alerts: Alerts  # last 30 days
     failed_emails: list[FailedEmail]  # last 30 days, at most 100
-    staff: list[StaffMember]

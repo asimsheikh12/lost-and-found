@@ -453,24 +453,27 @@ flowchart TD
 
 ### When it goes well
 
-1. Each morning the supervisor opens `/staff/supervisor` for every counter of their operator. It shows:
+1. Each morning the supervisor opens `/staff/supervisor`, which covers every counter. It shows:
    - overdue transfers, items missing from their shelf, unclaimed items and paused claims
    - staff-assisted claims per item, per staff member and per recorded account, and staff-filed reports per staff member
    - flagged accounts, failed notifications and hidden-detail views outside any claim
    - approvals made against the recommendation, and "This isn't mine" counts
 2. They look into each paused item. If the burst of attempts was abuse, they leave claims paused. If the claims were genuine, they resume online claims. They clear a flag after review, and record disposal for unclaimed items as the operator's policy says.
+3. A supervisor can file a walk-in lost report too. They pick the network first, because they cover all of them.
+4. When someone joins a counter, they add them under "Staff accounts" on `/staff` with a username and a counter. The password appears once, so they pass it on right away. When someone leaves, they deactivate the account.
 
 ### When it doesn't
 
 | What happens | What they see | What they can do |
 |---|---|---|
 | A transfer never arrives | The overdue list, with each item's open claim count | Confirm and dispose of it with a reason. Its claimants get `claim_update` saying it couldn't be returned |
+| A staff member forgets their password | A "New password" button next to their name on `/staff` | Press it and pass on the new password. The old one stops working and any open session ends |
 | An item stays missing from its shelf | The missing list, with how long each item has been missing | Dispose of it with the method `other` and a reason such as "lost from shelf", or have staff mark it found |
 | The same item was logged twice and both records are confirmed | The duplicate-photo warning staff reported, or two matching records | Void one, naming the record that stays. Open claims on the voided record close without using a try, and their message links to the record that stays. Alerts for reports filed before the surviving record was handed in move to it, with a fresh `match_found` and no "no longer available" message. Other alerted reporters get `match_closed` |
 | One person keeps making staff-assisted claims | Assisted claims per recorded account and per staff member, and items with two or more | Check the proof recorded for each and talk to the staff involved. Rejected assisted claims with a recorded account count towards that account's flag |
 | A staff member keeps approving against the recommendation | Those approvals listed per staff member, with reasons | Talk to them. Deactivating an account can't be undone in the capstone, so it's a last step |
 | A staff member views hidden details outside claims a lot | The views list, per staff member per day. Routine item page visits don't appear, because hidden details load only on request | Ask why. Deactivate if needed |
-| A passenger disputes a rejection | The final claim, its answers and the staff reason | Review the proof. If they agree, they take a new staff-assisted claim and decide it. A supervisor can do this at any counter of the operator |
+| A passenger disputes a rejection | The final claim, its answers and the staff reason | Review the proof. If they agree, they take a new staff-assisted claim and decide it. A supervisor can do this at any counter |
 | A passenger says the item went to the wrong person | The handover record: collector, ID type, last 4 digits, proof checked | Follow the operator's process outside the system. The handover can't be undone in the system, and the passenger's report stays open |
 | Emails keep failing | Failed notifications, with the error class | Tell whoever runs the deployment, since email settings are environment variables. In-app alerts still reach passengers |
 

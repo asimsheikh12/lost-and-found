@@ -119,7 +119,7 @@ Section 18 describes how each one is measured.
 |---|---|---|
 | Passenger | Searches, files lost reports, starts claims, sees alerts and claim status. Stored as a public account, and called the reporter or claimant depending on the action | Email plus a one-time code (printed to the log in development) |
 | Counter staff | Photographs items, reviews drafts, handles suggested matches and transfers, runs claims (including staff-assisted ones), approves, rejects or asks for more proof, files reports for walk-ins, marks items missing from the shelf | Username and password, tied to one counter |
-| Supervisor | Everything staff do, at every counter of their operator, plus flagged accounts, claim pauses, overdue transfers, missing items, unclaimed items and disposal | Username and password, tied to one operator |
+| Supervisor | Everything staff do, at every counter of every operator, plus staff accounts, flagged accounts, claim pauses, overdue transfers, missing items, unclaimed items and disposal | Email and password from environment variables |
 
 Anonymous visitors can search and chat with the report assistant, see only safe summaries, and are rate limited. Submitting a report or an online claim needs a verified email, so alerts and attempt limits are tied to a person. Someone with no phone or email can still claim in person through a staff-assisted claim (flow 6.4), and staff can file a lost report for them (flow 6.3). Staff and supervisors only ever see records of their own transit operator.
 
@@ -210,7 +210,7 @@ A name should say what the thing is, and nothing it isn't. These rules apply to 
 - **Every column is NOT NULL unless the table marks it nullable.**
 - Status columns are `text` with a CHECK constraint listing the allowed values, not Postgres enums. A new enum value needs a special migration and an old one can't be removed, which is a poor fit for a schema that is still changing. The value lists live in Python tuples, and the CHECK constraints are built from them, so code and schema can't drift.
 - Every foreign key uses Postgres's default rule (`NO ACTION`): a row that something points to can't be deleted. Nothing cascades. The only rows the system deletes are assistant conversations, `ruled_out_by_model` match candidates, photo rows after their files are purged, and notifications after `recovery_notification_retention_days` (180). Nothing points to any of them, except that `notifications.match_candidate_id` points to match candidates that were never `ruled_out_by_model`.
-- Every query staff make goes through one helper, `scope_to_staff(query, staff)`, so routes don't each write their own joins. Counter staff see items their counter holds, plus items in transit to or from it. Supervisors see every item of their transit operator. Found items reach their operator through `current_service_counter_id`. An item is always at exactly one counter, so a copy of the operator on the item would only be a second value that could disagree.
+- Every query staff make goes through one helper, `scope_to_staff(query, staff)`, so routes don't each write their own joins. Counter staff see items their counter holds, plus items in transit to or from it. Supervisors see every item. Found items reach their operator through `current_service_counter_id`. An item is always at exactly one counter, so a copy of the operator on the item would only be a second value that could disagree.
 
 ### 5.3 Terms
 
@@ -288,14 +288,14 @@ access_events
 
 | Column | Type | Notes |
 |---|---|---|
-| username | text, unique | |
+| username | text, unique | Lowercase. A supervisor's is their email. Counter staff usernames can't contain an @, so the two never clash |
 | password_hash | text | |
 | role | text | `counter_staff` or `supervisor` |
-| transit_operator_id | uuid → `transit_operators` | |
+| transit_operator_id | uuid → `transit_operators`, nullable | A CHECK requires it for `counter_staff` and forbids it for `supervisor`, who covers every operator |
 | service_counter_id | uuid → `service_counters`, nullable | A CHECK requires it for `counter_staff` and forbids it for `supervisor`. A composite foreign key `(service_counter_id, transit_operator_id)` to `service_counters (id, transit_operator_id)` keeps the counter in the same operator |
 | is_active | bool, default true | |
 
-Staff accounts come from the seed script only. The capstone has no route to create, reactivate or reset a staff account. A supervisor can deactivate one (section 14).
+The seed script creates one supervisor, with the email and password from environment variables. Running it again applies a changed password. Supervisors create the counter staff of every operator, give them new passwords and deactivate them (section 14). The capstone has no route to create a supervisor or to reactivate an account.
 
 **public_accounts**: anyone from the public who reports or claims.
 
@@ -308,7 +308,7 @@ Staff accounts come from the seed script only. The capstone has no route to crea
 
 Every account gets alerts in-app and by email. A phone number and a preferred channel come with WhatsApp, not before.
 
-A flag belongs to the person, not to one operator. A supervisor sees a flagged account only if it has claims on their operator's items, and sees only those claims. Any such supervisor can clear the flag. That's acceptable at the capstone's scale, and it's written here so nobody assumes stricter scoping.
+A flag belongs to the person, not to one operator. A supervisor sees every flagged account with its claims, and can clear the flag.
 
 **One-time sign-in codes** aren't a table. Each code is a Redis key per email (`login_code:<lower(email)>`) holding the code's hash and a count of failed tries, with a `recovery_login_code_ttl_minutes` (10) expiry. A new code replaces the old one, a correct code deletes the key, and after `recovery_login_code_max_tries` (5) failed tries the key is deleted too. Nothing about a code is kept once it has expired, so there's nothing to purge. A Redis restart only means asking for a new code.
 
@@ -789,7 +789,7 @@ If staff later edit a public field, `public_text` changes, `matched_at` goes bac
 6. Staff approve, reject, or ask for more proof:
    - **Ask for more proof** ("Come back with more proof") is for a claimant staff believe but who is missing a document. Staff pick the missing items from the checklist (`proof_requested`), and the claim stays in `awaiting_staff_decision`, so it doesn't count as an attempt. The collect-by date doesn't move. A claimant who is clearly not the owner is rejected instead, so the limits and flags still apply to them.
    - **Reject** needs a `rejection_reason_code` from the fixed list, which the claimant sees in plain words, and a free-text `decision_reason`, which only staff see. The claim page then names the operator's `help_contact` for a dispute.
-   - **Approve** needs a `decision_reason`, prefilled from the ticked checklist items, and carries the handover details. Approve, reject and "Come back with more proof" each ask staff to confirm before they save. `custody.py` locks the item row and allows approval only when the item is `held` or `unclaimed` and the person approving is staff at its current counter or a supervisor of its operator. On approval, in one transaction:
+   - **Approve** needs a `decision_reason`, prefilled from the ticked checklist items, and carries the handover details. Approve, reject and "Come back with more proof" each ask staff to confirm before they save. `custody.py` locks the item row and allows approval only when the item is `held` or `unclaimed` and the person approving is staff at its current counter or a supervisor. On approval, in one transaction:
    - the item becomes `returned_to_owner` and leaves search
    - the claim records the collector's name, ID type, last 4 digits and the proof checked
    - a `returned_to_owner` custody event is written
@@ -1069,7 +1069,7 @@ All routes are under `/api/v1`, stay thin and return schemas from `app/schemas/`
 
 ### Sessions
 
-Both kinds of account get a random session id in an HTTP-only, `Secure`, `SameSite=Lax` cookie. The session itself is stored in Redis, so logging out, or a supervisor deactivating a staff account, ends it at once. Every request re-checks `is_active` for staff. Staff sessions last 12 hours, and passenger sessions last 30 days.
+Both kinds of account get a random session id in an HTTP-only, `Secure`, `SameSite=Lax` cookie. The session itself is stored in Redis, so logging out, or a supervisor deactivating a staff account, ends it at once. Every request re-checks `is_active` for staff, and that their password is still the one the session started with, so a new password signs them out everywhere. Staff sessions last 12 hours, and passenger sessions last 30 days.
 
 Anonymous visitors get a random device id in a long-lived HTTP-only cookie. Chat limits use the account first, then this device id. Search and item pages are limited by IP address only, because a script drops its cookies and would never reach a limit per device. Mobile networks in India put many phones behind one IP address, and so does station Wi-Fi, so a tight per-IP limit would lock out a whole platform. Per-IP limits are set high and only stop floods. The web server passes the visitor's address on in `X-Forwarded-For`, and the API believes it only from the servers in `FORWARDED_ALLOW_IPS`. An IPv6 visitor is counted by their /64 range. If Redis is down, search works without the limit.
 
@@ -1082,9 +1082,9 @@ The rewrite needs an absolute address for FastAPI that only the Next.js server u
 - **Passengers** get only the fields in each passenger schema. A claimant's view of a claim has its status, the questions, their own answers and what to bring. It never includes verdicts, reasons, scores or the recommendation. A test checks every passenger response against these schemas.
 - **Hidden details** come back only from `GET /found-items/{reference_code}/hidden-details`, which the draft review page calls and the item page calls only when staff press "Show hidden details", and from the staff view of a claim once its answers are in. Each writes an access event, with the claim id when there is one. The ordinary item page doesn't load them, so routine visits (finding a claim, marking an item missing, a walk-in claim) don't fill the misuse list. List routes never include them.
 - **Counter staff** can see everything about items at their own counter: items it holds, and items in transit to or from it. That includes hidden details and photos, because staff review drafts and handle claims. Every view of hidden details or photos is written to `access_events`, and that log is the control. Views made while deciding a claim carry the claim id. The supervisor page lists views outside any claim, per staff member per day, and the supervisor reads it. There's no automatic threshold, because reviewing drafts shows hidden details for every item staff log.
-- **Supervisors** have the same access across every counter of their operator.
-- **Lost report text** is shown to staff in three places only: suggested matches that involve their counter's items, a report they look up by its report code (their own operator's reports only), and a report they filed. Inventory and queue pages never list report text.
-- **Lookups by code** (`/claims/lookup`, `/lost-reports/lookup`) only find records of the staff member's own operator. A claim on another counter's item returns just that counter's name.
+- **Supervisors** have the same access at every counter of every operator.
+- **Lost report text** is shown to staff in three places only: suggested matches that involve their counter's items, a report they look up by its report code (for counter staff, their own operator's reports only), and a report they filed. Inventory and queue pages never list report text.
+- **Lookups by code** (`/claims/lookup`, `/lost-reports/lookup`) only find records of the staff member's own operator, or of any operator for a supervisor. A claim on another counter's item returns just that counter's name.
 - Nobody sees another operator's records.
 
 ### Routes
@@ -1119,6 +1119,7 @@ The rewrite needs an absolute address for FastAPI that only the Next.js server u
 | `GET /claims/lookup?code=` | Staff | Finds a claim by its claim code, ignoring letter case and the dash, within the staff member's operator. Returns the claim id for a claim on an item the staff member can see, only the counter's name for a claim on another counter's item, or not found |
 | `GET /claims/queue`, `POST /claims/{id}/assisted-answers`, `POST /claims/{id}/decide-without-recommendation`, `POST /claims/{id}/request-proof`, `POST /claims/{id}/decision` | Staff | Claim queue, answers typed for a staff-assisted claim only (never into an online claim, section 5.10), skipping slow judging (only in `judging_answers`), asking for more proof (checklist keys only), and approve or reject. A rejection needs a `rejection_reason_code`. An approval carries the handover details (collector name, ID type, last 4 digits, proof checked) in the same request, so the handover and the approval commit together. Typed errors `item_missing` (approval while the item is marked missing) and `item_already_returned` (another approval won the row lock) |
 | `GET /supervisor/overview` | Supervisor | Counts, overdue transfers with their open claim counts, unclaimed items, items missing from their shelf with how long, paused claims, items with two or more staff-assisted claims, assisted claims per staff member and per recorded account, staff-filed reports per staff member, "This isn't mine" counts, flagged accounts, failed notifications, hidden-detail views outside any claim, approvals against the recommendation |
+| `GET /supervisor/staff-accounts`, `POST /supervisor/staff-accounts`, `POST /supervisor/staff-accounts/{id}/new-password` | Supervisor | Lists all staff and counters, creates a counter staff account, and replaces a counter staff password. Passwords are random and appear only in the answer to the request that made them |
 | `POST /supervisor/staff-accounts/{id}/deactivate` | Supervisor | Sets `is_active` to false and ends the account's sessions |
 | `POST /supervisor/public-accounts/{id}/clear-flag` | Supervisor | Clears a flag after review |
 | `GET /service-counters` | Anyone | Counter list and hours |
@@ -1150,7 +1151,7 @@ Every passenger page has the line "This service is free. Staff will never ask yo
 
 ### Staff pages
 
-- `/staff`: the home screen. A large "Log item" button, a lookup box that takes a claim code or a report code, and counts of what needs attention, most urgent first: claims awaiting a decision, drafts to review (with the oldest draft's age, since a draft isn't searchable yet), suggested matches, transfers due and transfers arriving. Each count opens its page. The counts refresh every 30 seconds, which is how "3 drafts ready" appears after logging.
+- `/staff`: the home screen. A large "Log item" button, a lookup box that takes a claim code or a report code, and counts of what needs attention, most urgent first: claims awaiting a decision, drafts to review (with the oldest draft's age, since a draft isn't searchable yet), suggested matches, transfers due and transfers arriving. Each count opens its page. The counts refresh every 30 seconds, which is how "3 drafts ready" appears after logging. Supervisors see the same page without "Log item", plus the staff accounts: add someone, give them a new password, or deactivate them. Deactivating can't be undone in the capstone, and the button says so.
 - `/staff/log`: opens the phone camera. Take up to 3 photos, add optional words, press Save. A tip on the screen says to photograph wallets and ID documents from the outside only and type the contents into the note. If the network drops, the photos stay on screen and the page retries. The reference code appears in large type to write on the tag only after the save succeeds. The next item can start immediately.
 - `/staff/drafts`: drafts ready for review, oldest first. Photos sit on one side, fields on the other, and low-confidence fields, redaction warnings and duplicate-photo warnings are highlighted. Confirm takes one tap when everything is right. Every draft has "Try the description again" and "Void" buttons.
 - `/staff/found-items` and the item page: inventory for the counter, filtered by status and age, with items near their unclaimed date highlighted. The item page lists the item's open claims with masked emails, and has "Can't find it on the shelf" (or "Found it"), "Claim for a walk-in", "Show hidden details" (logged), and "Use the safe question instead" next to each generated question.
@@ -1159,7 +1160,7 @@ Every passenger page has the line "This service is free. Staff will never ask yo
 - `/staff/claims` and `/staff/claims/[id]`: the queue sorted by recommendation and age, with flagged accounts marked. The claim page shows each question with the claimant's answer, the verdict and reason, the proof checklist, any nominated collector, and three actions: approve (which opens the handover form on the same screen), "Come back with more proof" (pick the missing checklist items), and reject (pick a reason from the fixed list and add a staff-only note). Hidden details and photos appear next to the answers once the answers are in. While judging runs, a "Decide without the recommendation" button is available.
 - Item page, "Claim for a walk-in": shows only the questions and answer boxes until staff submit, with an optional email box that sends a one-time code to record the person's account, then prints a slip with the claim code. Staff can also type a nominated collector's name.
 - "Report for a walk-in": the report form, then a printable slip with the report code, the counter's phone number and a date to check back. Report lookups show the report and its released matches.
-- `/staff/supervisor`: the overview for supervisors, covering every counter of their operator (section 19). Deactivating a staff account can't be undone in the capstone, and the button says so.
+- `/staff/supervisor`: the overview for supervisors, covering every counter (section 19).
 
 ### UX rules
 
@@ -1201,7 +1202,7 @@ Every passenger page has the line "This service is free. Staff will never ask yo
 | A walk-in gives someone else's email, and that person sees the owner's answers | Assisted claims never set `claimant_id`, so they never show on any account's `/me` and send no messages. The account is recorded only after a code check |
 | Staff add an email to a staff-filed report that isn't the walk-in's | Staff can't prove the email belongs to the person at the counter: they could read out a code sent to someone else's phone. Accepted, because alerts only link to public item pages, so the account holder learns nothing a search wouldn't show |
 | Someone who knows the owner's email gets their answers typed into the owner's claim | Staff never type answers into an online claim. A person without a working phone gets a new assisted claim (section 5.10) |
-| A model approving a handover | Models have no write tools. Approval is a staff-only route with a required reason, by staff at the item's current counter or a supervisor of its operator |
+| A model approving a handover | Models have no write tools. Approval is a staff-only route with a required reason, by staff at the item's current counter or a supervisor |
 | Two staff acting on one item at once | `custody.py` locks the item row, so the second action sees the new state and fails cleanly |
 | A worker job running twice | Conditional updates and notification dedupe keys (section 6.0) |
 | Sign-in code abuse | Codes are hashed in Redis, expire after 10 minutes, allow 5 tries, and are limited per email, with a high per-IP backstop |
@@ -1362,6 +1363,7 @@ New settings go in `core.config.Settings` and `.env.example`. Every new setting 
 | `recovery_photo_store` | `file:data/photos` | `file:` path or `s3://bucket`. A relative path is resolved from the repo root, not the working folder, because the API and the worker start in different folders. Compose mounts one volume at the same path in both |
 | `recovery_photo_max_px`, `recovery_photo_max_count`, `recovery_photo_max_mb` | 1600, 3, 10 | Upload limits |
 | `recovery_encryption_keys` | none, required (`SecretStr`) | Comma-separated Fernet keys, stored as one string. `crypto.py` splits it on commas, because pydantic-settings would try to parse a list field as JSON. The first encrypts. All of them are tried when decrypting. Kept in the environment, never in the database. CI sets a dummy key |
+| `recovery_supervisor_email`, `recovery_supervisor_password` | example address, no password | The supervisor the seed script creates. It refuses to run without a password of 12 characters or more |
 | `recovery_staff_session_hours`, `recovery_public_session_days` | 12, 30 | Session lengths |
 | `recovery_staff_login_max_tries`, `recovery_staff_login_wait_minutes` | 10, 15 | Wrong staff passwords per username and IP address |
 | `recovery_staff_logins_per_ip_hour` | 100 | Staff sign-ins from one IP address, right or wrong, for any username |
@@ -1413,7 +1415,7 @@ A low-cost hosted setup:
 
 Models run on Groq's free tier and embeddings run inside the API and worker, so there's no paid model API.
 
-A seed script loads operators (with their help contact), counters (with opening hours, location notes and map links), staff accounts and a demo inventory, so every demo starts from a known state.
+A seed script loads operators (with their help contact), counters (with opening hours, location notes and map links), a supervisor and a demo inventory, so every demo starts from a known state.
 
 ## 23. Code layout
 

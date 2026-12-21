@@ -36,6 +36,11 @@ class Settings(BaseSettings):
     recovery_photo_max_mb: int = 10  # per photo, before resizing
     recovery_idempotency_ttl_hours: int = 24  # how long a repeated upload returns the same item
 
+    # The supervisor `make seed` creates, which needs the password. They sign in with the email,
+    # cover every operator and create the counter staff.
+    recovery_supervisor_email: str = "supervisor@example.com"
+    recovery_supervisor_password: SecretStr = SecretStr("")
+
     recovery_staff_session_hours: int = 12
     recovery_staff_login_max_tries: int = 10  # wrong passwords, per username and address
     recovery_staff_login_wait_minutes: int = 15  # from the first wrong one

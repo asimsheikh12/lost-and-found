@@ -1,9 +1,13 @@
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from pwdlib import PasswordHash
+from pydantic import SecretStr
 from sqlalchemy import func, select
 
-from app.seed import new_passwords, seed
+from app import seed as seed_script
+from app.seed import seed, set_supervisor
+from core.config import get_settings
 from core.crypto import decrypt
 from core.db.models import (
     FoundItem,
@@ -15,36 +19,55 @@ from core.db.models import (
 )
 
 
-async def test_seed_loads_the_demo_organisation_once(db_session):
-    passwords = await seed(db_session)
-    assert passwords is not None
+def set_login(monkeypatch, email, password):
+    monkeypatch.setattr(get_settings(), "recovery_supervisor_email", email)
+    monkeypatch.setattr(get_settings(), "recovery_supervisor_password", SecretStr(password))
+
+
+async def test_seed_loads_the_demo_organisation_once(db_session, monkeypatch):
+    set_login(monkeypatch, " Boss@Example.com ", "first-password")
+    assert await seed(db_session) is True
 
     counters = (await db_session.scalars(select(ServiceCounter))).all()
     assert len(counters) == 5
     assert {c.short_code for c in counters if c.is_central_office} == {"KSG-1"}
     assert await db_session.scalar(select(func.count()).select_from(TransitOperator)) == 2
 
-    staff = {s.username: s for s in await db_session.scalars(select(StaffAccount))}
-    assert set(staff) == set(passwords)
-    assert len(staff) == 7  # one per counter and a supervisor per operator
+    # Only the supervisor: they create the counter staff.
+    [boss] = await db_session.scalars(select(StaffAccount))
+    assert (boss.username, boss.role) == ("boss@example.com", "supervisor")
+    assert PasswordHash.recommended().verify("first-password", boss.password_hash)
+
+    assert await seed(db_session) is False  # a second run adds nothing
+    assert await db_session.scalar(select(func.count()).select_from(StaffAccount)) == 1
+
+
+async def test_running_again_changes_the_password_but_never_takes_over_an_account(
+    db_session, monkeypatch
+):
+    set_login(monkeypatch, "boss@example.com", "first-password")
+    await seed(db_session)
+    set_login(monkeypatch, "boss@example.com", "second-password")
+    boss = await set_supervisor(db_session)
+
     hasher = PasswordHash.recommended()
-    assert hasher.verify(passwords["rck.staff"], staff["rck.staff"].password_hash)
-    assert passwords["rck.staff"] not in staff["rck.staff"].password_hash
+    assert hasher.verify("second-password", boss.password_hash)
+    assert not hasher.verify("first-password", boss.password_hash)
 
-    assert await seed(db_session) is None  # a second run adds nothing
-    assert await db_session.scalar(select(func.count()).select_from(StaffAccount)) == 7
+    boss.is_active = False
+    await db_session.flush()
+    with pytest.raises(ValueError, match="deactivated"):
+        await set_supervisor(db_session)
 
 
-async def test_new_passwords_replaces_every_staff_password(db_session):
-    old = await seed(db_session)
-    assert old is not None
-    new = await new_passwords(db_session)
-
-    assert set(new) == set(old)
-    hasher = PasswordHash.recommended()
-    for account in await db_session.scalars(select(StaffAccount)):
-        assert hasher.verify(new[account.username], account.password_hash)
-        assert not hasher.verify(old[account.username], account.password_hash)
+@pytest.mark.parametrize(
+    ("email", "password"), [("boss@example.com", ""), ("boss", "long-enough-password")]
+)
+async def test_the_seed_command_needs_a_real_login(monkeypatch, email, password):
+    set_login(monkeypatch, email, password)
+    monkeypatch.setattr(seed_script, "session_scope", None)  # it stops before the database
+    with pytest.raises(SystemExit, match="RECOVERY_SUPERVISOR_EMAIL"):
+        await seed_script._main()
 
 
 async def test_seed_loads_the_demo_inventory(db_session):

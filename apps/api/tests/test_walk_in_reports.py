@@ -2,6 +2,7 @@
 
 import re
 from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
 import pytest
 from sqlalchemy import func, select, update
@@ -128,6 +129,30 @@ async def test_lookup_shows_released_matches_and_where_they_are(db_session, coun
     assert matches[here_ref]["at_my_counter"] and not matches[here_ref]["staff_locating"]
     assert matches[far_ref]["counter_name"] == "HKS-1 counter"
     assert matches[far_ref]["staff_locating"] and not matches[far_ref]["at_my_counter"]
+
+
+async def test_a_supervisor_picks_the_network_and_can_open_the_report(
+    client,
+    db_session,
+    redis,
+    supervisor,  # noqa: F811
+):
+    other = await elsewhere(db_session)
+    network = str(other.transit_operator_id)
+    await db_session.commit()
+    await act_as(client, db_session, redis, supervisor)
+
+    for choice in (None, str(uuid4())):
+        body = TYPED | {"transit_operator_id": choice}
+        assert (await client.post("/lost-reports/assisted", json=body)).status_code == 404
+
+    body = TYPED | {"transit_operator_id": network}
+    response = await client.post("/lost-reports/assisted", json=body)
+    assert response.status_code == 201
+    report = await db_session.scalar(select(LostReport))
+    assert str(report.transit_operator_id) == network
+    code = response.json()["report_code"]
+    assert (await client.get("/lost-reports/lookup", params={"code": code})).status_code == 200
 
 
 async def test_reports_never_cross_operators(client, db_session, redis, counter_staff, walk_in):
@@ -320,10 +345,14 @@ async def test_the_supervisor_sees_walk_in_reports_alerts_and_failed_emails(
 
     overview = (await client.get("/supervisor/overview")).json()
 
-    assert overview["reports_by_staff"] == [{"username": counter_staff.username, "reports": 1}]
-    assert overview["alerts"] == {"sent": 2, "not_mine": 1}
-    first, second = overview["failed_emails"]
-    assert first["reference_code"] == item.reference_code and first["error"] == "TimeoutError"
+    filed = {row["username"]: row["reports"] for row in overview["reports_by_staff"]}
+    assert filed == {counter_staff.username: 1, other.username: 1}  # both networks
+    assert overview["alerts"] == {"sent": 3, "not_mine": 2}
+    failed = overview["failed_emails"]
+    assert len(failed) == 3
+    [first] = [f for f in failed if f["reference_code"] == item.reference_code]
+    [second] = [f for f in failed if f["message"] == "report_expired"]
+    assert first["error"] == "TimeoutError"
     assert first["email"] == "a***@example.com"
     assert first["code"].replace("-", "") == report.report_code
-    assert second["message"] == "report_expired" and second["reference_code"] is None
+    assert second["reference_code"] is None

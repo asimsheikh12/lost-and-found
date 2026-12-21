@@ -14,7 +14,7 @@ services:         ## start Postgres (pgvector) and Redis
 migrate:          ## apply migrations and checkpointer tables (needs `make services`)
 	cd apps/api && uv run python -m app.migrate
 
-seed:             ## load the demo operators, counters and staff (prints passwords once)
+seed:             ## load the demo data, and set the supervisor from apps/api/.env
 	cd apps/api && uv run python -m app.seed
 
 revision:         ## new migration from model changes: make revision m="add users"

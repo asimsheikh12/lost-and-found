@@ -41,9 +41,10 @@ async def _staff_me(session: AsyncSession, staff: StaffAccount) -> StaffMe:
     operator_name, counter_name = (
         await session.execute(
             select(TransitOperator.name, ServiceCounter.display_name)
-            .select_from(TransitOperator)
-            .outerjoin(ServiceCounter, ServiceCounter.id == staff.service_counter_id)
-            .where(TransitOperator.id == staff.transit_operator_id)
+            .select_from(StaffAccount)
+            .outerjoin(TransitOperator, TransitOperator.id == StaffAccount.transit_operator_id)
+            .outerjoin(ServiceCounter, ServiceCounter.id == StaffAccount.service_counter_id)
+            .where(StaffAccount.id == staff.id)
         )
     ).one()
     return StaffMe(

@@ -415,7 +415,7 @@ async def lookup_claim(
     session: AsyncSession, typed: str, visible: ColumnElement[bool], staff: StaffAccount
 ) -> tuple[uuid.UUID | None, str | None] | None:
     """(claim id, None) for a claim on an item staff can see, (None, counter name) for one on
-    another counter of their operator, None otherwise."""
+    another counter of an operator they cover, None otherwise."""
     row = (
         await session.execute(
             select(Claim.id, ServiceCounter.display_name, visible)
@@ -423,7 +423,7 @@ async def lookup_claim(
             .join(ServiceCounter, ServiceCounter.id == collect_at)
             .where(
                 Claim.claim_code == normalize_code(typed),
-                ServiceCounter.transit_operator_id == staff.transit_operator_id,
+                staff.covers(ServiceCounter.transit_operator_id),
             )
         )
     ).first()
@@ -615,11 +615,11 @@ async def set_report(
     session: AsyncSession,
     claim_id: uuid.UUID,
     visible: ColumnElement[bool],
-    staff: StaffAccount,
     typed: str | None,
 ) -> None:
     """Links the walk-in's open report to their claim by its code, so a handover resolves it, or
-    unlinks it. Never evidence that the item is theirs."""
+    unlinks it. Only a report to the operator that has the item. Never evidence that the item is
+    theirs."""
     claim = await assisted_claim(session, claim_id, visible)
     if claim.status not in OPEN_CLAIM_STATUSES:
         raise ClaimRefused("claim_closed", "This claim is closed.")
@@ -628,7 +628,11 @@ async def set_report(
         report_id = await session.scalar(
             select(LostReport.id).where(
                 LostReport.report_code == normalize_code(typed),
-                LostReport.transit_operator_id == staff.transit_operator_id,
+                LostReport.transit_operator_id
+                == select(ServiceCounter.transit_operator_id)
+                .join(FoundItem, FoundItem.current_service_counter_id == ServiceCounter.id)
+                .where(FoundItem.id == claim.found_item_id)
+                .scalar_subquery(),
                 LostReport.status == "open",
             )
         )

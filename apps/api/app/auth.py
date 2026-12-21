@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import Session, get_redis
 from core.config import get_settings
-from core.db.models import PublicAccount, ServiceCounter, StaffAccount
+from core.db.models import PublicAccount, StaffAccount
 from core.notify.email import send_email
 
 SESSION_COOKIE = "session"
@@ -49,12 +49,26 @@ async def check_staff_password(
     return staff if valid and staff and staff.is_active else None
 
 
+def _password_mark(staff: StaffAccount) -> str:
+    """Changes with the password, so a new password ends the sessions started with the old one."""
+    return hashlib.sha256(staff.password_hash.encode()).hexdigest()[:16]
+
+
+def new_staff_password() -> tuple[str, str]:
+    """A random password and its hash."""
+    password = secrets.token_urlsafe(12)
+    return password, _hasher.hash(password)
+
+
 async def start_session(
     redis: Redis, account: StaffAccount | PublicAccount, lifetime: timedelta
 ) -> str:
     session_id = secrets.token_urlsafe(32)
-    kind = "staff" if isinstance(account, StaffAccount) else "public"
-    await redis.set(_key(session_id), f"{kind}:{account.id}", ex=lifetime)
+    if isinstance(account, StaffAccount):
+        value = f"staff:{account.id}:{_password_mark(account)}"
+    else:
+        value = f"public:{account.id}"
+    await redis.set(_key(session_id), value, ex=lifetime)
     return session_id
 
 
@@ -62,11 +76,14 @@ async def end_session(redis: Redis, session_id: str) -> None:
     await redis.delete(_key(session_id))
 
 
-async def _session_account(redis: Redis, session_id: str | None) -> tuple[str, uuid.UUID | None]:
-    """("staff" or "public", account id) for a live session, or ("", None)."""
+async def _session_account(
+    redis: Redis, session_id: str | None
+) -> tuple[str, uuid.UUID | None, str]:
+    """("staff" or "public", account id, password mark) for a live session, or ("", None, "")."""
     value = await redis.get(_key(session_id)) if session_id else None
-    kind, _, account_id = (value or b"").decode().partition(":")
-    return kind, uuid.UUID(account_id) if account_id else None
+    kind, _, rest = (value or b"").decode().partition(":")
+    account_id, _, mark = rest.partition(":")
+    return kind, uuid.UUID(account_id) if account_id else None, mark
 
 
 async def current_staff(
@@ -74,10 +91,10 @@ async def current_staff(
     session: Session,
     session_id: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
 ) -> StaffAccount:
-    """The signed-in staff member, or 401. Re-checks is_active on every request."""
-    kind, account_id = await _session_account(redis, session_id)
+    """The signed-in staff member, or 401. Re-checks is_active and the password on every request."""
+    kind, account_id, mark = await _session_account(redis, session_id)
     staff = await session.get(StaffAccount, account_id) if kind == "staff" else None
-    if staff is None or not staff.is_active:
+    if staff is None or not staff.is_active or mark != _password_mark(staff):
         raise HTTPException(401, "Sign in to continue.")
     return staff
 
@@ -88,7 +105,7 @@ async def optional_passenger(
     session_id: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
 ) -> PublicAccount | None:
     """The signed-in passenger, or None for anyone else. For public pages."""
-    kind, account_id = await _session_account(redis, session_id)
+    kind, account_id, _ = await _session_account(redis, session_id)
     if kind != "public":
         return None
     return await session.scalar(
@@ -176,14 +193,10 @@ async def check_login_code(redis: Redis, email: str, code: str) -> bool:
 
 
 def on_my_counters(counter_column, staff: StaffAccount) -> ColumnElement[bool]:
-    """Scopes a query to the staff member's counter, or every counter of a supervisor's operator."""
+    """Scopes a query to the staff member's counter, or to every counter for a supervisor."""
     if staff.service_counter_id is not None:
         return counter_column == staff.service_counter_id
-    return counter_column.in_(
-        select(ServiceCounter.id).where(
-            ServiceCounter.transit_operator_id == staff.transit_operator_id
-        )
-    )
+    return counter_column.is_not(None)
 
 
 async def email_code(redis: Redis, email: str, what: str) -> None:

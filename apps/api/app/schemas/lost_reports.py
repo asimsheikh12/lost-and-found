@@ -14,16 +14,23 @@ def _not_in_the_future(day: date) -> date:
     return day
 
 
-class WalkInReport(BaseModel):
-    """What staff type for someone at the counter. The operator is the staff member's own."""
+class _Loss(BaseModel):
+    """What was lost, when and where."""
 
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=1000)]
     lost_on: Annotated[date, AfterValidator(_not_in_the_future)]  # the earliest likely day
     lost_location: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] = ""
 
 
-class ReportIn(WalkInReport):
-    """The same from a passenger, who says which network."""
+class WalkInReport(_Loss):
+    """What staff type for someone at the counter."""
+
+    # Only a supervisor picks the network. For counter staff it's always their own.
+    transit_operator_id: uuid.UUID | None = None
+
+
+class ReportIn(_Loss):
+    """From a passenger, who says which network."""
 
     transit_operator_id: uuid.UUID
     # The assistant's chat this report comes from. Its draft is read here, never from the browser.
