@@ -5,7 +5,7 @@ import { button, input } from "@/components/sign-in-fields";
 import { NewPasswordFields } from "@/components/new-password-fields";
 import { changePasswordAction } from "../actions";
 
-export function PasswordForm({ email, currentLabel }: { email: string; currentLabel: string }) {
+export function PasswordForm({ email }: { email: string }) {
   const [error, action, pending] = useActionState(changePasswordAction, null);
   return (
     <form action={action} className="mt-6 space-y-4">
@@ -17,7 +17,7 @@ export function PasswordForm({ email, currentLabel }: { email: string; currentLa
       {/* Tells the browser's password manager whose password to update. */}
       <input type="hidden" name="username" autoComplete="username" value={email} readOnly />
       <label className="block font-medium">
-        {currentLabel}
+        Current password
         <input name="current" type="password" required autoComplete="current-password" className={input} />
       </label>
       <NewPasswordFields />

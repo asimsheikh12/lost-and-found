@@ -19,7 +19,7 @@ export default async function PasswordPage() {
         {first && "The password we emailed you only works until you choose your own. "}
         Signed in as {staff.username}.
       </p>
-      <PasswordForm email={staff.username} currentLabel={first ? "Password from the email" : "Current password"} />
+      <PasswordForm email={staff.username} />
       <form action={signOutAction} className="mt-4 text-center">
         <button className="underline underline-offset-4">Sign out</button>
       </form>
