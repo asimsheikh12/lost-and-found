@@ -157,7 +157,7 @@ export default async function StaffItemPage({
               Reason (staff only)
               <input name="reason" required maxLength={500} placeholder={item.overdue ? "Never arrived" : "Unclaimed for 3 months"} className={field} />
             </label>
-            <ConfirmButton question="Dispose of this item and close its claims? This can't be undone." className={`${button} mt-3`}>
+            <ConfirmButton danger question="Dispose of this item and close its claims? This can't be undone." className={`${button} mt-3`}>
               Dispose of it
             </ConfirmButton>
           </form>
@@ -177,7 +177,7 @@ export default async function StaffItemPage({
               Reason (staff only)
               <input name="reason" required maxLength={500} placeholder="Logged at two counters" className={field} />
             </label>
-            <ConfirmButton question="Void this record as a duplicate? This can't be undone." className={`${button} mt-3`}>
+            <ConfirmButton danger question="Void this record as a duplicate? This can't be undone." className={`${button} mt-3`}>
               Void as duplicate
             </ConfirmButton>
           </form>

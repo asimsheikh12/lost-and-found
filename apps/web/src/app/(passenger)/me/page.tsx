@@ -168,7 +168,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
             )}
             {(r.status === "open" || r.status === "processing") && (
               <form action={withdrawReportAction.bind(null, r.id)} className="mt-1">
-                <ConfirmButton question={`Withdraw report ${r.report_code}? We'll stop checking new items against it.`} className="text-sm underline">
+                <ConfirmButton danger question={`Withdraw report ${r.report_code}? We'll stop checking new items against it.`} className="text-sm underline">
                   Withdraw
                 </ConfirmButton>
               </form>
@@ -217,7 +217,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
         </p>
       )}
       <form action={deleteAccountAction} className="mt-3">
-        <ConfirmButton question="Delete your account? This can't be undone." className="rounded-lg border border-red-700 px-4 py-2 font-medium text-red-800">
+        <ConfirmButton danger question="Delete your account? This can't be undone." className="rounded-lg border border-red-700 px-4 py-2 font-medium text-red-800">
           Delete my account
         </ConfirmButton>
       </form>

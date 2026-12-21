@@ -35,6 +35,7 @@ export async function StaffAccounts({ me, error }: { me: string; error?: string 
             {member.is_active && member.username !== me && (
               <form action={deactivateAction.bind(null, member.id)}>
                 <ConfirmButton
+                  danger
                   question={`Deactivate ${member.username}? They're signed out at once and there's no way to turn the account back on here.`}
                   className={button}
                 >

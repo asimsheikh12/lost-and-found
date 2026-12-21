@@ -131,7 +131,7 @@ export default async function StaffReportPage({
             </form>
           )}
           <form action={staffWithdrawAction.bind(null, ref)}>
-            <ConfirmButton question={`Withdraw ${report.report_code}? We'll stop checking new items against it.`} className={small}>
+            <ConfirmButton danger question={`Withdraw ${report.report_code}? We'll stop checking new items against it.`} className={small}>
               Withdraw
             </ConfirmButton>
           </form>

@@ -270,7 +270,7 @@ export default async function StaffClaimPage({
               What happened (staff only, never mention hidden details)
               <textarea name="decision_reason" required rows={2} maxLength={500} className={input} />
             </label>
-            <ConfirmButton question="Reject this claim? It can't be reopened." className={secondary}>
+            <ConfirmButton danger question="Reject this claim? It can't be reopened." className={secondary}>
               Reject
             </ConfirmButton>
           </form>
