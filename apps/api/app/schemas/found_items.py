@@ -28,6 +28,7 @@ class HiddenDetailIn(BaseModel):
 class CategoryOut(BaseModel):
     slug: str
     display_name: str
+    min_details_for_likely_owner: int  # fewer hidden details, and no claim can reach it
 
 
 class DraftOut(BaseModel):

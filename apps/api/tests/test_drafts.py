@@ -51,7 +51,8 @@ async def test_drafts_list_shows_hidden_details_and_logs_the_view(client, db_ses
     assert listed["reference_code"] == draft and listed["brand"] == "Wildcraft"
     assert {d["value"] for d in listed["hidden_details"]} == {"Priya Sharma", "a steel tiffin"}
     assert len(listed["photo_ids"]) == 1 and listed["duplicate_of"] is None
-    assert "wallet" in {c["slug"] for c in body["categories"]}
+    need = {c["slug"]: c["min_details_for_likely_owner"] for c in body["categories"]}
+    assert (need["wallet"], need["umbrella"]) == (2, 1)  # so the form can ask for another
     action = await db_session.scalar(select(AccessEvent.action))
     assert action == "viewed_hidden_details_for_review"
 

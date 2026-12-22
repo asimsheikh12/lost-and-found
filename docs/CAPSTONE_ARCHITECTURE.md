@@ -985,7 +985,7 @@ An answer stored with `is_not_sure` is `incorrect`, set in code before anything 
 3. **Recommend.** Code, not the model, turns the verdicts into `answer_score` and `system_recommendation`:
    - each answer earns 1 for correct, 0.5 for partly correct and 0 for incorrect, and answers on `exact` details have weight 2. "Not sure" always has weight 1, because few owners know their serial number, and a wrong number says more than none
    - `answer_score` is the weighted total divided by the highest possible total, so it runs from 0 to 1
-   - `likely_owner`: score of 0.75 or higher, with enough answers `correct`. Enough means the category's `min_details_for_likely_owner` or the number of questions not withdrawn, whichever is lower, so a wallet with one hidden detail can still reach it. `partly_correct` doesn't count here
+   - `likely_owner`: score of 0.75 or higher, with enough answers `correct`. Enough means the category's `min_details_for_likely_owner`, even on an item with fewer questions: a stranger guessed the only detail of a phone, "a scratch on the back", in `make claims`. When staff confirm a draft with fewer hidden details than that, the form asks for another, and they can still confirm without one. `partly_correct` doesn't count here
    - `needs_more_proof`: score from 0.4 up to 0.75, or a high score with too few correct answers
    - `unlikely_owner`: below 0.4
    - `manual_check`: the question set is empty or all its questions were withdrawn, judging failed 3 times, or staff chose to decide without waiting. `answer_score` stays null

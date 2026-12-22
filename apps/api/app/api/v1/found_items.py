@@ -263,7 +263,14 @@ async def list_drafts(staff: CurrentStaff, session: Session, request: Request) -
                 duplicate_of=twin,
             )
         )
-    categories = [CategoryOut(slug=s, display_name=c.display_name) for s, c in CATEGORIES.items()]
+    categories = [
+        CategoryOut(
+            slug=s,
+            display_name=c.display_name,
+            min_details_for_likely_owner=c.min_details_for_likely_owner,
+        )
+        for s, c in CATEGORIES.items()
+    ]
     return DraftList(drafts=drafts, categories=categories)
 
 

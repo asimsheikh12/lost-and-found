@@ -1579,6 +1579,8 @@ export interface components {
             slug: string;
             /** Display Name */
             display_name: string;
+            /** Min Details For Likely Owner */
+            min_details_for_likely_owner: number;
         };
         /**
          * ChatEvent

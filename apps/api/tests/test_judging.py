@@ -34,7 +34,9 @@ NO_SERIAL = [Judged("serial_number", "incorrect", "", is_not_sure=True)]
     [
         ([], 2, (None, "manual_check")),
         (j("correct", "correct"), 2, (1.0, "likely_owner")),
-        (j("correct"), 2, (1.0, "likely_owner")),  # one question: one correct answer is enough
+        # One easy question: a stranger guessed a phone's "scratch on the back" in make claims.
+        (j("correct"), 2, (1.0, "needs_more_proof")),
+        (j("correct"), 1, (1.0, "likely_owner")),  # an umbrella or a bottle needs only one
         (j("correct", "partly_correct"), 1, (0.75, "likely_owner")),
         (j("correct", "partly_correct"), 2, (0.75, "needs_more_proof")),  # too few correct
         (j("correct", "incorrect"), 2, (0.5, "needs_more_proof")),

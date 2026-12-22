@@ -63,14 +63,14 @@ def _plain(text: str) -> str:
 def recommend(judged: list[Judged], min_correct: int) -> tuple[float | None, str]:
     """(answer_score, system_recommendation) for the answers to questions not withdrawn.
     Exact details weigh 2, or 1 for "Not sure": few owners know their serial number, and a wrong
-    one says more than none. likely_owner also needs enough fully correct answers: the
-    category's minimum, or the number of questions if that's lower."""
+    one says more than none. likely_owner also needs the category's number of fully correct
+    answers, even when the item has fewer questions: one common detail is easy to guess."""
     if not judged:
         return None, "manual_check"
     weights = [2 if j.detail_kind in EXACT_KINDS and not j.is_not_sure else 1 for j in judged]
     score = sum(w * _POINTS[j.verdict] for w, j in zip(weights, judged, strict=True)) / sum(weights)
     correct = sum(j.verdict == "correct" for j in judged)
-    if score >= 0.75 and correct >= min(min_correct, len(judged)):
+    if score >= 0.75 and correct >= min_correct:
         return score, "likely_owner"
     if score >= 0.4:
         return score, "needs_more_proof"

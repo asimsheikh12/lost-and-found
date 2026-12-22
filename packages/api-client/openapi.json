@@ -4843,12 +4843,17 @@
           "display_name": {
             "type": "string",
             "title": "Display Name"
+          },
+          "min_details_for_likely_owner": {
+            "type": "integer",
+            "title": "Min Details For Likely Owner"
           }
         },
         "type": "object",
         "required": [
           "slug",
-          "display_name"
+          "display_name",
+          "min_details_for_likely_owner"
         ],
         "title": "CategoryOut"
       },
