@@ -1,5 +1,6 @@
 import type { Schemas } from "@repo/api-client";
 import { Backpack, ChevronRight, Gem, IdCard, KeyRound, Laptop, type LucideIcon, Milk, Package, Shirt, Smartphone, Truck, Umbrella, Wallet } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -27,8 +28,10 @@ export function ItemCard({ item }: { item: Schemas["ItemSummary"] }) {
       <Link href={`/items/${item.reference_code}`} className="group block rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
         <Card className="transition-all group-hover:-translate-y-0.5 group-hover:shadow-lg group-hover:shadow-foreground/5 group-hover:ring-sky-ink/30">
           <CardContent className="flex items-center gap-4">
-            <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-accent text-accent-foreground">
+            <span className={`relative grid shrink-0 place-items-center overflow-hidden rounded-2xl bg-accent text-accent-foreground ${item.has_photo ? "size-20" : "size-12"}`}>
               <Icon className="size-6" />
+              {/* Over the icon, which shows through if staff have just taken the photo down. */}
+              {item.has_photo && <Image src={`/api/items/${item.reference_code}/photo`} alt="" fill unoptimized className="object-cover" />}
             </span>
             <div className="min-w-0 flex-1">
               <p className="font-medium text-base group-hover:text-primary">{item.summary}</p>

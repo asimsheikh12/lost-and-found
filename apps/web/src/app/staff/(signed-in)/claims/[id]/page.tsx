@@ -95,7 +95,7 @@ export default async function StaffClaimPage({
           This account is flagged for review after earlier rejected claims. Check the proof carefully.
         </p>
       )}
-      {claim.nominated_collector_name && (
+      {open && claim.nominated_collector_name && (
         <p className="mt-3">
           Someone else is collecting: <strong>{claim.nominated_collector_name}</strong>. Their photo ID must show this name.
         </p>
@@ -164,13 +164,32 @@ export default async function StaffClaimPage({
       {claim.status === "judging_answers" && (
         <section className={box}>
           <AutoRefresh seconds={10} />
-          <p>Checking the answers. This usually takes under a minute.</p>
+          <p>
+            {claim.check_failing
+              ? "The automatic check isn't working right now. You don't need to wait for it: compare the answers below with the hidden details, then decide from the proof."
+              : "Checking the answers. This usually takes under a minute."}
+          </p>
           <form action={decideWithoutAction.bind(null, claim.id)}>
             <button className={secondary}>The person is here: decide without the recommendation</button>
           </form>
         </section>
       )}
-      {claim.status === "approved" && <p className="mt-6 text-lg">Handed over. {claim.decision_reason}</p>}
+      {claim.status === "approved" && (
+        <section className={box}>
+          <h2 className="text-lg font-semibold">Handed over{claim.collector_name && ` to ${claim.collector_name}`}</h2>
+          <p className="mt-1">This claim is finished.</p>
+          {claim.decision_reason && (
+            <>
+              <h3 className="mt-3 font-medium">Proof staff checked</h3>
+              <ul className="mt-1 list-disc pl-5">
+                {claim.decision_reason.split("; ").map((reason) => (
+                  <li key={reason}>{reason}</li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+      )}
       {claim.status === "rejected" && (
         <p className="mt-6 text-lg">
           Rejected: {claim.rejection_reason}. {claim.decision_reason}
@@ -180,9 +199,15 @@ export default async function StaffClaimPage({
       {claim.answers.length > 0 && (
         <section className={box}>
           <h2 className="text-lg font-semibold">
-            {claim.system_recommendation ? RECOMMENDATION[claim.system_recommendation] : "Not checked yet"}
+            {!open ? "Their answers" : claim.system_recommendation ? RECOMMENDATION[claim.system_recommendation] : "Not checked yet"}
           </h2>
-          <p className="text-sm text-muted-foreground">Advice only. You decide, from the proof.</p>
+          <p className="text-sm text-muted-foreground">
+            {claim.system_recommendation === "manual_check"
+              ? `These answers weren't checked automatically.${open ? " Compare each one with its hidden detail. You decide, from the proof." : ""}`
+              : open
+                ? "Advice only. You decide, from the proof."
+                : claim.system_recommendation && `The automatic check said: ${RECOMMENDATION[claim.system_recommendation]}.`}
+          </p>
           <dl className="mt-3 space-y-3">
             {claim.answers.map((a) => (
               <div key={a.question}>

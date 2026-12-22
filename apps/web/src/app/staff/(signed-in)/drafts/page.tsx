@@ -1,5 +1,4 @@
 import { Banner } from "@/components/banner";
-import Image from "next/image";
 import type { Schemas } from "@repo/api-client";
 import { serverApi } from "@/lib/api";
 import { requireStaff } from "@/lib/staff-session";
@@ -88,15 +87,6 @@ function DraftCard({ draft, categories, error }: { draft: Draft; categories: Cat
       )}
 
       <div className="mt-4 grid gap-4 md:grid-cols-2">
-        <div className="grid grid-cols-3 gap-2 self-start md:grid-cols-2">
-          {draft.photo_ids.map((id, i) => (
-            <div key={id} className="relative aspect-square overflow-hidden rounded-lg bg-muted">
-              {/* Through the /api rewrite: the browser sends the session cookie, and each view is logged. */}
-              <Image src={`/api/found-items/${code}/photos/${id}`} alt={`Photo ${i + 1}`} fill unoptimized className="object-cover" />
-            </div>
-          ))}
-        </div>
-
         <ConfirmForm draft={draft} categories={categories} />
       </div>
 

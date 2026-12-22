@@ -558,6 +558,8 @@ async def staff_claim(
         "proof_requested": [PROOF_LABELS[k] for k in claim.proof_requested or []],
         "rejection_reason": REJECTION_REASONS.get(claim.rejection_reason_code or ""),
         "decision_reason": claim.decision_reason,
+        "collector_name": claim.collector_name,
+        "check_failing": claim.status == "judging_answers" and claim.judging_failed_attempts > 0,
     }
     return claim, item, view
 

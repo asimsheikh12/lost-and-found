@@ -21,6 +21,7 @@ from core.lostfound import custody
 from core.lostfound.categories import CATEGORIES
 from core.lostfound.guards import leaks
 from core.prompts import load_prompt
+from core.tracing import private_step
 
 log = logging.getLogger(__name__)
 
@@ -53,8 +54,10 @@ class _LeakCheck(BaseModel):
 async def _ask[T: BaseModel](prompt: str, text: str, schema: type[T]) -> T:
     # temperature 0: the same item should get the same questions and verdicts
     model = get_chat_model().bind(response_format={"type": "json_object"}, temperature=0)
-    reply = await model.ainvoke([SystemMessage(load_prompt(prompt)), HumanMessage(text)])
-    return schema.model_validate_json(reply.text)
+    with private_step(prompt.replace("_", "-"), "generation") as record:
+        reply = await model.ainvoke([SystemMessage(load_prompt(prompt)), HumanMessage(text)])
+        record(reply)
+        return schema.model_validate_json(reply.text)
 
 
 async def write_questions(
@@ -111,8 +114,9 @@ async def prepare_verification_questions(
     )
     chosen = most_specific(rows)
     details = [(d.detail_kind, decrypt(d.value_encrypted)) for d in chosen if d.value_encrypted]
-    written = await write_questions(
-        item.category_slug or "other", item.public_summary or "", details
-    )
+    with private_step("prepare-questions", item_id=str(item_id)):
+        written = await write_questions(
+            item.category_slug or "other", item.public_summary or "", details
+        )
     questions = [(d.id, q, source) for d, (q, source) in zip(chosen, written, strict=True)]
     return await custody.publish_question_set(session, item_id, version, questions)

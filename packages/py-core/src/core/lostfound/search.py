@@ -1,7 +1,8 @@
 """Public search and item lookups (section 8).
 
 Everything here returns safe summaries built from an allow-list of public columns, so a
-passenger never receives hidden details, photos, staff notes or internal ids.
+passenger never receives hidden details, staff notes or internal ids, and only a photo that staff
+chose to show.
 """
 
 import asyncio
@@ -18,6 +19,7 @@ from sqlalchemy.orm import aliased
 from core.config import get_settings
 from core.db.models import (
     FoundItem,
+    FoundItemPhoto,
     LostReport,
     MatchCandidate,
     PublicAccount,
@@ -81,6 +83,7 @@ def summary(
         "open_status": open_status(counter.opening_hours, now),
         "location_note": counter.location_note,
         "map_url": counter.map_url,
+        "has_photo": item.public_photo_id is not None,
     }
 
 
@@ -179,6 +182,15 @@ async def search_items(
         )
     }
     return [summary(*rows[i], now) for i in best if i in rows]
+
+
+async def public_photo_key(session: AsyncSession, reference_code: str) -> str | None:
+    """Where the photo staff chose for passengers is stored, while the item is searchable."""
+    return await session.scalar(
+        select(FoundItemPhoto.storage_key)
+        .join(FoundItem, FoundItem.public_photo_id == FoundItemPhoto.id)
+        .where(searchable(), FoundItem.reference_code == reference_code)
+    )
 
 
 async def get_public_item(

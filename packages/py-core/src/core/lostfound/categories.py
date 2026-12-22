@@ -74,12 +74,15 @@ class Category:
     question_templates: Mapping[str, str] = MappingProxyType(_DEFAULT_TEMPLATES)
     min_details_for_likely_owner: int = 2
     photo_retention_days: int | None = None  # None: the operator's period applies
+    # False where a photo gives away what owners are asked, or shows personal data.
+    photo_can_be_public: bool = True
 
 
 CATEGORIES: Mapping[str, Category] = MappingProxyType(
     {
         "phone": Category(
             display_name="Phone or tablet",
+            photo_can_be_public=False,
             proof_checklist=(
                 ("unlocked_in_front_of_staff", "Unlock it in front of staff"),
                 ("imei_from_box_or_carrier", "Show the IMEI from the box or carrier"),
@@ -98,6 +101,7 @@ CATEGORIES: Mapping[str, Category] = MappingProxyType(
         ),
         "wallet": Category(
             display_name="Wallet or purse",
+            photo_can_be_public=False,
             proof_checklist=(
                 ("photo_id_matches_card_inside", "Photo ID whose name matches a card inside"),
             ),
@@ -124,6 +128,7 @@ CATEGORIES: Mapping[str, Category] = MappingProxyType(
         ),
         "id_document": Category(
             display_name="ID document",
+            photo_can_be_public=False,
             proof_checklist=(
                 (
                     "collector_id_matches_document",
@@ -143,6 +148,7 @@ CATEGORIES: Mapping[str, Category] = MappingProxyType(
         ),
         "laptop": Category(
             display_name="Laptop",
+            photo_can_be_public=False,
             proof_checklist=(("logged_in_in_front_of_staff", "Log in in front of staff"),),
             next_steps=(
                 "Change the passwords of accounts you were signed in to on the laptop.",

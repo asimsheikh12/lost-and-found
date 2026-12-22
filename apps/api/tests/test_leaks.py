@@ -38,6 +38,7 @@ PASSENGER_ROUTES = {
     "/search",
     "/service-counters",
     "/items/{reference_code}",
+    "/items/{reference_code}/photo",
     "/auth/public/me",
     "/claims/mine",
     "/claims/{claim_id}",
@@ -134,7 +135,8 @@ async def test_no_route_shows_a_passenger_a_hidden_detail(
         opened = await open_everything(client, marked)
         assert opened <= PASSENGER_ROUTES
         if ending == "still open" and who == claimant:
-            assert opened == PASSENGER_ROUTES  # so the check above wasn't empty
+            # So the check above wasn't empty. Staff chose no photo here (see test_public_photo.py).
+            assert opened == PASSENGER_ROUTES - {"/items/{reference_code}/photo"}
         assert ("/claims/{claim_id}" in opened) == (who == claimant)
 
     # Nor in the log, in a message, or readable in a copy of the database.

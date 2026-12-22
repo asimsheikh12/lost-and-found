@@ -1,17 +1,19 @@
+import asyncio
 import uuid
 from datetime import UTC, date, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import select
 
 from app.auth import OptionalPassenger
 from app.deps import Session
-from app.limits import limit_lookups
+from app.limits import limit_lookups, limit_photos
 from app.schemas.items import ItemPage, ItemSummary, ServiceCounterOut
 from core.db.models import ServiceCounter, TransitOperator
 from core.lostfound.hours import open_status
-from core.lostfound.search import get_public_item, narrowed, search_items
+from core.lostfound.photos import read_photo, small_copy
+from core.lostfound.search import get_public_item, narrowed, public_photo_key, search_items
 
 router = APIRouter(tags=["items"])
 
@@ -51,6 +53,27 @@ async def get_item(session: Session, reference_code: str, viewer: OptionalPassen
     if item is None:
         raise HTTPException(404, "This item is no longer available.")
     return item
+
+
+@router.get(
+    "/items/{reference_code}/photo",
+    response_class=Response,
+    responses={
+        200: {"content": {"image/jpeg": {}}},
+        404: {"description": "Staff show no photo of it, or it isn't searchable"},
+        429: {"description": "Too many photos from this address"},
+    },
+    dependencies=[Depends(limit_photos)],
+)
+async def get_item_photo(session: Session, reference_code: str) -> Response:
+    """A small copy of the photo staff chose to show. The full photo stays with staff."""
+    key = await public_photo_key(session, reference_code)
+    if key is None:
+        raise HTTPException(404, "There's no photo of this item.")
+    photo = await asyncio.to_thread(small_copy, await read_photo(key))
+    # Kept only briefly, so a photo staff take down is gone within minutes.
+    headers = {"Cache-Control": "private, max-age=300"}
+    return Response(photo, media_type="image/jpeg", headers=headers)
 
 
 @router.get("/service-counters", response_model=list[ServiceCounterOut])

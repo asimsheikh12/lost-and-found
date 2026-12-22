@@ -251,6 +251,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/items/{reference_code}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Item Photo
+         * @description A small copy of the photo staff chose to show. The full photo stays with staff.
+         */
+        get: operations["items-get_item_photo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/service-counters": {
         parameters: {
             query?: never;
@@ -346,7 +366,7 @@ export interface paths {
         };
         /**
          * Get Photo
-         * @description One photo of an item on my counters. Every view is logged.
+         * @description One photo of an item on my counters or on its way to them. Every view is logged.
          */
         get: operations["staff-get_photo"];
         put?: never;
@@ -431,6 +451,26 @@ export interface paths {
          */
         get: operations["staff-get_staff_item"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/found-items/{reference_code}/public-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Public Photo
+         * @description Changes which photo passengers see, or takes it down.
+         */
+        put: operations["staff-set_public_photo"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1581,6 +1621,8 @@ export interface components {
             display_name: string;
             /** Min Details For Likely Owner */
             min_details_for_likely_owner: number;
+            /** Photo Can Be Public */
+            photo_can_be_public: boolean;
         };
         /**
          * ChatEvent
@@ -1701,6 +1743,8 @@ export interface components {
             shelf_location?: string | null;
             /** Hidden Details */
             hidden_details: components["schemas"]["HiddenDetailIn"][];
+            /** Public Photo Id */
+            public_photo_id?: string | null;
         };
         /** Conversation */
         Conversation: {
@@ -1948,6 +1992,11 @@ export interface components {
             location_note: string;
             /** Map Url */
             map_url: string | null;
+            /**
+             * Has Photo
+             * @default false
+             */
+            has_photo: boolean;
             /** Your Match */
             your_match: ("possible" | "not_mine") | null;
             /** Staff Locating */
@@ -1971,7 +2020,7 @@ export interface components {
         };
         /**
          * ItemSummary
-         * @description A found item as passengers see it. Only public fields: never hidden details or photos.
+         * @description A found item as passengers see it. Only public fields: never hidden details.
          */
         ItemSummary: {
             /** Reference Code */
@@ -1995,6 +2044,11 @@ export interface components {
             location_note: string;
             /** Map Url */
             map_url: string | null;
+            /**
+             * Has Photo
+             * @default false
+             */
+            has_photo: boolean;
         };
         /** LinkReport */
         LinkReport: {
@@ -2204,6 +2258,11 @@ export interface components {
             /** Label */
             label: string;
         };
+        /** PublicPhoto */
+        PublicPhoto: {
+            /** Photo Id */
+            photo_id: string | null;
+        };
         /** QuestionToAsk */
         QuestionToAsk: {
             /**
@@ -2366,6 +2425,11 @@ export interface components {
             location_note: string;
             /** Map Url */
             map_url: string | null;
+            /**
+             * Has Photo
+             * @default false
+             */
+            has_photo: boolean;
             /** Staff Locating */
             staff_locating: boolean;
             /** Delayed */
@@ -2492,6 +2556,10 @@ export interface components {
             rejection_reason: string | null;
             /** Decision Reason */
             decision_reason: string | null;
+            /** Collector Name */
+            collector_name: string | null;
+            /** Check Failing */
+            check_failing: boolean;
         };
         /** StaffForgotPassword */
         StaffForgotPassword: {
@@ -2524,6 +2592,12 @@ export interface components {
             summary: string | null;
             /** Category Slug */
             category_slug: string | null;
+            /** Photo Ids */
+            photo_ids: string[];
+            /** Public Photo Id */
+            public_photo_id: string | null;
+            /** Photo Can Be Public */
+            photo_can_be_public: boolean;
             /** Status */
             status: string;
             /** Shelf Location */
@@ -3291,6 +3365,51 @@ export interface operations {
             };
         };
     };
+    "items-get_item_photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description Staff show no photo of it, or it isn't searchable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too many photos from this address */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     "items-service_counters": {
         parameters: {
             query?: never;
@@ -3607,6 +3726,48 @@ export interface operations {
             };
             /** @description No such item at your counter */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "staff-set_public_photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference_code: string;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicPhoto"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The item isn't in a state that allows this */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -14,7 +14,7 @@ const STATUS: Record<string, string> = {
   awaiting_answers: "Answer the questions",
   judging_answers: "Checking your answers",
   awaiting_staff_decision: "Go to the counter",
-  approved: "Returned to you",
+  approved: "Returned",
   rejected: "Not approved",
   withdrawn: "Withdrawn",
   expired_unanswered: "Closed, questions not answered",

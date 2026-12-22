@@ -1,7 +1,7 @@
 """The private photo store and upload handling (CAPSTONE_ARCHITECTURE.md section 7).
 
-Photos are staff-only: the store hands out opaque keys, never URLs, and staff pages read photos
-through an API route that checks access.
+The store hands out opaque keys, never URLs, and staff pages read photos through an API route that
+checks access. Passengers only get a small copy of a photo staff chose to show.
 """
 
 import asyncio
@@ -17,6 +17,7 @@ from core.config import get_settings
 
 # The API and the worker start in different folders, so a relative store path means the repo root.
 REPO_ROOT = Path(__file__).resolve().parents[5]
+PUBLIC_PX = 480
 _KEY = re.compile(r"[0-9a-f]{32}\.jpg")
 # Pillow refuses images over twice this (60 MP): above a 50 MP phone photo, far below the
 # 170 MP a crafted 10 MB PNG can hold. Between 30 and 60 MP it only warns.
@@ -34,6 +35,16 @@ def prepare_photo(upload: bytes) -> tuple[str, bytes]:
     out = BytesIO()
     image.save(out, "JPEG", quality=85)
     return hashlib.sha256(upload).hexdigest(), out.getvalue()
+
+
+def small_copy(photo: bytes) -> bytes:
+    """The size passengers get: enough to recognise an item, too small to read fine print.
+    CPU-bound, like prepare_photo."""
+    image = Image.open(BytesIO(photo))
+    image.thumbnail((PUBLIC_PX, PUBLIC_PX))
+    out = BytesIO()
+    image.save(out, "JPEG", quality=80)
+    return out.getvalue()
 
 
 def _root() -> Path:

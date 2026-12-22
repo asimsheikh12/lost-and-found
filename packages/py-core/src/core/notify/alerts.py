@@ -7,7 +7,7 @@ filled with public fields only, so a message can't leak a hidden detail.
 
 import logging
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any
 
@@ -43,6 +43,7 @@ class Message:
     title: str
     body: str
     link: str  # a path on the website
+    details: dict[str, str] = field(default_factory=dict)  # a box in the email
 
 
 def closed_reason(reason: str, disposal_method: str | None) -> str:
@@ -60,30 +61,39 @@ def closed_reason(reason: str, disposal_method: str | None) -> str:
 
 
 def _claim_update(d: dict[str, Any]) -> Message:
-    code, what, link = d["claim_code"], d["summary"], f"/claims/{d['claim_id']}"
+    message = _claim_news(d)
+    # Apart from the sentences: a summary is often two sentences of its own.
+    message.details = {"Item": d["summary"], "Claim code": d["claim_code"]}
+    return message
+
+
+def _claim_news(d: dict[str, Any]) -> Message:
+    code, link = d["claim_code"], f"/claims/{d['claim_id']}"
     ask = f"If you think this is wrong, contact the operator: {d['help_contact']}."
     match d["status"]:
         case "awaiting_staff_decision":
             body = {
-                "on_shelf": f"{what} is at {d['counter_name']}. Show staff claim code {code}, your "
-                "photo ID and your proof. They check it and decide.",
-                "in_transit": f"{what} is on its way to {d['counter_name']}. Please don't travel "
-                "yet. We'll tell you when it arrives.",
-                "missing": f"Staff at {d['counter_name']} are locating this item: {what}. Please "
+                "on_shelf": f"The item is at {d['counter_name']}. Show staff claim code {code}, "
+                "your photo ID and your proof. They check it and decide.",
+                "in_transit": f"The item is on its way to {d['counter_name']}. Please don't "
+                "travel yet. We'll tell you when it arrives.",
+                "missing": f"Staff at {d['counter_name']} are locating the item. Please "
                 "don't travel yet. We'll tell you when it's ready.",
             }[d["item_is"]]
             return Message(f"Your answers are in for claim {code}", body, link)
         case "approved":
+            by = " by the person you named" if d.get("collected_by_other") else ""
             return Message(
-                f"Handed over: claim {code}",
-                f"{what} was handed over on your claim. If you didn't collect it or send someone, "
-                f"contact the operator: {d['help_contact']}.",
+                "Your item has been returned",
+                f"It was collected from {d['counter_name']}{by}. This claim is finished and you "
+                "don't need to do anything else. If this wasn't you or someone you sent, contact "
+                f"the operator straight away: {d['help_contact']}.",
                 link,
             )
         case "rejected":
             return Message(
                 f"Claim {code} wasn't approved",
-                f"{what}. {REJECTION_REASONS[d['rejection_reason_code']]} {ask}",
+                f"{REJECTION_REASONS[d['rejection_reason_code']]} {ask}",
                 link,
             )
         case "expired_unanswered" | "expired_no_show":
@@ -92,9 +102,7 @@ def _claim_update(d: dict[str, Any]) -> Message:
                 if d["status"] == "expired_unanswered"
                 else "nobody came to collect the item"
             )
-            return Message(
-                f"Claim {code} has closed", f"{what}. It closed because {why} in time.", link
-            )
+            return Message(f"Claim {code} has closed", f"It closed because {why} in time.", link)
         case "closed_item_unavailable":
             why = closed_reason(d["reason"], d["disposal_method"])
             if d["reason"] == "voided_duplicate":
@@ -102,7 +110,7 @@ def _claim_update(d: dict[str, Any]) -> Message:
                 why += f" See {d['same_item']} and claim it there."
             if d["reason"] != "collected_at_counter":
                 why += f" {ask}"
-            return Message(f"Claim {code} has closed", f"{what}. {why}", link)
+            return Message(f"Claim {code} has closed", why, link)
     raise ValueError(f"no wording for a claim that's {d['status']}")
 
 
@@ -164,6 +172,8 @@ def _report_expired(d: dict[str, Any]) -> Message:
 
 
 def render(template: str, data: dict[str, Any]) -> Message:
+    if data.get("summary"):  # the wording adds its own full stop
+        data = data | {"summary": data["summary"].rstrip(". ")}
     match template:
         case "match_found":
             # Messages from before networks were compared have no counter.
@@ -277,7 +287,7 @@ async def send_due_emails(session: AsyncSession) -> int:
             continue
         text = render(message.message_template, message.template_data)
         url = get_settings().recovery_web_url.rstrip("/") + text.link
-        letter = Letter(text.title, text.body, FOOTER, button=("See the details", url))
+        letter = Letter(text.title, text.body, FOOTER, text.details, ("See the details", url))
         try:
             await send_email(email, text.title, letter)
         except Exception as e:  # mail server down, slow, not set up, or refusing the address
@@ -305,11 +315,16 @@ async def alerts_of(session: AsyncSession, account: PublicAccount) -> list[dict[
     return [
         {
             "id": row.id,
-            **vars(render(row.message_template, row.template_data)),
+            "title": message.title,
+            "body": f"{message.body} Item: {message.details['Item']}."
+            if message.details
+            else message.body,
+            "link": message.link,
             "created_at": row.created_at,
             "is_read": row.read_at is not None,
         }
         for row in rows
+        if (message := render(row.message_template, row.template_data))
     ]
 
 

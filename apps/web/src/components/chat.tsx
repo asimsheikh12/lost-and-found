@@ -32,6 +32,7 @@ export function Chat({ networks, signedIn }: { networks: [id: string, name: stri
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const busyRef = useRef(false);
   const textRef = useRef<HTMLInputElement>(null);
   const log = useRef<HTMLUListElement>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -78,7 +79,8 @@ export function Chat({ networks, signedIn }: { networks: [id: string, name: stri
 
   /** With `again`, for a message the model couldn't answer. The API picks up where it stopped. */
   async function ask(message: string, again = false) {
-    if (busy) return;
+    if (busyRef.current) return;
+    busyRef.current = true;
     let unanswered = failed; // what a failure from here on leaves
     setBusy(true);
     setError("");
@@ -124,6 +126,7 @@ export function Chat({ networks, signedIn }: { networks: [id: string, name: stri
       setFailed(unanswered);
       setError("We couldn't reach the assistant. Try again, or use the form.");
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   }

@@ -8,7 +8,7 @@ from tests import factories
 
 PUBLIC_FIELDS = {
     "reference_code", "summary", "category_slug", "handed_in_at", "counter_name",
-    "in_transit", "open_status", "location_note", "map_url",
+    "in_transit", "open_status", "location_note", "map_url", "has_photo",
 }  # fmt: skip
 
 

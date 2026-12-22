@@ -4,6 +4,10 @@ with inline styles. The colours are the website's (globals.css)."""
 from dataclasses import dataclass, field
 from html import escape
 
+_WORDS = "font-size:16px;line-height:24px"
+# Codes and passwords: easy to tell letters apart and to copy.
+_CODE = "font-family:Menlo,Consolas,monospace;font-size:18px;font-weight:bold;word-break:break-all"
+
 
 @dataclass
 class Letter:
@@ -30,8 +34,8 @@ class Letter:
         if self.details:
             rows = "".join(
                 f'<p style="margin:0;font-size:13px;color:#55606e">{escape(label)}</p>'
-                '<p style="margin:2px 0 14px;font-family:Menlo,Consolas,monospace;font-size:18px;'
-                f'font-weight:bold;word-break:break-all">{_value(value)}</p>'
+                f'<p style="margin:2px 0 14px;{_WORDS if " " in value else _CODE}">'
+                f"{_value(value)}</p>"
                 for label, value in self.details.items()
             )
             details = (

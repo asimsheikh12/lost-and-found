@@ -100,6 +100,20 @@ async def value(db_session, column, row_id):
     return await db_session.scalar(select(column).where(column.class_.id == row_id))
 
 
+async def test_a_handover_to_someone_else_says_so(db_session, world, inbox):
+    item = await world.item()
+    item.public_summary = "Black backpack with a zip pocket. No brand logo."
+    claim = await make_claim(db_session, item, "winner@example.com")
+    claim.nominated_collector_name = "Asha Rao"
+
+    await world.approve(claim.id)
+
+    [(_, told)] = await inbox("winner@example.com")
+    assert "by the person you named" in told.body and "Asha" not in told.body
+    # On its own line, not run into a sentence.
+    assert told.details["Item"] == "Black backpack with a zip pocket. No brand logo"
+
+
 async def test_a_handover_tells_the_winner_the_others_and_alerted_reporters(
     db_session, world, inbox
 ):
@@ -113,7 +127,8 @@ async def test_a_handover_tells_the_winner_the_others_and_alerted_reporters(
     await world.approve(winner.id)
 
     [(template, told)] = await inbox("winner@example.com")
-    assert template == "claim_update" and told.title.startswith("Handed over")
+    assert template == "claim_update" and told.title.startswith("Your item has been returned")
+    assert "the person you named" not in told.body
     assert "155370" in told.body  # for someone whose claim was collected by a stranger
     [(template, told)] = await inbox("loser@example.com")  # not match_closed as well
     assert template == "claim_update" and told.link == f"/claims/{loser.id}"

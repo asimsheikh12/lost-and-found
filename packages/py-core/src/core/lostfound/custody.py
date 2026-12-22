@@ -150,6 +150,7 @@ async def confirm_draft(
     staff: StaffAccount,
     fields: dict[str, Any],
     hidden_details: list[tuple[str, str]],
+    public_photo_id: uuid.UUID | None = None,
 ) -> None:
     """awaiting_review -> held: the item becomes searchable. Clears the intake note, whose
     details now live in hidden details, and starts a new question set version."""
@@ -166,7 +167,24 @@ async def confirm_draft(
         FoundItemHiddenDetail(found_item_id=item.id, detail_kind=kind, value_encrypted=encrypt(v))
         for kind, v in hidden_details
     )
+    await set_public_photo(session, item, public_photo_id)
     await session.flush()
+
+
+async def set_public_photo(
+    session: AsyncSession, item: FoundItem, photo_id: uuid.UUID | None
+) -> None:
+    """Shows passengers this one photo of the item, or none."""
+    _require(item, ("held", "unclaimed", "in_transit"), "This item isn't in search.")
+    if photo_id and not CATEGORIES[item.category_slug or "other"].photo_can_be_public:
+        raise TransitionRefused("Photos of this category stay hidden from passengers.")
+    if photo_id and not await session.scalar(
+        select(FoundItemPhoto.id).where(
+            FoundItemPhoto.id == photo_id, FoundItemPhoto.found_item_id == item.id
+        )
+    ):
+        raise TransitionRefused("That photo isn't of this item.")
+    item.public_photo_id = photo_id
 
 
 def _new_question_set(item: FoundItem) -> None:
@@ -409,9 +427,11 @@ async def cancel_transfer(
 async def _leave(session: AsyncSession, item: FoundItem) -> None:
     """The item reached returned_to_owner, disposed or voided (section 5.7): its other open
     claims and its open matches close, a claims pause lifts, the missing mark clears (a CHECK
-    allows it only on a shelf), and its photos are deleted after the operator's retention period
-    or the category's, whichever is shorter. The claimants and the alerted reporters are told."""
+    allows it only on a shelf), passengers stop seeing its photo, and its photos are deleted after
+    the operator's retention period or the category's, whichever is shorter. The claimants and the
+    alerted reporters are told."""
     item.claims_paused_at = None
+    item.public_photo_id = None
     item.missing_from_shelf_at = None
     claims = await session.scalars(
         update(Claim)

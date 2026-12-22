@@ -18,7 +18,7 @@ packages/
       config.py       settings from env (pydantic-settings)
       llm.py          chat model and embeddings, built from "provider:model" strings
       prompts/        prompt files (.md), loaded by name
-      tracing.py      Langfuse callbacks, on when the keys are set
+      tracing.py      Langfuse traces, on when the keys are set
       db/             SQLAlchemy models, async engine and sessions
   api-client/   TS client generated from the FastAPI OpenAPI schema
   tsconfig/     shared TypeScript configs
@@ -53,7 +53,7 @@ Everything is set through environment variables; `.env.example` has the ones you
 | `DATABASE_URL` | local Postgres | One Postgres for app tables, vectors (pgvector) and the optional checkpointer. Keep the `postgresql+psycopg://` prefix |
 | `REDIS_URL` | local Redis | Job queue between api and worker |
 | `CHECKPOINTER` | `memory` | For the report assistant's conversations, once it exists. Set to `postgres` to keep them across restarts |
-| `LANGFUSE_*` | off | Set the public and secret keys to trace runs in Langfuse. `trace_metadata()` in `core/tracing.py` groups a run into a Langfuse session. `LANGFUSE_BASE_URL` points at a self-hosted or EU/US instance, and `LANGFUSE_ENVIRONMENT` keeps dev and prod traces apart |
+| `LANGFUSE_*` | off | Set the public and secret keys, for the API and the worker, to trace model calls in Langfuse. The assistant and report extraction are traced in full, with email addresses and long numbers masked. Steps that see photos or hidden details send timings and token counts only: wrap a new one in `private_step()` from `core/tracing.py`. `LANGFUSE_BASE_URL` points at a self-hosted or EU/US instance, and `LANGFUSE_ENVIRONMENT` keeps dev and prod traces apart |
 
 Switching providers means changing `CHAT_MODEL` and installing that provider's package (`uv add --package py-core langchain-google-genai`, for example).
 

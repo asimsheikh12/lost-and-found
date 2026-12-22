@@ -54,7 +54,9 @@ async def claimant_view(db_session, claim_id):
 
 async def photo_delete_at(db_session, ref):
     return await db_session.scalar(
-        select(FoundItemPhoto.delete_at).join(FoundItem).where(FoundItem.reference_code == ref)
+        select(FoundItemPhoto.delete_at)
+        .join(FoundItem, FoundItem.id == FoundItemPhoto.found_item_id)
+        .where(FoundItem.reference_code == ref)
     )
 
 

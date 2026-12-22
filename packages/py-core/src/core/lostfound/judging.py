@@ -30,6 +30,7 @@ from core.lostfound.categories import CATEGORIES
 from core.lostfound.guards import as_data
 from core.lostfound.intake import TryAgainLater
 from core.prompts import load_prompt
+from core.tracing import private_step
 
 log = logging.getLogger(__name__)
 
@@ -83,16 +84,18 @@ async def _ask_model(sets: list[tuple[str, str, str]]) -> list[_Judged]:
         f"{i}. Question: {q}\n   True detail: {truth}\n   Claimant's answer: {as_data('answer', a)}"
         for i, (q, truth, a) in enumerate(sets, 1)
     )
-    reply = await model.ainvoke(
-        [
-            SystemMessage(load_prompt("verify_judge_answer")),
-            HumanMessage(f"Number of sets: {len(sets)}\n{listed}"),
-        ]
-    )
-    verdicts = _Verdicts.model_validate_json(reply.text).verdicts
-    if len(verdicts) != len(sets):
-        raise ValueError("one verdict per answer expected")
-    return verdicts
+    with private_step("judge-answers", "generation") as record:
+        reply = await model.ainvoke(
+            [
+                SystemMessage(load_prompt("verify_judge_answer")),
+                HumanMessage(f"Number of sets: {len(sets)}\n{listed}"),
+            ]
+        )
+        record(reply)
+        verdicts = _Verdicts.model_validate_json(reply.text).verdicts
+        if len(verdicts) != len(sets):
+            raise ValueError("one verdict per answer expected")
+        return verdicts
 
 
 async def judge_claim_answers(session: AsyncSession, claim_id: uuid.UUID) -> None:
@@ -143,7 +146,10 @@ async def judge_claim_answers(session: AsyncSession, claim_id: uuid.UUID) -> Non
             to_model.append((answer, detail.detail_kind, (question.question_text, truth, given)))
 
     try:
-        verdicts = await _ask_model([s for _, _, s in to_model]) if to_model else []
+        verdicts = []
+        if to_model:
+            with private_step("judge-claim", claim_id=str(claim_id)):
+                verdicts = await _ask_model([s for _, _, s in to_model])
     except Exception as e:  # timeout, rate limit, invalid answer
         log.warning("judging failed for %s: %s", claim_id, type(e).__name__)  # no content
         attempts = claim.judging_failed_attempts + 1

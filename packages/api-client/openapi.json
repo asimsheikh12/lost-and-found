@@ -635,6 +635,51 @@
         }
       }
     },
+    "/items/{reference_code}/photo": {
+      "get": {
+        "tags": [
+          "items"
+        ],
+        "summary": "Get Item Photo",
+        "description": "A small copy of the photo staff chose to show. The full photo stays with staff.",
+        "operationId": "items-get_item_photo",
+        "parameters": [
+          {
+            "name": "reference_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Reference Code"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/jpeg": {}
+            }
+          },
+          "404": {
+            "description": "Staff show no photo of it, or it isn't searchable"
+          },
+          "429": {
+            "description": "Too many photos from this address"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/service-counters": {
       "get": {
         "tags": [
@@ -893,7 +938,7 @@
           "staff"
         ],
         "summary": "Get Photo",
-        "description": "One photo of an item on my counters. Every view is logged.",
+        "description": "One photo of an item on my counters or on its way to them. Every view is logged.",
         "operationId": "staff-get_photo",
         "parameters": [
           {
@@ -1176,6 +1221,71 @@
           },
           "404": {
             "description": "No such item at your counter"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/found-items/{reference_code}/public-photo": {
+      "put": {
+        "tags": [
+          "staff"
+        ],
+        "summary": "Set Public Photo",
+        "description": "Changes which photo passengers see, or takes it down.",
+        "operationId": "staff-set_public_photo",
+        "parameters": [
+          {
+            "name": "reference_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Reference Code"
+            }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicPhoto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "The item isn't in a state that allows this"
           },
           "422": {
             "description": "Validation Error",
@@ -4847,13 +4957,18 @@
           "min_details_for_likely_owner": {
             "type": "integer",
             "title": "Min Details For Likely Owner"
+          },
+          "photo_can_be_public": {
+            "type": "boolean",
+            "title": "Photo Can Be Public"
           }
         },
         "type": "object",
         "required": [
           "slug",
           "display_name",
-          "min_details_for_likely_owner"
+          "min_details_for_likely_owner",
+          "photo_can_be_public"
         ],
         "title": "CategoryOut"
       },
@@ -5182,6 +5297,18 @@
             "type": "array",
             "maxItems": 10,
             "title": "Hidden Details"
+          },
+          "public_photo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Photo Id"
           }
         },
         "type": "object",
@@ -5861,6 +5988,11 @@
             ],
             "title": "Map Url"
           },
+          "has_photo": {
+            "type": "boolean",
+            "title": "Has Photo",
+            "default": false
+          },
           "your_match": {
             "anyOf": [
               {
@@ -5984,6 +6116,11 @@
               }
             ],
             "title": "Map Url"
+          },
+          "has_photo": {
+            "type": "boolean",
+            "title": "Has Photo",
+            "default": false
           }
         },
         "type": "object",
@@ -5999,7 +6136,7 @@
           "map_url"
         ],
         "title": "ItemSummary",
-        "description": "A found item as passengers see it. Only public fields: never hidden details or photos."
+        "description": "A found item as passengers see it. Only public fields: never hidden details."
       },
       "LinkReport": {
         "properties": {
@@ -6598,6 +6735,27 @@
         ],
         "title": "ProofItem"
       },
+      "PublicPhoto": {
+        "properties": {
+          "photo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "photo_id"
+        ],
+        "title": "PublicPhoto"
+      },
       "QuestionToAsk": {
         "properties": {
           "id": {
@@ -7011,6 +7169,11 @@
               }
             ],
             "title": "Map Url"
+          },
+          "has_photo": {
+            "type": "boolean",
+            "title": "Has Photo",
+            "default": false
           },
           "staff_locating": {
             "type": "boolean",
@@ -7432,6 +7595,21 @@
               }
             ],
             "title": "Decision Reason"
+          },
+          "collector_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collector Name"
+          },
+          "check_failing": {
+            "type": "boolean",
+            "title": "Check Failing"
           }
         },
         "type": "object",
@@ -7461,7 +7639,9 @@
           "other_proof",
           "proof_requested",
           "rejection_reason",
-          "decision_reason"
+          "decision_reason",
+          "collector_name",
+          "check_failing"
         ],
         "title": "StaffClaim"
       },
@@ -7551,6 +7731,30 @@
               }
             ],
             "title": "Category Slug"
+          },
+          "photo_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Photo Ids"
+          },
+          "public_photo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Photo Id"
+          },
+          "photo_can_be_public": {
+            "type": "boolean",
+            "title": "Photo Can Be Public"
           },
           "status": {
             "type": "string",
@@ -7673,6 +7877,9 @@
           "reference_code",
           "summary",
           "category_slug",
+          "photo_ids",
+          "public_photo_id",
+          "photo_can_be_public",
           "status",
           "shelf_location",
           "handed_in_at",

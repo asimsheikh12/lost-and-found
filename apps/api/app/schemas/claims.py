@@ -193,6 +193,8 @@ class StaffClaim(BaseModel):
     proof_requested: list[str]
     rejection_reason: str | None
     decision_reason: str | None
+    collector_name: str | None  # who it was handed to, until the purge
+    check_failing: bool  # the model call failed at least once: staff needn't wait for it
 
 
 class RequestProof(BaseModel):

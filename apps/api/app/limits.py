@@ -40,17 +40,15 @@ def visitor(request: Request) -> str:
     return host
 
 
-async def limit_lookups(request: Request, redis: Annotated[Redis, Depends(get_redis)]) -> None:
-    """429 when one address searches or opens items much faster than people do. There's no limit
-    per browser: a script drops its cookies. Many phones can share an address, so it's high."""
+async def _limit_visits(request: Request, redis: Redis, kind: str, times: int = 1) -> None:
     settings = get_settings()
     who = visitor(request)
     try:
         # One after the other: a refused burst must not use up the hour as well.
         over = await over_limit(
-            redis, f"lookups_minute:{who}", settings.recovery_search_per_ip_minute, 60
+            redis, f"{kind}_minute:{who}", settings.recovery_search_per_ip_minute * times, 60
         ) or await over_limit(
-            redis, f"lookups_hour:{who}", settings.recovery_search_per_ip_hour, 3600
+            redis, f"{kind}_hour:{who}", settings.recovery_search_per_ip_hour * times, 3600
         )
     except RedisError as e:  # search must work without it
         log.warning("lookup limit skipped: %s", type(e).__name__)
@@ -60,6 +58,18 @@ async def limit_lookups(request: Request, redis: Annotated[Redis, Depends(get_re
             429,
             "There are too many searches from your network right now. Try again in a few minutes.",
         )
+
+
+async def limit_lookups(request: Request, redis: Annotated[Redis, Depends(get_redis)]) -> None:
+    """429 when one address searches or opens items much faster than people do. There's no limit
+    per browser: a script drops its cookies. Many phones can share an address, so it's high."""
+    await _limit_visits(request, redis, "lookups")
+
+
+async def limit_photos(request: Request, redis: Annotated[Redis, Depends(get_redis)]) -> None:
+    """The same for item photos, counted apart so that seeing results doesn't use up searches.
+    Ten times higher: one search shows up to ten photos."""
+    await _limit_visits(request, redis, "photos", 10)
 
 
 async def limit_staff_logins(request: Request, redis: Annotated[Redis, Depends(get_redis)]) -> None:

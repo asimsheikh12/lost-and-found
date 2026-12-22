@@ -29,8 +29,8 @@ const QUESTIONS: [string, React.ReactNode][] = [
     "Items stay at the counter until their owner collects them. After about 30 days each network may move unclaimed items on under its own rules, such as donation or auction.",
   ],
   [
-    "Why can't I see photos of items?",
-    "Photos and some details stay hidden so that only the real owner can describe them. That's how we make sure your things go back to you and nobody else.",
+    "Why do some items have no photo?",
+    "Staff only show a photo when it gives nothing private away. Phones, laptops, wallets and ID documents never have one. Some details stay hidden too, so that only the real owner can describe them.",
   ],
 ];
 

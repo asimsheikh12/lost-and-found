@@ -1,4 +1,5 @@
 import { Banner } from "@/components/banner";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -6,7 +7,7 @@ import { serverApi } from "@/lib/api";
 import { formatDay } from "@/lib/format";
 import { requireStaff } from "@/lib/staff-session";
 import { DISPOSAL_METHODS, STATUS_LABELS } from "../labels";
-import { disposeAction, markFoundAction, markMissingAction, resumeClaimsAction, startWalkInAction, voidDuplicateAction } from "./actions";
+import { disposeAction, markFoundAction, markMissingAction, resumeClaimsAction, showPhotoAction, startWalkInAction, voidDuplicateAction } from "./actions";
 import { BackLink } from "@/components/back-link";
 
 const button = "rounded-lg border border-input bg-card px-4 py-2 font-medium";
@@ -100,6 +101,37 @@ export default async function StaffItemPage({
               </ConfirmButton>
             </form>
           )}
+        </section>
+      )}
+
+      {(onShelf || item.status === "in_transit") && item.photo_ids.length > 0 && (
+        <section className="mt-8">
+          <h2 className="text-lg font-semibold">Photos</h2>
+          <p className="mt-1 text-sm">
+            {item.photo_can_be_public
+              ? "Passengers see one photo or none. Pick one with no names, numbers, stickers or damage in it: we ask owners about those. A photo you hide can stay on a passenger's screen for up to 5 minutes."
+              : "Passengers never see photos of phones, laptops, wallets or ID documents."}
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {item.photo_ids.map((id, i) => {
+              const shown = id === item.public_photo_id;
+              return (
+                <div key={id}>
+                  <div className="relative aspect-square overflow-hidden rounded-lg bg-muted">
+                    <Image src={`/api/found-items/${item.reference_code}/photos/${id}`} alt={`Photo ${i + 1}`} fill unoptimized className="object-cover" />
+                  </div>
+                  {shown && <p className="mt-1 text-sm font-medium">Passengers see this one</p>}
+                  {item.photo_can_be_public && (
+                    <form action={showPhotoAction.bind(null, item.reference_code, shown ? null : id)} className="mt-1">
+                      <button aria-label={`${shown ? "Hide" : "Show"} photo ${i + 1} ${shown ? "from" : "to"} passengers`} className="w-full rounded-lg border border-input bg-card px-2 py-2 text-sm font-medium">
+                        {shown ? "Hide from passengers" : "Show to passengers"}
+                      </button>
+                    </form>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </section>
       )}
 

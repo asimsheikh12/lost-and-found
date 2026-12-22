@@ -29,6 +29,7 @@ class CategoryOut(BaseModel):
     slug: str
     display_name: str
     min_details_for_likely_owner: int  # fewer hidden details, and no claim can reach it
+    photo_can_be_public: bool
 
 
 class DraftOut(BaseModel):
@@ -64,6 +65,11 @@ class ConfirmDraft(BaseModel):
     found_location: str = Field(min_length=1, max_length=200)
     shelf_location: str | None = Field(default=None, max_length=50)
     hidden_details: list[HiddenDetailIn] = Field(max_length=10)
+    public_photo_id: uuid.UUID | None = None  # the photo passengers may see
+
+
+class PublicPhoto(BaseModel):
+    photo_id: uuid.UUID | None  # null: passengers see no photo
 
 
 class VoidDraft(BaseModel):
@@ -100,6 +106,9 @@ class StaffItem(BaseModel):
     reference_code: str
     summary: str | None
     category_slug: str | None
+    photo_ids: list[uuid.UUID]
+    public_photo_id: uuid.UUID | None  # the one passengers see
+    photo_can_be_public: bool  # never for a phone, laptop, wallet or ID document
     status: str
     shelf_location: str | None
     handed_in_at: datetime

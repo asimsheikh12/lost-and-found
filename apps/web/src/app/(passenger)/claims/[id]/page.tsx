@@ -16,7 +16,7 @@ import { BackLink } from "@/components/back-link";
 type Claim = Schemas["PassengerClaim"];
 
 const CLOSED: Record<string, string> = {
-  approved: "Returned. This item was handed over to you.",
+  approved: "Returned. You collected this item, so this claim is finished.",
   rejected: "This claim wasn't approved.",
   withdrawn: "You withdrew this claim.",
   expired_unanswered: "This claim closed because the questions weren't answered in time.",
@@ -55,7 +55,10 @@ export default async function ClaimPage({ params }: { params: Promise<{ id: stri
   // 401 too: someone else's claim and a signed-out visitor look the same, as "not found".
   if (response.status === 404 || response.status === 401 || response.status === 422) notFound();
   if (!claim) throw new Error(`Claim lookup failed with ${response.status}`);
-  const closed = CLOSED[claim.status];
+  const closed =
+    claim.status === "approved" && claim.nominated_collector_name
+      ? `Returned. ${claim.nominated_collector_name} collected this item for you, so this claim is finished.`
+      : CLOSED[claim.status];
 
   return (
     <article>
@@ -65,9 +68,13 @@ export default async function ClaimPage({ params }: { params: Promise<{ id: stri
         <p className="mt-1 font-mono text-4xl font-semibold tracking-wider text-foreground">{claim.claim_code}</p>
         <p className="mt-2">
           For{" "}
-          <Link href={`/items/${claim.item.reference_code}`} className="font-medium underline">
-            {claim.item.summary}
-          </Link>
+          {claim.status === "approved" || claim.status === "closed_item_unavailable" ? (
+            <span className="font-medium">{claim.item.summary}</span> // its page is gone
+          ) : (
+            <Link href={`/items/${claim.item.reference_code}`} className="font-medium underline">
+              {claim.item.summary}
+            </Link>
+          )}
         </p>
       </Banner>
 

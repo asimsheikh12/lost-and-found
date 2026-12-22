@@ -43,6 +43,7 @@ from core.lostfound.intake import MAX_ATTEMPTS, TryAgainLater
 from core.lostfound.messages import tell_reporter
 from core.lostfound.search import any_word, first_day, hybrid, searchable
 from core.prompts import load_prompt
+from core.tracing import private_step
 
 log = logging.getLogger(__name__)
 
@@ -209,10 +210,14 @@ async def _ask_model(pair: _Pair) -> _Check:
         f"Lost report: {as_data('report', report.search_text or '')}",
         f"Lost on: {f'{report.lost_on:%d %B %Y}' if report.lost_on else 'not given'}",
     ]
-    reply = await model.ainvoke(
-        [SystemMessage(load_prompt("match_check")), HumanMessage("\n".join(lines))]
-    )
-    return _Check.model_validate_json(reply.text)
+    with private_step(
+        "check-match", "generation", item_id=str(item.id), report_id=str(report.id)
+    ) as record:
+        reply = await model.ainvoke(
+            [SystemMessage(load_prompt("match_check")), HumanMessage("\n".join(lines))]
+        )
+        record(reply)
+        return _Check.model_validate_json(reply.text)
 
 
 async def _check(

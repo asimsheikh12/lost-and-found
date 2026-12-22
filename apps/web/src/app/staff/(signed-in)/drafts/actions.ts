@@ -44,6 +44,7 @@ export async function confirmDraftAction(
       found_location: field("found_location"),
       shelf_location: optional("shelf_location"),
       hidden_details,
+      public_photo_id: optional("public_photo_id"),
     },
   });
   if (!response.ok) {

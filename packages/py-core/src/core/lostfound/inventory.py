@@ -8,7 +8,15 @@ from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from core.db.models import OPEN_CLAIM_STATUSES, Claim, FoundItem, PublicAccount, ServiceCounter
+from core.db.models import (
+    OPEN_CLAIM_STATUSES,
+    Claim,
+    FoundItem,
+    FoundItemPhoto,
+    PublicAccount,
+    ServiceCounter,
+)
+from core.lostfound.categories import CATEGORIES
 from core.lostfound.codes import mask_email, show_code
 from core.lostfound.transfers import is_overdue
 
@@ -80,10 +88,18 @@ async def staff_item(
         .where(Claim.found_item_id == item.id, Claim.status.in_(OPEN_CLAIM_STATUSES))
         .order_by(Claim.created_at)
     )
+    photo_ids = await session.scalars(
+        select(FoundItemPhoto.id)
+        .where(FoundItemPhoto.found_item_id == item.id)
+        .order_by(FoundItemPhoto.created_at)
+    )
     return {
         "reference_code": item.reference_code,
         "summary": item.public_summary,
         "category_slug": item.category_slug,
+        "photo_ids": list(photo_ids),
+        "public_photo_id": item.public_photo_id,
+        "photo_can_be_public": CATEGORIES[item.category_slug or "other"].photo_can_be_public,
         "status": item.status,
         "shelf_location": item.shelf_location,
         "handed_in_at": item.handed_in_at,

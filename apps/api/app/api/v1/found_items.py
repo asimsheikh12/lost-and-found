@@ -18,7 +18,7 @@ from fastapi import (
 from PIL import UnidentifiedImageError
 from PIL.Image import DecompressionBombError
 from redis.asyncio import Redis
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.transfers import mine
@@ -33,6 +33,7 @@ from app.schemas.found_items import (
     FoundItemCreated,
     HiddenDetailIn,
     InventoryItem,
+    PublicPhoto,
     StaffHome,
     StaffItem,
     VoidDraft,
@@ -268,6 +269,7 @@ async def list_drafts(staff: CurrentStaff, session: Session, request: Request) -
             slug=s,
             display_name=c.display_name,
             min_details_for_likely_owner=c.min_details_for_likely_owner,
+            photo_can_be_public=c.photo_can_be_public,
         )
         for s, c in CATEGORIES.items()
     ]
@@ -286,7 +288,7 @@ async def get_photo(
     reference_code: str,
     photo_id: uuid.UUID,
 ) -> Response:
-    """One photo of an item on my counters. Every view is logged."""
+    """One photo of an item on my counters or on its way to them. Every view is logged."""
     row = (
         await session.execute(
             select(FoundItemPhoto.storage_key, FoundItem.id)
@@ -294,7 +296,7 @@ async def get_photo(
             .where(
                 FoundItemPhoto.id == photo_id,
                 FoundItem.reference_code == reference_code,
-                _visible(staff),
+                or_(_visible(staff), _at_my_counters(staff)),
             )
         )
     ).first()
@@ -344,7 +346,7 @@ async def confirm(
     shelf = body.shelf_location and body.shelf_location.strip() or None
     fields = {"category_slug": body.category_slug, **public, "shelf_location": shelf}
     try:
-        await custody.confirm_draft(session, item, staff, fields, hidden)
+        await custody.confirm_draft(session, item, staff, fields, hidden, body.public_photo_id)
     except custody.TransitionRefused as e:
         raise HTTPException(409, str(e)) from e
     await session.commit()  # before queueing, or the jobs could find it still a draft
@@ -424,6 +426,18 @@ async def get_staff_item(reference_code: str, staff: CurrentStaff, session: Sess
     if found is None:
         raise HTTPException(404, "No item with that reference code at your counter.")
     return found
+
+
+@router.put("/found-items/{reference_code}/public-photo", status_code=204, responses=REFUSED)
+async def set_public_photo(
+    reference_code: str, body: PublicPhoto, staff: CurrentStaff, session: Session
+):
+    """Changes which photo passengers see, or takes it down."""
+    item = await _item(session, reference_code, staff)
+    try:
+        await custody.set_public_photo(session, item, body.photo_id)
+    except custody.TransitionRefused as e:
+        raise HTTPException(409, str(e)) from e
 
 
 @router.post("/found-items/{reference_code}/mark-missing", status_code=204, responses=REFUSED)

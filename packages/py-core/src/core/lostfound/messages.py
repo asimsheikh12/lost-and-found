@@ -91,6 +91,7 @@ async def claim_changed(session: AsyncSession, claim_id: uuid.UUID) -> None:
                 Claim.claim_code,
                 Claim.status,
                 Claim.rejection_reason_code,
+                Claim.nominated_collector_name.is_not(None).label("collected_by_other"),
                 FoundItem.status.label("item_status"),
                 FoundItem.public_summary,
                 FoundItem.disposal_method,
@@ -125,6 +126,8 @@ async def claim_changed(session: AsyncSession, claim_id: uuid.UUID) -> None:
             if row.missing_from_shelf_at
             else "on_shelf"
         )
+    elif row.status == "approved":
+        data["collected_by_other"] = row.collected_by_other
     elif row.status == "rejected":
         data["rejection_reason_code"] = row.rejection_reason_code
     elif row.status == "closed_item_unavailable":

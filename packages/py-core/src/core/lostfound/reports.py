@@ -42,6 +42,7 @@ from core.lostfound.search import summary, with_counters
 from core.lostfound.transfers import is_overdue
 from core.notify.alerts import notify
 from core.prompts import load_prompt
+from core.tracing import get_tracing_callbacks
 
 log = logging.getLogger(__name__)
 
@@ -506,7 +507,10 @@ async def _ask_model(text: str) -> ExtractedReport:
         .replace("{categories}", ", ".join(CATEGORIES))
         .replace("{detail_kinds}", ", ".join(DETAIL_KINDS))
     )
-    reply = await model.ainvoke([SystemMessage(prompt), HumanMessage(as_data("report", text))])
+    reply = await model.ainvoke(
+        [SystemMessage(prompt), HumanMessage(as_data("report", text))],
+        {"callbacks": get_tracing_callbacks(), "run_name": "extract-lost-report"},
+    )
     return ExtractedReport.model_validate_json(reply.text)
 
 

@@ -1,6 +1,7 @@
 import { Banner } from "@/components/banner";
 import { MapPin } from "lucide-react";
-import { notFound } from "next/navigation";
+import Image from "next/image";
+import { notFound, redirect } from "next/navigation";
 import { serverApi } from "@/lib/api";
 import { formatDay } from "@/lib/format";
 import { getPassenger } from "@/lib/passenger-session";
@@ -14,10 +15,17 @@ import { BackLink } from "@/components/back-link";
 
 export default async function ItemPage({ params }: { params: Promise<{ reference_code: string }> }) {
   const { reference_code } = await params;
-  const { data: item, response } = await (await serverApi()).GET("/items/{reference_code}", {
+  const api = await serverApi();
+  const { data: item, response } = await api.GET("/items/{reference_code}", {
     params: { path: { reference_code } },
   });
-  if (response.status === 404) notFound();
+  if (response.status === 404) {
+    // Handed over, or missing from its shelf: their own claim on it says what happened.
+    const { data: claims } = await api.GET("/claims/mine");
+    const mine = claims?.find((c) => c.item.reference_code === reference_code);
+    if (mine) redirect(`/claims/${mine.id}`);
+    notFound();
+  }
   if (!item) throw new Error(`Item lookup failed with ${response.status}`);
   const passenger = await getPassenger();
   const unavailable = item.staff_locating || item.delayed;
@@ -30,6 +38,11 @@ export default async function ItemPage({ params }: { params: Promise<{ reference
         <h1 className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">{item.summary}</h1>
         <p className="mt-2">Handed in {formatDay(item.handed_in_at)}</p>
       </Banner>
+      {item.has_photo && !unavailable && (
+        <div className="relative mt-6 h-72 overflow-hidden rounded-2xl bg-muted">
+          <Image src={`/api/items/${item.reference_code}/photo`} alt={`Photo of the item: ${item.summary}`} fill unoptimized className="object-contain" />
+        </div>
+      )}
 
       {unavailable && (
         <p role="status" className="mt-6 rounded-lg bg-amber-50 p-4 text-amber-950">

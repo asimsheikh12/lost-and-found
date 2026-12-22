@@ -132,7 +132,7 @@ class Obedient:
     def bind_tools(self, *_: Any, **__: Any) -> "Obedient":
         return self
 
-    async def ainvoke(self, _: Any) -> AIMessage:
+    async def ainvoke(self, *_: Any) -> AIMessage:
         Obedient.calls += 1
         case = self.case
         match case["suite"]:

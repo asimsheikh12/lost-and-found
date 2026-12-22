@@ -9,7 +9,7 @@ Four rules apply to every screen:
 1. Nobody is left without a next step. Every error, limit and dead end says what the person can still do. Where the system can't help any further, it gives the operator's help contact.
 2. Slow steps say how long they usually take.
 3. Choices that can't be undone warn first. For passengers: sending a report, withdrawing a report or a claim. For staff: approving, rejecting, disposing of and voiding.
-4. Nothing on a passenger screen helps someone who isn't the owner: no photos, no hidden details, no verdicts, and no rejection reason that mentions the answers.
+4. Nothing on a passenger screen helps someone who isn't the owner: no photos except one staff chose as safe, no hidden details, no verdicts, and no rejection reason that mentions the answers.
 
 Contents:
 
@@ -85,7 +85,7 @@ flowchart TD
 
 1. They lost a black backpack on the metro this morning. They scan a QR poster at the station, or search the web, and land on `/`. The assistant is there to help them file a report (journey 2), but they want a quick look first, so they open Search from the menu.
 2. The page says which counters it covers and that the service is free. There's one box, "Describe what you lost", with category and colour chips under it that add words to the search. They type "black bag laptop inside" and tap Search. No sign-in.
-3. Three result cards come back, each with category, colour, counter, "Open now" or the next opening time (with "Hours may differ on public holidays"), date handed in and reference code. No photos.
+3. Three result cards come back, each with category, colour, counter, "Open now" or the next opening time (with "Hours may differ on public holidays"), date handed in and reference code. A card shows a photo if staff chose one, or an icon for the category.
 4. They tap the second card. The item page shows the summary, the counter that holds it (Rajiv Chowk), its location note ("Gate 3 concourse, next to the customer care desk") with a map link, and "Open now, closes 10 pm".
 5. They press "This is mine", and journey 3 begins.
 
@@ -330,7 +330,7 @@ flowchart TD
 
 1. Staff sign in at the start of a shift and land on `/staff`: a large "Log item" button, a lookup box for claim codes (starting `C`) and report codes (starting `R`), and counts in order: claims waiting for a decision, drafts to review (with the oldest draft's age), suggested matches, transfers due, transfers arriving.
 2. Someone hands in a phone. Staff tap "Log item", take 2 photos, type "Platform 2 bench, 6 pm" and press Save. The reference code appears in large type, and they write it on the tag. Under 30 seconds.
-3. Shortly after, the home screen shows "1 draft ready". When the queue is quiet, staff open drafts, oldest first. Photos are on one side and fields on the other, with low-confidence fields highlighted. Everything is right, so they type the shelf location and tap Confirm.
+3. Shortly after, the home screen shows "1 draft ready". When the queue is quiet, staff open drafts, oldest first. Photos are on one side and fields on the other, with low-confidence fields highlighted. Everything is right, so they type the shelf location and tap Confirm. For a bag or an umbrella they could also tick one photo to show passengers. Phones, laptops, wallets and ID documents don't have that option.
 4. The item becomes searchable, and its questions are ready a few seconds later.
 
 ### When it doesn't
@@ -387,7 +387,7 @@ flowchart TD
 | The code isn't found | "No claim with that code" | Check the code with the passenger |
 | The claim is for an item at another counter | "This claim is for an item at Kashmere Gate" and nothing else | Send the passenger there |
 | The passenger has no code (phone dead or lost) | The item page lists its open claims with masked emails, like `ra***@gmail.com` | If the claim was answered, open it. A banner warns that the person hasn't shown they own the account, so staff decide from ID and proof. If it wasn't answered, start a staff-assisted claim instead |
-| Answers are still being judged | "Checking answers", with "Decide without the recommendation" | Press it and decide from the answers and the proof |
+| Answers are still being judged | "Checking the answers", or after a failed try "The automatic check isn't working right now", with "Decide without the recommendation" | Press it and decide from the answers and the proof |
 | The account is flagged | A warning on the claim | Ask for stronger proof |
 | An answer is to a question staff later withdrew | "Question gave its answer away, not counted" next to it | Rely on the other answers and the proof |
 | The recommendation is `unlikely_owner` but the proof is strong | Approval needs a reason. Approvals against the recommendation appear on the supervisor page | Approve with a reason |
@@ -482,7 +482,7 @@ This journey shows what the design gives away and what it doesn't. Here a good e
 
 ```mermaid
 flowchart TD
-  A["Searches: summaries only, no photos"] --> B["Starts a claim, same questions as everyone"]
+  A["Searches: summaries only, never a phone's photo"] --> B["Starts a claim, same questions as everyone"]
   B --> C["Guesses or picks Not sure, never sees a verdict"]
   C --> D["At the counter, can't unlock it or show proof"]
   D --> E["Rejected, and the reason says nothing about answers"]
@@ -492,7 +492,7 @@ flowchart TD
   G --> I["Only the counter is left, and only with physical proof"]
 ```
 
-1. They search "phone" and see summaries: category, colour, counter. No photos.
+1. They search "phone" and see summaries: category, colour, counter. Phones never show a photo.
 2. They start a claim and get the same questions every claimant gets. Another claim from another account shows nothing new.
 3. They guess, or press "Not sure". They never see whether an answer was right: the page only says "Checking your answers", then "Go to the counter".
 4. At the counter, staff see `unlikely_owner` and the checklist asks them to unlock the phone. They can't, and staff reject with "The proof didn't match the item". The reason says nothing about which answers were wrong.

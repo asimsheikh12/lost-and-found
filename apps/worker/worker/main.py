@@ -26,6 +26,7 @@ from core.lostfound import (
 )
 from core.lostfound.hours import IST
 from core.notify import alerts
+from core.tracing import shutdown_tracing
 
 log = logging.getLogger("worker")
 
@@ -125,6 +126,7 @@ async def purge_expired_personal_data(ctx: dict) -> None:
 
 
 async def shutdown(ctx: dict) -> None:
+    shutdown_tracing()
     await dispose_engine()
 
 

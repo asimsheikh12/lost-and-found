@@ -257,3 +257,23 @@ async def test_staff_only_see_claims_on_their_counters(client, db_session, count
 async def test_passengers_cant_use_staff_routes(client, db_session):
     assert (await client.get("/claims/queue")).status_code == 401
     assert (await client.get("/claims/lookup", params={"code": "C-AAA-AAA"})).status_code == 401
+
+
+async def test_staff_hear_that_the_check_is_failing_and_who_collected(
+    client, db_session, counter_staff
+):
+    item = await make_item(db_session, counter_staff.service_counter_id, counter_staff)
+    claim = await make_claim(db_session, item, "a@example.com", recommendation=None)
+    await db_session.commit()
+    url = f"/staff/claims/{claim.id}"
+    assert (await client.get(url)).json()["check_failing"] is False
+
+    claim.judging_failed_attempts = 1
+    await db_session.commit()
+    assert (await client.get(url)).json()["check_failing"] is True
+
+    await client.post(f"/claims/{claim.id}/decide-without-recommendation")
+    assert (await client.post(f"/claims/{claim.id}/decision", json=APPROVE)).status_code == 204
+    done = (await client.get(url)).json()
+    assert done["check_failing"] is False
+    assert done["collector_name"] == APPROVE["collector_name"]

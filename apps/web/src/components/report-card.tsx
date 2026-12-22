@@ -37,8 +37,16 @@ export function ReportCard({ draft, chatId, networks, signedIn, onSent }: Props)
 
   if (state.sentCode) return <ReportSent code={state.sentCode} />;
 
+  const understood = [
+    draft.category_slug?.replace("_", " "),
+    draft.colour,
+    draft.brand,
+    ...Object.values(draft.specific_details ?? {}),
+  ].filter((x): x is string => Boolean(x));
+
   const rows = [
     ["What", draft.english_text],
+    ["Details", understood.length > 0 ? understood.join(", ") : undefined],
     ["Network", draft.network],
     ["Day", draft.lost_on && formatDay(draft.lost_on)],
     ["Where", draft.lost_location],

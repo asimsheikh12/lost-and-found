@@ -6,7 +6,7 @@ from pydantic import BaseModel
 
 
 class ItemSummary(BaseModel):
-    """A found item as passengers see it. Only public fields: never hidden details or photos."""
+    """A found item as passengers see it. Only public fields: never hidden details."""
 
     reference_code: str
     summary: str
@@ -17,6 +17,7 @@ class ItemSummary(BaseModel):
     open_status: str  # "Open now" or the next opening time, in IST
     location_note: str
     map_url: str | None
+    has_photo: bool = False  # staff chose one to show, at /items/{reference_code}/photo
 
 
 class ItemPage(ItemSummary):

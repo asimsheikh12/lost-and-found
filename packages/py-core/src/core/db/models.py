@@ -310,6 +310,10 @@ class FoundItem(_Row, Base):
     claims_paused_at: Mapped[datetime | None]
     claims_resumed_at: Mapped[datetime | None]
     missing_from_shelf_at: Mapped[datetime | None]
+    # The one photo staff chose to show passengers. use_alter: photos point back at their item.
+    public_photo_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("found_item_photos.id", use_alter=True)
+    )
     staff_note_encrypted: Mapped[bytes | None] = mapped_column(LargeBinary)
     vision_confidence: Mapped[dict[str, Any] | None] = mapped_column(_JSONB)
     has_redaction_warning: Mapped[bool] = mapped_column(server_default=false())

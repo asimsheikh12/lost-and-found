@@ -206,7 +206,7 @@ async def test_a_search_shows_cards_from_the_drafts_network_and_days(chat):
     shown = json.loads(tool_results(chat)[-1])[0]
     assert set(shown) == {
         "reference_code", "summary", "category_slug", "handed_in_at", "counter_name",
-        "in_transit", "open_status", "location_note", "map_url",
+        "in_transit", "open_status", "location_note", "map_url", "has_photo",
     }  # fmt: skip
 
 
@@ -216,6 +216,26 @@ async def test_counter_lookup_by_station(chat):
     assert (found["counter"], found["network"]) == ("RCK-1 counter", DMRC)
     await chat("and here?", use("get_service_counter", name="%"), "I don't know that one.")
     assert tool_results(chat)[-1] == "No counter with that name."
+    await chat("where?", use("get_service_counter", name="   "), "Which station?")
+    assert tool_results(chat)[-1] == "No counter with that name."
+
+
+async def test_long_numbers_are_shortened_and_fields_can_be_cleared(chat):
+    *_, draft, _ = await chat(
+        "My SBI card 4111 1111 1111 1234, serial 123456789012",
+        save(
+            english_text="SBI debit card 4111 1111 1111 1234",
+            brand="Nike",
+            specific_details={"contents": "phone 98765 43210", "serial_number": "123456789012"},
+        ),
+        "Which network?",
+    )
+    assert draft["english_text"] == "SBI debit card 1234"
+    assert draft["specific_details"] == {"contents": "phone 3210", "serial_number": "123456789012"}
+    assert draft["brand"] == "Nike"
+
+    *_, draft, _ = await chat("Actually no brand", save(brand=""), "Which day?")
+    assert "brand" not in draft
 
 
 async def is_shown(chat):

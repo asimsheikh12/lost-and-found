@@ -1,7 +1,7 @@
 """Photo intake: photos and the staff note become a draft for staff to check (section 7).
 
-describe (vision model, JSON) -> validate (pydantic) -> redact (code) -> draft. The model call
-isn't traced: it sees photos and hidden details.
+describe (vision model, JSON) -> validate (pydantic) -> redact (code) -> draft. Traces of the
+model call have no text or photos: it sees hidden details.
 """
 
 import base64
@@ -21,6 +21,7 @@ from core.lostfound.categories import CATEGORIES, DETAIL_KINDS, CategorySlug, De
 from core.lostfound.guards import as_data, id_last4, leaking_fields
 from core.lostfound.photos import read_photo
 from core.prompts import load_prompt
+from core.tracing import private_step
 
 log = logging.getLogger(__name__)
 
@@ -81,18 +82,20 @@ async def _ask_model(images: list[bytes], note: str) -> VisionDraft:
         ),
     ]
     for attempt in range(2):
-        reply = await model.ainvoke(messages)
-        try:
-            return VisionDraft.model_validate_json(reply.text)
-        except ValidationError as e:
-            if attempt:
-                raise
-            # include_input=False: the error goes back to the model, never the values to logs.
-            errors = e.errors(include_input=False, include_url=False)
-            messages += [
-                reply,
-                HumanMessage(f"Invalid answer: {errors}. Send one valid JSON object."),
-            ]
+        with private_step("describe-photos", "generation") as record:
+            reply = await model.ainvoke(messages)
+            record(reply)
+            try:
+                return VisionDraft.model_validate_json(reply.text)
+            except ValidationError as e:
+                if attempt:
+                    raise
+                # include_input=False: the error goes back to the model, never the values to logs.
+                errors = e.errors(include_input=False, include_url=False)
+        messages += [
+            reply,
+            HumanMessage(f"Invalid answer: {errors}. Send one valid JSON object."),
+        ]
     raise AssertionError("unreachable")
 
 
@@ -138,7 +141,8 @@ async def describe_found_item(session: AsyncSession, item_id: uuid.UUID) -> None
             .order_by(FoundItemPhoto.created_at)
         )
         images = [await read_photo(key) for key in keys]
-        draft = await _ask_model(images, note)
+        with private_step("describe-found-item", item_id=str(item_id)):
+            draft = await _ask_model(images, note)
     except Exception as e:  # unreadable photo, timeout, rate limit, or two invalid answers
         log.warning(
             "vision failed for %s: %s", item_id, type(e).__name__
