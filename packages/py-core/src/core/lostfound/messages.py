@@ -32,13 +32,15 @@ async def tell_reporter(session: AsyncSession, candidate_id: uuid.UUID) -> None:
     reporter to tell: staff see the match when they look up its code."""
     row = (
         await session.execute(
-            select(LostReport, FoundItem)
+            select(LostReport, FoundItem, ServiceCounter.display_name, TransitOperator.name)
             .join(MatchCandidate, MatchCandidate.lost_report_id == LostReport.id)
             .join(FoundItem, FoundItem.id == MatchCandidate.found_item_id)
+            .join(ServiceCounter, ServiceCounter.id == collect_at)
+            .join(TransitOperator, TransitOperator.id == ServiceCounter.transit_operator_id)
             .where(MatchCandidate.id == candidate_id)
         )
     ).one()
-    report, item = row
+    report, item, counter_name, operator_name = row
     if report.reporter_id is None:
         return
     await notify(
@@ -49,6 +51,8 @@ async def tell_reporter(session: AsyncSession, candidate_id: uuid.UUID) -> None:
             "report_code": show_code(report.report_code),
             "reference_code": item.reference_code,
             "summary": item.public_summary,
+            "counter_name": counter_name,
+            "operator_name": operator_name,
         },
         dedupe_key=f"match_found:{candidate_id}",
         match_candidate_id=candidate_id,
@@ -163,7 +167,9 @@ async def item_left(
             TransitOperator.help_contact,
         )
         .join(LostReport, LostReport.id == MatchCandidate.lost_report_id)
-        .join(TransitOperator, TransitOperator.id == LostReport.transit_operator_id)
+        # the network that had the item, which the report may not name
+        .join(ServiceCounter, ServiceCounter.id == item.current_service_counter_id)
+        .join(TransitOperator, TransitOperator.id == ServiceCounter.transit_operator_id)
         .where(MatchCandidate.id.in_(closed_matches), LostReport.reporter_id.is_not(None))
     )
     for candidate_id, reporter_id, report_code, help_contact in rows.all():

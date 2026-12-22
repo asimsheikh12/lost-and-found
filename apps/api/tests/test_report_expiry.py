@@ -240,11 +240,11 @@ async def test_me_shows_whats_behind_an_open_report(client, db_session, op, asha
 
     await item(hks, now - DAY, now - DAY)
     await item(hks, now - 9 * DAY)  # before the item was lost
-    await item(bkc, now - DAY, now)  # another network
+    await item(bkc, now - DAY, now - DAY)  # another network counts too
     draft = factories.draft_item(hks, handed_in_at=now, created_at=now)
     await factories.add(db_session, draft)
     latest = await checks()
-    assert (latest["items"], latest["counters"]) == (2, 2)
+    assert (latest["items"], latest["counters"]) == (3, 3)
     assert datetime.fromisoformat(latest["last_checked_at"]) == now - DAY
 
 

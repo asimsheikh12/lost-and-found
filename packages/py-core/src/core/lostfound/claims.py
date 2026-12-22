@@ -70,18 +70,12 @@ async def _report_for(
 ) -> uuid.UUID | None:
     """The claimant's open report this claim is for, so a handover resolves it. Never evidence. A
     report whose match with the item they were alerted about is linked without asking. Otherwise,
-    and for a match staff haven't checked, a claimant with open reports on the operator is asked
-    which one, and `answer` is what they said."""
+    and for a match staff haven't checked, a claimant with open reports, on any network, is
+    asked which one, and `answer` is what they said."""
     if answer == "none":
         return None
-    mine = (
-        select(LostReport)
-        .join(ServiceCounter, ServiceCounter.transit_operator_id == LostReport.transit_operator_id)
-        .where(
-            ServiceCounter.id == item.current_service_counter_id,
-            LostReport.reporter_id == claimant.id,
-            LostReport.status == "open",
-        )
+    mine = select(LostReport).where(
+        LostReport.reporter_id == claimant.id, LostReport.status == "open"
     )
     matched = await session.scalar(
         mine.join(MatchCandidate, MatchCandidate.lost_report_id == LostReport.id)
@@ -618,8 +612,7 @@ async def set_report(
     typed: str | None,
 ) -> None:
     """Links the walk-in's open report to their claim by its code, so a handover resolves it, or
-    unlinks it. Only a report to the operator that has the item. Never evidence that the item is
-    theirs."""
+    unlinks it. It can name another network. Never evidence that the item is theirs."""
     claim = await assisted_claim(session, claim_id, visible)
     if claim.status not in OPEN_CLAIM_STATUSES:
         raise ClaimRefused("claim_closed", "This claim is closed.")
@@ -627,13 +620,7 @@ async def set_report(
     if typed:
         report_id = await session.scalar(
             select(LostReport.id).where(
-                LostReport.report_code == normalize_code(typed),
-                LostReport.transit_operator_id
-                == select(ServiceCounter.transit_operator_id)
-                .join(FoundItem, FoundItem.current_service_counter_id == ServiceCounter.id)
-                .where(FoundItem.id == claim.found_item_id)
-                .scalar_subquery(),
-                LostReport.status == "open",
+                LostReport.report_code == normalize_code(typed), LostReport.status == "open"
             )
         )
         if report_id is None:

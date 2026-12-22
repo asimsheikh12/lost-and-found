@@ -20,6 +20,7 @@ from core.lostfound import indexing, matching, reports, suggestions
 from core.lostfound.hours import IST
 from core.lostfound.intake import TryAgainLater
 from core.lostfound.search import any_word
+from core.notify import alerts
 from tests import factories
 from tests.conftest import FAKE_EMBEDDINGS
 
@@ -169,8 +170,6 @@ async def test_removed_hidden_details_are_not_used(db_session, world, model):
 
 async def test_an_item_is_only_compared_with_reports_it_could_answer(db_session, world, model):
     item = await world.item()
-    other = await factories.add(db_session, factories.operator("Other Metro"))
-    await world.report(op=other)
     await world.report(status="processing", expires_at=None)
     await world.report(status="withdrawn", closed_at=NOW)
     await world.report(lost_on=TODAY + timedelta(days=2))  # handed in before it was lost
@@ -184,6 +183,44 @@ async def test_an_item_is_only_compared_with_reports_it_could_answer(db_session,
 
     assert set(await pairs(db_session)) == {day_before.id, no_date.id}
     assert len(model.sent) == 2  # the others cost no model call
+
+
+@pytest.mark.parametrize("first", ["item", "report"])
+async def test_the_wrong_network_on_a_report_still_finds_the_item(db_session, world, model, first):
+    """From a real try: a bag at the railway counter, and a report that named the metro."""
+    railway = await factories.add(db_session, factories.operator("Northern Railway"))
+    item = await world.item()
+    report = await world.report(op=railway, age=HOUR / 2 if first == "item" else 2 * HOUR)
+    model.answers = ["same"]
+
+    if first == "item":
+        await matching.match_lost_report(db_session, report.id)
+    else:
+        await match_item(db_session, item)
+
+    assert (await pairs(db_session))[report.id].status == "released_to_reporter"
+    assert "Network that has it: Delhi Metro Rail Corporation\n" in model.sent[0]
+    assert "Network on the report: Northern Railway\n" in model.sent[0]
+    data = await db_session.scalar(
+        select(Notification.template_data).where(Notification.channel == "email")
+    )
+    text = alerts.render("match_found", data).body
+    assert "It's at RCK-1 counter, Delhi Metro Rail Corporation." in text
+
+
+async def test_other_networks_never_push_out_the_reports_own(db_session, world, model, monkeypatch):
+    monkeypatch.setattr(get_settings(), "recovery_match_check_top_n", 2)
+    monkeypatch.setattr(get_settings(), "recovery_match_check_other_networks_n", 1)
+    railway = await factories.add(db_session, factories.operator("Northern Railway"))
+    item = await world.item()
+    own = [await world.report(words="brown belt"), await world.report(words="brown bag")]
+    better = [await world.report(op=railway, words="brown leather wallet") for _ in range(3)]
+    model.answers = ["maybe"] * 5
+
+    await match_item(db_session, item)
+
+    found = set(await pairs(db_session))
+    assert {r.id for r in own} < found and len(found) == 3 and found & {r.id for r in better}
 
 
 async def test_a_report_sees_only_public_fields_of_items_handed_in_before_it(

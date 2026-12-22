@@ -271,8 +271,9 @@ async def test_a_walk_ins_claim_closes_their_report(
     async def linked():
         return (await client.get(f"/staff/claims/{claim_id}")).json()["report_code"]
 
-    for refused in ("RCLOSED", "RELSEWH", "R-XXX-XXX"):
+    for refused in ("RCLOSED", "R-XXX-XXX"):
         assert await link(refused) == 409
+    assert await link("RELSEWH") == 204  # it can name another network
     assert await link(" r-4mx-9tp ") == 204 and await linked() == "R-4MX-9TP"
     assert await link("") == 204 and await linked() is None
     assert await link("R4MX9TP") == 204

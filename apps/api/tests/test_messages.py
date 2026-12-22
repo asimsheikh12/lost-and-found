@@ -451,10 +451,10 @@ async def test_a_claim_asks_which_report_its_for(client, db_session, redis, worl
     other_op = await factories.add(db_session, factories.operator("Mumbai Metro"))
     await factories.add(db_session, factories.counter(other_op, "BKC-1"))
     mine = (await world.report("asha@example.com", report_code="R4MX9TP")).id
-    await world.report("asha@example.com", transit_operator_id=other_op.id)
+    elsewhere = await world.report("asha@example.com", transit_operator_id=other_op.id)
     closed = {"status": "withdrawn", "closed_at": func.now()}
     await world.report("asha@example.com", **closed)
-    theirs = (await world.report("ravi@example.com")).id
+    elsewhere_id, theirs = elsewhere.id, (await world.report("ravi@example.com")).id
     asha = await db_session.scalar(
         select(PublicAccount).where(PublicAccount.email == "asha@example.com")
     )
@@ -471,9 +471,8 @@ async def test_a_claim_asks_which_report_its_for(client, db_session, redis, worl
         assert response.status_code == 409
         detail = response.json()["detail"]
         assert detail["code"] == "which_report"
-        assert [(r["id"], r["report_code"]) for r in detail["reports"]] == [
-            (str(mine), "R-4MX-9TP")
-        ]
+        # Any network's: people mix them up.
+        assert {r["id"] for r in detail["reports"]} == {str(mine), str(elsewhere_id)}
     assert await db_session.scalar(select(func.count(Claim.id))) == 0
 
     for ref, answer, linked in ((refs[0], str(mine), mine), (refs[1], "none", None)):

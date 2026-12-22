@@ -204,13 +204,7 @@ async def _checks(session: AsyncSession, report: LostReport) -> dict[str, Any]:
                 func.count(),
                 func.count(FoundItem.current_service_counter_id.distinct()),
                 func.max(FoundItem.matched_at).filter(FoundItem.matched_at > report.created_at),
-            )
-            .join(ServiceCounter, ServiceCounter.id == FoundItem.current_service_counter_id)
-            .where(
-                ServiceCounter.transit_operator_id == report.transit_operator_id,
-                FoundItem.reviewed_at.is_not(None),
-                FoundItem.handed_in_at >= since,
-            )
+            ).where(FoundItem.reviewed_at.is_not(None), FoundItem.handed_in_at >= since)
         )
     ).one()
     times = [t for t in (report.matched_at, later_check) if t]

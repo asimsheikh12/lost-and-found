@@ -9,7 +9,7 @@ from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import get_settings
-from core.db.models import Claim, FoundItem, LostReport, ServiceCounter
+from core.db.models import Claim, FoundItem, LostReport
 from core.llm import get_embeddings
 from core.lostfound.search import searchable
 
@@ -52,12 +52,7 @@ async def index_lost_report(session: AsyncSession, report_id: uuid.UUID) -> list
     # Items before the report, the order matching locks them in.
     later = await session.scalars(
         select(FoundItem)
-        .join(ServiceCounter, ServiceCounter.id == FoundItem.current_service_counter_id)
-        .where(
-            ServiceCounter.transit_operator_id == report.transit_operator_id,
-            FoundItem.handed_in_at > report.created_at,
-            searchable(),
-        )
+        .where(FoundItem.handed_in_at > report.created_at, searchable())
         .order_by(FoundItem.reference_code)
         .with_for_update(of=FoundItem)
     )

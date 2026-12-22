@@ -6,6 +6,10 @@ and sees only their public fields. An item's job looks at every open report, and
 hidden details only for reports filed before the hand-in: otherwise someone could file reports
 with guessed details and learn from the alerts which guess is right.
 
+A passenger can easily name the metro for a bag lost at the railway station next to it, so a few
+pairs from other networks are checked as well. They're extra: they never push out a likely pair on
+the network the report names.
+
 A match only says where to look. It's never evidence in a claim.
 """
 
@@ -29,6 +33,7 @@ from core.db.models import (
     LostReport,
     MatchCandidate,
     ServiceCounter,
+    TransitOperator,
 )
 from core.llm import get_chat_model
 from core.lostfound.guards import as_data
@@ -59,16 +64,25 @@ class _Pair:
     report: LostReport
     score: float
     hidden_details: str = ""
+    networks: tuple[str, str] | None = None  # where the item is, and the one on the report
 
 
-def _best(scores: dict[uuid.UUID, float]) -> dict[uuid.UUID, float]:
-    ranked = sorted(scores.items(), key=lambda pair: pair[1], reverse=True)
-    return dict(ranked[: get_settings().recovery_match_check_top_n])
+def _best(own: dict[uuid.UUID, float], others: dict[uuid.UUID, float]) -> dict[uuid.UUID, float]:
+    """The likeliest on the report's network, then a few from the other networks."""
+
+    def top(scores: dict[uuid.UUID, float], n: int) -> list[tuple[uuid.UUID, float]]:
+        return sorted(scores.items(), key=lambda pair: pair[1], reverse=True)[:n]
+
+    settings = get_settings()
+    return dict(
+        top(own, settings.recovery_match_check_top_n)
+        + top(others, settings.recovery_match_check_other_networks_n)
+    )
 
 
 async def match_found_item(session: AsyncSession, item_id: uuid.UUID) -> None:
-    """Checks an indexed item against the open reports of its operator. Raises TryAgainLater
-    after a failed model call with attempts left."""
+    """Checks an indexed item against the open reports. Raises TryAgainLater after a failed model
+    call with attempts left."""
     item = await session.scalar(select(FoundItem).where(FoundItem.id == item_id, searchable()))
     if item is None:
         return
@@ -80,7 +94,7 @@ async def match_found_item(session: AsyncSession, item_id: uuid.UUID) -> None:
         )
     )
     hidden = "; ".join(decrypt(value) for value in details if value)
-    operator_id = (
+    own_network = LostReport.transit_operator_id == (
         select(ServiceCounter.transit_operator_id)
         .where(ServiceCounter.id == item.current_service_counter_id)
         .scalar_subquery()
@@ -91,7 +105,6 @@ async def match_found_item(session: AsyncSession, item_id: uuid.UUID) -> None:
     )
     could_match = and_(
         LostReport.status == "open",
-        LostReport.transit_operator_id == operator_id,
         func.coalesce(LostReport.lost_on, filed_on) <= latest_loss,
         ~exists().where(
             MatchCandidate.found_item_id == item_id, MatchCandidate.lost_report_id == LostReport.id
@@ -105,11 +118,17 @@ async def match_found_item(session: AsyncSession, item_id: uuid.UUID) -> None:
         return await hybrid(session, LostReport, where, await any_word(session, text), vector)
 
     full_text = f"{item.public_text} {hidden}"
-    with_details = await rank(and_(could_match, filed_before), full_text, await embed(full_text))
-    public_only = await rank(
-        and_(could_match, not_(filed_before)), item.public_text, item.public_embedding
-    )
-    best = _best(with_details | public_only)
+    full_vector = await embed(full_text)
+    with_details: set[uuid.UUID] = set()
+    likely = []
+    for network in (own_network, not_(own_network)):
+        before = await rank(and_(could_match, network, filed_before), full_text, full_vector)
+        after = await rank(
+            and_(could_match, network, not_(filed_before)), item.public_text, item.public_embedding
+        )
+        with_details |= before.keys()
+        likely.append(before | after)
+    best = _best(*likely)
     reports = {
         r.id: r for r in await session.scalars(select(LostReport).where(LostReport.id.in_(best)))
     }
@@ -144,15 +163,10 @@ async def match_lost_report(session: AsyncSession, report_id: uuid.UUID) -> None
 
 
 async def likely_items(session: AsyncSession, report: LostReport) -> dict[uuid.UUID, float]:
-    """The items an indexed report is checked against, best first. evals/lostfound/run.py measures
-    how often the right one is near the top."""
+    """The items an indexed report is checked against: the best on its own network first, then a
+    few from the others. evals/lostfound/run.py measures how often the right one is near the top."""
     could_match = and_(
         searchable(),
-        FoundItem.current_service_counter_id.in_(
-            select(ServiceCounter.id).where(
-                ServiceCounter.transit_operator_id == report.transit_operator_id
-            )
-        ),
         FoundItem.handed_in_at >= compared_from(report),
         FoundItem.handed_in_at <= report.created_at,
         ~exists().where(
@@ -160,7 +174,23 @@ async def likely_items(session: AsyncSession, report: LostReport) -> dict[uuid.U
         ),
     )
     query = await any_word(session, report.search_text or "")
-    return _best(await hybrid(session, FoundItem, could_match, query, report.embedding))
+    own_network = FoundItem.current_service_counter_id.in_(
+        select(ServiceCounter.id).where(
+            ServiceCounter.transit_operator_id == report.transit_operator_id
+        )
+    )
+    own, others = [
+        await hybrid(session, FoundItem, and_(could_match, network), query, report.embedding)
+        for network in (own_network, not_(own_network))
+    ]
+    return _best(own, others)
+
+
+async def _networks(session: AsyncSession, pair: _Pair) -> tuple[str, str]:
+    counter = await session.get_one(ServiceCounter, pair.item.current_service_counter_id)
+    has_it = await session.get_one(TransitOperator, counter.transit_operator_id)
+    named = await session.get_one(TransitOperator, pair.report.transit_operator_id)
+    return has_it.name, named.name
 
 
 async def _ask_model(pair: _Pair) -> _Check:
@@ -171,6 +201,8 @@ async def _ask_model(pair: _Pair) -> _Check:
         f"Found item: {item.public_text}",
         f"Handed in: {item.handed_in_at.astimezone(IST):%d %B %Y}",
     ]
+    if pair.networks:
+        lines.append("Network that has it: {}\nNetwork on the report: {}".format(*pair.networks))
     if pair.hidden_details:
         lines.append(f"Details only staff know: {pair.hidden_details}")
     lines += [
@@ -194,6 +226,7 @@ async def _check(
     unanswered: list[_Pair] = []
     failure: Exception | None = None
     for position, pair in enumerate(pairs):
+        pair.networks = await _networks(session, pair)
         try:
             answer = await _ask_model(pair)
         except Exception as e:  # unusable answer, timeout, rate limit

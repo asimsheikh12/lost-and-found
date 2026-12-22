@@ -166,10 +166,16 @@ def _report_expired(d: dict[str, Any]) -> Message:
 def render(template: str, data: dict[str, Any]) -> Message:
     match template:
         case "match_found":
+            # Messages from before networks were compared have no counter.
+            where = (
+                f"It's at {data['counter_name']}, {data['operator_name']}. "
+                if "counter_name" in data
+                else ""
+            )
             return Message(
                 f"A possible match for your report {data['report_code']}",
                 f"This was handed in and could be yours: {data['summary']} "
-                f"(ref {data['reference_code']}). See where it is and start a claim to check.",
+                f"(ref {data['reference_code']}). {where}Open it and start a claim to check.",
                 f"/items/{data['reference_code']}",
             )
         case "match_closed":

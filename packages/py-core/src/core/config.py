@@ -91,6 +91,7 @@ class Settings(BaseSettings):
 
     # Matching found items with lost reports (section 8)
     recovery_match_check_top_n: int = 10  # candidates sent to the model, one call each
+    recovery_match_check_other_networks_n: int = 3  # more, from networks the report didn't name
     recovery_match_days_before_lost: int = 1  # the date lost is only a best guess
 
     # Days personal data is kept (section 16). At least 1, so a typo can't delete it all tonight.
